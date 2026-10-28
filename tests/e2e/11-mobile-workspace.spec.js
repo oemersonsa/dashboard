@@ -60,7 +60,7 @@ test("mobile: navegação inferior, telas, lançamentos e retorno ao desktop", a
   await expect(page.locator("#dailyDetailsModal")).toHaveClass(/open/);
   await expect(page.locator("#dailyDetailsTable")).toHaveClass(/mobile-card-table/);
   await page.locator('[data-close-modal="dailyDetailsModal"]').click();
-  for (const tab of ["daily", "weekly", "platforms", "orders", "comparison", "trends", "projection", "calculator", "roas"]) {
+  for (const tab of ["daily", "weekly", "platforms", "orders", "returnsAnalysis", "comparison", "trends", "projection", "calculator", "roas"]) {
     await more();
     if (["calculator", "roas"].includes(tab)) {
       const tools = page.locator("#mobileMore details").nth(1);
@@ -79,6 +79,7 @@ test("mobile: navegação inferior, telas, lançamentos e retorno ao desktop", a
       await expect(page.locator(".pricing-result")).toBeVisible();
     }
     if (tab === "orders") await expect(page.locator("#orderMarginFilters")).toBeVisible();
+    if (tab === "returnsAnalysis") await expect(page.locator("#raKpis")).not.toBeEmpty();
     await capture(tab);
   }
   await more(); await capture("mais");
@@ -117,10 +118,11 @@ test("mobile: navegação inferior, telas, lançamentos e retorno ao desktop", a
     const lastAction = await page.locator(".mobile-hub-actions .mobile-menu-row").last().boundingBox();
     const bottomNav = await page.locator("#mobileBottomNav").boundingBox();
     expect(lastAction.y + lastAction.height).toBeLessThanOrEqual(bottomNav.y);
-    for (const tab of ["overview", "calculator", "roas", "comparison", "orders"]) {
+    for (const tab of ["overview", "calculator", "roas", "comparison", "orders", "returnsAnalysis"]) {
       await more(); await page.locator(`#mobileMore [data-mobile-tab="${tab}"]`).click();
       await expect(page.locator(`#dashboard-panel-${tab}`)).toBeVisible();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${tab} em ${width}px`).toBeLessThanOrEqual(width);
+      // A adaptação de tabelas mobile ocorre após a renderização da aba lazy.
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth), `${tab} em ${width}px`).toBeLessThanOrEqual(width);
     }
   }
   await nav("hub").click();

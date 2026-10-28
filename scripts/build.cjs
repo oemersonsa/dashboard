@@ -20,7 +20,7 @@ function compress(directory) {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
     const file = path.join(directory, entry.name);
     if (entry.isDirectory()) compress(file);
-    else if (/\.(html|css|js|json|svg)$/.test(entry.name)) {
+    else if (/\.(html|css|m?js|json|svg)$/.test(entry.name)) {
       const data = fs.readFileSync(file);
       if (data.length < 1024) continue;
       fs.writeFileSync(`${file}.gz`, zlib.gzipSync(data));

@@ -232,6 +232,115 @@ test.describe("Dashboard", () => {
     await expect(page.locator("#goalAlertBanner")).toContainText("Projeção");
   });
 
+  test("projeção usa histórico por plataforma e mantém devoluções abertas até o dia 9 seguinte", async ({ page }) => {
+    await page.clock.install({ time: new Date(2026, 9, 20, 12) });
+    await page.setViewportSize({ width: 1586, height: 1000 });
+    const original = await page.evaluate(async () => {
+      const app = window.dashboard;
+      await app.ensureHistory();
+      const month = (number, length, ml, sh, returns) => ({
+        days: Array.from({ length }, (_, index) => ({ d: `${String(index + 1).padStart(2, "0")}/${String(number).padStart(2, "0")}`, "mercado-livre": ml, shopee: sh, "orders_mercado-livre": ml / 100, orders_shopee: sh / 100 })),
+        returns
+      });
+      app.state.db = {
+        "2026-Agosto": month(8, 31, 1000, 500, { "mercado-livre": 3100, shopee: 775 }),
+        "2026-Setembro": month(9, 30, 1000, 500, { "mercado-livre": 3000, shopee: 750 }),
+        "2026-Outubro": month(10, 10, 2000, 500, { "mercado-livre": 200, shopee: 50 })
+      };
+      app.state.periods = Object.keys(app.state.db);
+      app.state.currentMonth = "2026-Outubro";
+      app.state.goals = { "2026-Outubro": { target: 60000 } };
+      app.state.activeTab = "projection";
+      app.setActiveScreen("dashboard");
+      await app.saveNow();
+      app.renderScreen();
+      return app.state.db;
+    });
+    const panel = page.locator("#dashboard-panel-projection");
+    await expect(panel.locator("#projectionMethod")).toContainText("Setembro 2026");
+    await expect(panel.locator('[data-projection-platform="mercado-livre"]')).toContainText("09/11/2026 · Em aberto");
+    await expect(panel.locator('[data-projection-platform="shopee"]')).toContainText("Devoluções projetadas");
+    await expect(panel.locator("#projectionDetailGrid")).toContainText("Reserva restante para os dias 1–9");
+    await expect.poll(() => page.evaluate(() => Boolean(window.Chart?.getChart("goalProjectionChart")))).toBe(true);
+    const expected = await page.evaluate(async () => {
+      const { computeProjection } = await import("/scripts/features/projection/projection.calc.js");
+      const { R, RS } = await import("/scripts/core/format.js");
+      const p = computeProjection("2026-Outubro", window.dashboard.state);
+      const chart = window.Chart.getChart("goalProjectionChart");
+      return { net: R(p.projectedNet), returns: RS(p.projectedReturns), chartNet: chart.data.datasets.find(item => item.label === "Projeção até o fechamento").data.at(-1), projectedNet: p.projectedNet, labels: chart.data.labels };
+    });
+    await expect(panel.locator(".projection-summary-value")).toHaveText(expected.net);
+    await expect(panel.locator("#goalProgressArea .goal-progress-stats > div").nth(1)).toContainText(expected.net);
+    await expect(panel.locator("#projectionDetailGrid > .projection-card").nth(2)).toContainText(expected.returns);
+    expect(expected.chartNet).toBeCloseTo(expected.projectedNet);
+    expect(expected.labels).toHaveLength(40);
+    expect(expected.labels.at(-1)).toBe("09/11");
+    await page.screenshot({ path: "output/design/projection-history-desktop.png", fullPage: true, animations: "disabled" });
+    await page.click('.sidebar-item[data-dashboard-tab="overview"]');
+    await expect(page.locator("#goalAlertBanner .goal-status-chip")).toContainText(expected.net);
+    await page.click('.sidebar-item[data-dashboard-tab="projection"]');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await page.screenshot({ path: "output/design/projection-history-mobile.png", fullPage: true, animations: "disabled" });
+
+    await page.clock.setFixedTime(new Date(2026, 10, 9, 12));
+    const open = await page.evaluate(async () => {
+      window.dashboard.renderAll();
+      const { computeProjection } = await import("/scripts/features/projection/projection.calc.js");
+      return computeProjection("2026-Outubro", window.dashboard.state);
+    });
+    expect(open.projectedGross).toBe(open.totals.gross);
+    expect(open.pendingReturns).toBeGreaterThan(0);
+    await expect(panel.locator('[data-projection-platform="mercado-livre"]')).toContainText("Em aberto");
+    await page.clock.setFixedTime(new Date(2026, 10, 10, 0));
+    const closed = await page.evaluate(async () => {
+      window.dashboard.renderAll();
+      const { computeProjection } = await import("/scripts/features/projection/projection.calc.js");
+      const { R } = await import("/scripts/core/format.js");
+      const p = computeProjection("2026-Outubro", window.dashboard.state);
+      return { pending: p.pendingReturns, net: R(p.totals.net), db: window.dashboard.state.db };
+    });
+    expect(closed.pending).toBe(0);
+    expect(closed.db).toEqual(original);
+    await expect(panel.locator(".projection-summary-value")).toHaveText(closed.net);
+    await expect(panel.locator('[data-projection-platform="mercado-livre"]')).toContainText("Fechado");
+  });
+
+  test("projeção carrega seis meses sob demanda e mantém a mesma estimativa na visão geral após recarregar", async ({ page }) => {
+    await page.clock.install({ time: new Date(2026, 9, 20, 12) });
+    await page.evaluate(async () => {
+      const app = window.dashboard;
+      await app.ensureHistory();
+      const months = ["Janeiro", "Fevereiro", "Marco", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro"];
+      app.state.db = Object.fromEntries(months.map((month, index) => [`2026-${month}`, {
+        days: [{ d: `${index === 9 ? "10" : String(new Date(2026, index + 1, 0).getDate())}/${String(index + 1).padStart(2, "0")}`, "mercado-livre": 10000 + index * 1000, "orders_mercado-livre": 100 }],
+        returns: { "mercado-livre": 500 + index * 100 }
+      }]));
+      app.state.periods = Object.keys(app.state.db);
+      app.state.currentMonth = "2026-Outubro";
+      app.state.activeTab = "overview";
+      app.setActiveScreen("dashboard");
+      app.renderScreen();
+      await app.saveNow();
+    });
+    await page.reload();
+    await expect(page.locator("#dashboardScreen")).toBeVisible();
+    expect(await page.evaluate(() => Object.keys(window.dashboard.state.db).length)).toBeLessThan(5);
+    await page.click('.sidebar-item[data-dashboard-tab="projection"]');
+    await expect(page.locator("#projectionMethod")).toContainText("Abril 2026");
+    const months = await page.evaluate(() => Object.keys(window.dashboard.state.db));
+    for (const month of ["Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro"]) expect(months).toContain(`2026-${month}`);
+    expect(months).not.toContain("2026-Marco");
+    await page.locator("#goalInput").fill("60000");
+    await page.locator("#goalInput").press("Enter");
+    const forecast = await page.locator(".projection-summary-value").textContent();
+    await page.click('.sidebar-item[data-dashboard-tab="overview"]');
+    await page.evaluate(() => window.dashboard.saveNow());
+    await page.reload();
+    await expect(page.locator("#goalAlertBanner .goal-status-chip")).toContainText(forecast);
+    await expect.poll(() => page.evaluate(() => Object.keys(window.dashboard.state.db).length)).toBe(7);
+  });
+
   test("alterna a tendência entre 30 dias corridos e o mês selecionado", async ({ page }) => {
     await page.click('[data-nav="dashboard"]');
     await expect(page.locator("#dashboardScreen")).toBeVisible();

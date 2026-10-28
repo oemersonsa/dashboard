@@ -64,7 +64,8 @@ async function save() {
   Object.assign(state.db[m].returns, values);
   sessionStorage.removeItem(draftKey(m));
   saveState();
-  if (m === state.currentMonth) renderAll();
+  // Um ajuste no mês anterior também pode mudar a projeção do mês atual.
+  renderAll();
   toastSuccess(`Devoluções salvas`);
 }
 

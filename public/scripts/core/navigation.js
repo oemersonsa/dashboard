@@ -1,5 +1,5 @@
 const screens = new Set(["hub", "dashboard", "dailyClose", "connections", "account", "more", "backups", "reports"]);
-const tabs = new Set(["overview", "daily", "weekly", "platforms", "trends", "comparison", "entries", "projection", "calculator", "roas", "orders"]);
+const tabs = new Set(["overview", "daily", "weekly", "platforms", "trends", "comparison", "entries", "projection", "calculator", "roas", "orders", "returnsAnalysis"]);
 export function readRoute(hash) {
   const [path, query = ""] = String(hash || "").replace(/^#\/?/, "").split("?");
   const [screen, tab] = path.split("/");

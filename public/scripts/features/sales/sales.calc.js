@@ -8,11 +8,11 @@ export function getMonthDays(month) {
   return new Date(p.year, mi + 1, 0).getDate();
 }
 
-export function getLoggedDays(month) {
-  const d = state.db[month];
+export function getLoggedDays(month, stateData = state) {
+  const d = stateData.db[month];
   if (!d) return 0;
   return d.days.filter((day) =>
-    state.platforms.some((p) => Number(day[p.key] || 0) > 0)
+    stateData.platforms.some((p) => Number(day[p.key] || 0) > 0)
   ).length;
 }
 
@@ -21,11 +21,11 @@ function getDayNumber(v) {
   return Number.isFinite(n) ? n : 0;
 }
 
-export function getLastLoggedDay(month) {
-  const d = state.db[month];
+export function getLastLoggedDay(month, stateData = state) {
+  const d = stateData.db[month];
   if (!d?.days?.length) return 0;
   return d.days.reduce((m, day) => {
-    const has = state.platforms.some((p) => Number(day[p.key] || 0) > 0);
+    const has = stateData.platforms.some((p) => Number(day[p.key] || 0) > 0);
     if (!has) return m;
     return Math.max(m, getDayNumber(day.d));
   }, 0);
@@ -37,14 +37,14 @@ export function withTotalsCache(render) {
   totalsCache = new Map();
   try { return render(); } finally { totalsCache = previous; }
 }
-export function calcTotals(month, options = {}) {
-  if (!totalsCache) return calculateTotals(month, options);
+export function calcTotals(month, options = {}, stateData = state) {
+  if (!totalsCache || stateData !== state) return calculateTotals(month, options, stateData);
   const key = `${month}:${options.cutoffDay || 0}`;
   if (!totalsCache.has(key)) totalsCache.set(key, calculateTotals(month, options));
   return totalsCache.get(key);
 }
-function calculateTotals(month, options = {}) {
-  const data = state.db[month];
+function calculateTotals(month, options = {}, stateData = state) {
+  const data = stateData.db[month];
   if (!data) return null;
 
   const cd = Math.max(0, Number(options.cutoffDay || 0));
@@ -57,20 +57,20 @@ function calculateTotals(month, options = {}) {
 
   const sales = {};
   const op = {};
-  state.platforms.forEach((p) => {
+  stateData.platforms.forEach((p) => {
     sales[p.key] = fd.reduce((s, d) => s + Number(d[p.key] || 0), 0);
     op[p.key] = fd.reduce((s, d) => s + Math.max(0, Math.round(Number(d[`orders_${p.key}`] || 0))), 0);
   });
 
-  const orders = state.platforms.reduce((s, p) => s + (op[p.key] || 0), 0);
+  const orders = stateData.platforms.reduce((s, p) => s + (op[p.key] || 0), 0);
 
   const fs = {};
-  state.platforms.forEach((p) => {
+  stateData.platforms.forEach((p) => {
     fs[p.key] = data.days.reduce((s, d) => s + Number(d[p.key] || 0), 0);
   });
 
   const ret = {};
-  state.platforms.forEach((p) => {
+  stateData.platforms.forEach((p) => {
     const tr = Number((data.returns || {})[p.key] || 0);
     const dailyRefunds = fd.reduce((sum, day) => sum + Number(day[`refunds_${p.key}`] || 0), 0);
     if (!cd || cd >= getMonthDays(month)) { ret[p.key] = tr + dailyRefunds; return; }
@@ -80,8 +80,8 @@ function calculateTotals(month, options = {}) {
     ret[p.key] = tr * sh + dailyRefunds;
   });
 
-  const gross = state.platforms.reduce((s, p) => s + Number(sales[p.key] || 0), 0);
-  const totalRet = state.platforms.reduce((s, p) => s + Number(ret[p.key] || 0), 0);
+  const gross = stateData.platforms.reduce((s, p) => s + Number(sales[p.key] || 0), 0);
+  const totalRet = stateData.platforms.reduce((s, p) => s + Number(ret[p.key] || 0), 0);
 
   return { sales, ret, gross, totalRet, net: gross - totalRet, orders, ordersByPlatform: op };
 }

@@ -127,6 +127,7 @@
           <button class="sidebar-item" data-dashboard-tab="weekly" type="button"><span data-app-icon="calendar"></span><span>Semanas</span></button>
           <button class="sidebar-item" data-dashboard-tab="platforms" type="button"><span data-app-icon="store"></span><span>Plataformas</span></button>
           <button class="sidebar-item" data-dashboard-tab="orders" type="button"><span data-app-icon="report"></span><span>Pedidos e margens</span></button>
+          <button class="sidebar-item" data-dashboard-tab="returnsAnalysis" type="button"><span data-app-icon="returns"></span><span>Devoluções</span></button>
           <button class="sidebar-item" data-dashboard-tab="comparison" type="button"><span data-app-icon="bars"></span><span>Comparativo</span></button>
           <button class="sidebar-item" data-dashboard-tab="trends" type="button"><span data-app-icon="trend"></span><span>Tendência</span></button>
           <button class="sidebar-item" data-dashboard-tab="projection" type="button"><span data-app-icon="target"></span><span>Metas e projeção</span></button>
@@ -192,6 +193,7 @@
             </div>
             <section class="card overview-recent-card"><div class="card-header"><div class="card-title"><span data-app-icon="clipboard"></span>Vendas diárias recentes</div><button class="link-btn" data-dashboard-open="daily" type="button">Ver todas →</button></div><div class="concept-table-wrap"><table id="overviewRecentTable" aria-label="Últimos dias com vendas registradas"></table></div></section>
           </section>
+          <section class="dashboard-panel returns-analysis" id="dashboard-panel-returnsAnalysis" data-dashboard-panel="returnsAnalysis" hidden></section>
           <section class="dashboard-panel" id="dashboard-panel-daily" data-dashboard-panel="daily" hidden>
             <div class="grid2">
               <div class="card daily-card">
@@ -328,6 +330,7 @@
                   <div class="fg"><label class="flabel" for="returnMonth">Mês</label><select class="finput" id="returnMonth"></select></div>
                 </div>
                 <div class="sec-label small-label">Ajustes manuais adicionais de devoluções e cancelamentos no mês (R$)</div>
+                <p class="card-sub">Mercado Livre e Shopee: devoluções recebidas até o dia 9 do mês seguinte devem ser atualizadas no mês da venda. A projeção estima a reserva até esse prazo, mas não transfere lançamentos automaticamente.</p>
                 <div class="pigrid" id="returnInputs"></div>
                 <div class="actions-row">
                   <button class="btn btn-primary" id="saveReturnsButton" type="button">Salvar Devoluções</button>
@@ -352,10 +355,11 @@
               <div id="goalProgressArea"></div>
             </div>
             <div class="card">
-              <div class="card-header"><div><div class="card-title">Projeção do Mês</div><div class="card-sub">Estimativa baseada na média dos dias já lançados</div></div></div>
+              <div class="card-header"><div><div class="card-title">Projeção do Mês</div><div class="card-sub">Ritmo atual, histórico de até 6 meses e prazo de fechamento das devoluções</div></div></div>
               <div class="projection-grid" id="projectionGrid"></div>
+              <div class="projection-method" id="projectionMethod"></div>
             </div>
-            <section class="card projection-chart-card"><div class="card-header"><div><h2 class="card-title">Evolução acumulada das vendas</h2><p class="card-sub">Meta e projeção pela média dos dias lançados. Devoluções mensais distribuídas proporcionalmente às vendas.</p></div></div><div class="chart-box"><canvas id="goalProjectionChart" aria-label="Vendas acumuladas comparadas à meta e à projeção"></canvas></div></section>
+            <section class="card projection-chart-card"><div class="card-header"><div><h2 class="card-title">Evolução acumulada das vendas</h2><p class="card-sub">Projeção com histórico e reserva até o fechamento. Mercado Livre e Shopee vão até o dia 9 seguinte, sem novas vendas após a virada. Devoluções manuais mensais são distribuídas proporcionalmente às vendas; não são datas reais de recebimento.</p></div></div><div class="chart-box"><canvas id="goalProjectionChart" aria-label="Vendas acumuladas comparadas à meta e à projeção até o fechamento das devoluções"></canvas></div></section>
             <section class="projection-detail-grid" id="projectionDetailGrid" aria-label="Projeção detalhada do mês"></section>
           </section>
           <section class="dashboard-panel calculator-main" id="dashboard-panel-calculator" data-dashboard-panel="calculator" hidden>

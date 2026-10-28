@@ -12,6 +12,7 @@ const stateRoutes = require("../routes/state.routes");
 const platformsRoutes = require("../routes/platforms.routes");
 const salesRoutes = require("../routes/sales.routes");
 const returnsRoutes = require("../routes/returns.routes");
+const returnsAnalysisRoutes = require("../routes/returns-analysis.routes");
 const monthRoutes = require("../routes/month.routes");
 const mercadoLivreRoutes = require("../routes/mercado-livre.routes");
 const cronRoutes = require("../routes/cron.routes");
@@ -108,6 +109,9 @@ async function handleRequest(req, res) {
 
       if (url.pathname === mercadoLivreRoutes.BASE || url.pathname.startsWith(`${mercadoLivreRoutes.BASE}/`)) {
         return await mercadoLivreRoutes.handle(req, res, authenticatedUser, url);
+      }
+      if (url.pathname === returnsAnalysisRoutes.BASE || url.pathname.startsWith(`${returnsAnalysisRoutes.BASE}/`)) {
+        return await returnsAnalysisRoutes.handle(req, res, authenticatedUser, url);
       }
 
       if (req.method === "GET" && url.pathname === "/api/state") {

@@ -331,6 +331,9 @@ async function returnDetails(user, id, sellerId) {
 async function disconnect(user, sellerId) {
   await withTransaction(async tx => {
     const account = await accountFor(user, sellerId, tx);
+    const analysisRuns = (await tx.execute({ sql: "SELECT id FROM ra_ml_runs WHERE user_id=? AND seller_id=?", args: [user, account.seller_id] })).rows;
+    for (const run of analysisRuns) await tx.execute({ sql: "DELETE FROM ra_ml_stage WHERE run_id=?", args: [run.id] });
+    await tx.execute({ sql: "DELETE FROM ra_ml_runs WHERE user_id=? AND seller_id=?", args: [user, account.seller_id] });
     for (const table of ["ml_auto_sync", "ml_connections", "ml_records", "ml_sync_windows", "ml_financials"]) {
       await tx.execute({ sql: `DELETE FROM ${table} WHERE user_id = ? AND seller_id = ?`, args: [user, account.seller_id] });
     }

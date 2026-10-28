@@ -8,8 +8,8 @@ import { getCachedAccountProfile, loadAccountProfile } from "../features/account
 const media = matchMedia("(max-width: 860px)");
 const utilityScreens = new Set(["more", "backups", "reports"]);
 const titles = { hub: "Kanri", more: "Mais", backups: "Backups", reports: "Relatórios", connections: "Conexões", account: "Minha conta", setup: "Plataformas", dailyClose: "Fechamento diário",
-  overview: "Visão geral", entries: "Registrar vendas", daily: "Vendas diárias", weekly: "Semanas", platforms: "Plataformas", orders: "Pedidos e margens", comparison: "Comparativo", trends: "Tendência", projection: "Metas e projeção", calculator: "Preço de venda", roas: "Calculadora de ROAS" };
-const analyses = [["overview", "Visão geral", "bars"], ["entries", "Lançamentos", "clipboard"], ["daily", "Vendas diárias", "bars"], ["weekly", "Semanas", "calendar"], ["platforms", "Plataformas", "store"], ["orders", "Pedidos e margens", "orders"], ["comparison", "Comparativo", "bars"], ["trends", "Tendência", "trend"], ["projection", "Metas e projeção", "target"]];
+  overview: "Visão geral", entries: "Registrar vendas", daily: "Vendas diárias", weekly: "Semanas", platforms: "Plataformas", orders: "Pedidos e margens", returnsAnalysis: "Análise de devoluções", comparison: "Comparativo", trends: "Tendência", projection: "Metas e projeção", calculator: "Preço de venda", roas: "Calculadora de ROAS" };
+const analyses = [["overview", "Visão geral", "bars"], ["entries", "Lançamentos", "clipboard"], ["daily", "Vendas diárias", "bars"], ["weekly", "Semanas", "calendar"], ["platforms", "Plataformas", "store"], ["orders", "Pedidos e margens", "orders"], ["returnsAnalysis", "Devoluções", "returns"], ["comparison", "Comparativo", "bars"], ["trends", "Tendência", "trend"], ["projection", "Metas e projeção", "target"]];
 let api, visible = false, queued = false, historySignature = "", hubSignature = "", reportSignature = "", user = "";
 const el = id => document.getElementById(id);
 const setText = (element, text) => { if (element && element.textContent !== text) element.textContent = text; };
@@ -160,7 +160,7 @@ export function refreshMobileWorkspace() {
   if (profile.avatarData && image.getAttribute("src") !== profile.avatarData) image.src = profile.avatarData;
   if (!profile.avatarData) image.removeAttribute("src");
   avatar.querySelector("span").hidden = Boolean(profile.avatarData);
-  const hasPeriod = screen === "hub" || screen === "reports" || screen === "dashboard" && !["calculator", "roas", "orders", "comparison"].includes(tab) && !(tab === "entries" && el("dashboard-panel-entries").dataset.mobileEntry === "register");
+  const hasPeriod = screen === "hub" || screen === "reports" || screen === "dashboard" && !["calculator", "roas", "orders", "comparison", "returnsAnalysis"].includes(tab) && !(tab === "entries" && el("dashboard-panel-entries").dataset.mobileEntry === "register");
   document.querySelector(".mobile-header-context").hidden = !hasPeriod;
   el("mobileGreeting").hidden = screen !== "hub"; setText(el("mobileGreeting"), `Olá, ${name.split(" ")[0]}`);
   const select = el("mobilePeriodSelect"), options = getAvailablePeriods().map(key => `<option value="${attr(key)}">${esc(getPeriodLabel(key))}</option>`).join("") + '<option value="new">＋ Criar outro mês</option>';

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   computeGoalProgress,
   parseGoalInput,
@@ -25,7 +25,12 @@ function seedState() {
 }
 
 describe("goals.calc.js", () => {
-  beforeEach(seedState);
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 8, 3, 12));
+    seedState();
+  });
+  afterEach(() => vi.useRealTimers());
 
   describe("parseGoalInput", () => {
     it("aceita valor inteiro", () => {
@@ -82,13 +87,13 @@ describe("goals.calc.js", () => {
     });
 
     it("no ritmo (projeção ≥ meta)", () => {
-      // realizado líquido 4400 em 3 dias → projeção 44000/mês
+      // Inclui a reserva até 9 de outubro: 45000 de bruto menos 1300 de devoluções.
       const p = computeGoalProgress("2026-Setembro", 40000, state);
       expect(p.status).toBe(GOAL_STATUS.NO_RITMO);
     });
 
     it("atenção (projeção entre 90% e 100% da meta)", () => {
-      // projeção líquida ~44000 → meta 47000 cai em atenção
+      // projeção líquida de 43700 → meta 47000 cai em atenção
       const p = computeGoalProgress("2026-Setembro", 47000, state);
       expect(p.status).toBe(GOAL_STATUS.ATENCAO);
     });

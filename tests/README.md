@@ -18,6 +18,7 @@ do Playwright usa a porta 37171 e um banco novo a cada execução.
 - Persistência de plataformas, vendas, devoluções, meses, configurações e metas.
 - Navegação, lançamento de vendas, devoluções e criação de mês pela interface.
 - Indicador contínuo de meta e seleção do período da tendência.
+- Projeções com histórico por plataforma, carregamento de seis meses sob demanda, consistência entre meta/gráfico/resumo e fechamento das devoluções no dia 9 seguinte (inclusive), sem alterar lançamentos.
 - Digitação de valores na calculadora e troca de plataforma no ROAS, incluindo
   resultado numérico e margem impossível.
 - Relatório, exportação de backup, importação por mesclagem ou substituição e
@@ -27,6 +28,12 @@ do Playwright usa a porta 37171 e um banco novo a cada execução.
   uma nova edição durante uma requisição.
 - Conflito de versões no servidor, sessão expirada e isolamento entre usuários.
 - Rejeição de backups inválidos e ausência de sessão nos arquivos exportados.
+- Análise de devoluções: conclusão conservadora, venda de mês anterior, somente reembolso, pendências, cancelamentos, contestação e motivos sugeridos versus oficiais.
+- Importação cruzada Shopee e modelo padrão: múltiplos itens, total repetido, valores ambíguos, resumos comerciais sem dupla contagem, CSV com acentos e exclusão de campos pessoais.
+- API de análise: prévia sem gravação, reimportação idempotente, atualização por ID, conflito de versão, isolamento de usuário/loja/plataforma, paginação, exportação/reimportação JSON e exclusão sem alterar lançamentos.
+- Navegador: uploads XLS/XLSX/CSV em worker, confirmação, filtros, evidências de origem, recarga, exportações, HTML escapado, proteção contra fórmulas no CSV e navegação/layout mobile (320–768 px). Fixtures são sintéticas em `tests/fixtures/returns-analysis.js`; arquivos privados não integram a suíte.
+- Mercado Livre na análise: contratos sintéticos de claims/returns/reviews/shipments, recebimento no vendedor versus warehouse/triagem, reembolso antecipado, quantidade parcial, low cost, reabertura e motivos oficiais; valor do pedido não atribuído automaticamente ao caso. Fixtures em `tests/fixtures/returns-analysis-ml.js`.
+- Checkpoints da API: buscas por criação/atualização, pedidos antigos, paginação e blocos, 429/permissão negada, retomada, idempotência, consolidação de referências provisórias, isolamento de contas/usuários, lease/versão/expiração e desconexão durante resposta em voo. Interface testa pausa/recarga, prévia/confirmacão, erro temporário, conflito, detalhe, backup e layout. São simulações, não autorização ou validação financeira contra conta real.
 - Atualização das faixas do ROAS e preservação de taxas manuais.
 
 ## Execução automática

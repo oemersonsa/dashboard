@@ -3,8 +3,7 @@
    Cálculos puros de meta mensal. Sem DOM, sem fetch.
    ═══════════════════════════════════════════════════════════════ */
 
-import { calcTotals, getLoggedDays, getMonthDays, getLastLoggedDay } from "../sales/sales.calc.js";
-import { parsePeriodKey } from "../../core/state.js";
+import { computeProjection } from "../projection/projection.calc.js";
 
 export const GOAL_STATUS = {
   SEM_META: "sem-meta",
@@ -23,9 +22,10 @@ export const STATUS_LABEL = {
 };
 
 /* ═══ Progresso da meta ═══ */
-export function computeGoalProgress(month, target, stateData) {
+export function computeGoalProgress(month, target, stateData, options = {}) {
   const t = Number(target || 0);
-  const totals = calcTotals(month, {}) || { gross: 0, net: 0 };
+  const projection = computeProjection(month, stateData, options);
+  const totals = projection.totals;
   // Meta, realizado e projeção usam vendas líquidas (bruto menos devoluções).
   const realized = Number(totals.net || 0);
 
@@ -42,29 +42,28 @@ export function computeGoalProgress(month, target, stateData) {
       dailyNeeded: 0,
       daysLeft: 0,
       daysLogged: 0,
-      daysTotal: getMonthDays(month),
+      daysTotal: projection.monthDays,
       lastLoggedDay: 0
     };
   }
 
-  const daysTotal = getMonthDays(month);
-  const daysLogged = getLoggedDays(month);
-  const lastLoggedDay = getLastLoggedDay(month);
-  const daysLeft = Math.max(0, daysTotal - lastLoggedDay);
+  const daysTotal = projection.monthDays;
+  const daysLogged = projection.loggedDays;
+  const lastLoggedDay = projection.lastLoggedDay;
+  const daysLeft = projection.daysLeft;
 
   const percent = t > 0 ? (realized / t) * 100 : 0;
   const remaining = Math.max(0, t - realized);
 
-  // Projeção: média diária × dias do mês (mesma lógica da projeção atual)
-  const dailyAvg = daysLogged > 0 ? realized / daysLogged : 0;
-  const projected = dailyAvg * daysTotal;
+  // Mesma estimativa histórica e mesmo fechamento das devoluções usados no painel.
+  const projected = projection.projectedNet;
 
   // Média diária necessária para bater a meta
   const dailyNeeded = daysLeft > 0 ? remaining / daysLeft : 0;
 
   // Status
   let status;
-  if (realized >= t) status = GOAL_STATUS.ATINGIDA;
+  if (realized >= t && projected >= t) status = GOAL_STATUS.ATINGIDA;
   else if (projected >= t) status = GOAL_STATUS.NO_RITMO;
   else if (projected >= t * 0.9) status = GOAL_STATUS.ATENCAO;
   else status = GOAL_STATUS.RISCO;

@@ -65,6 +65,7 @@ export function renderAll() {
   return withTotalsCache(renderActivePanel);
 }
 function renderActivePanel() {
+  if (state.activeTab === "returnsAnalysis") return;
   if (state.activeTab === "comparison") { renderComparison(); return; }
   renderTrackingAlerts();
   if (!state.platforms.length || !state.db[state.currentMonth]) return;

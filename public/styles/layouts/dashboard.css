@@ -878,6 +878,26 @@ body.dark-theme .topbar-user-avatar { color: #111318; }
   border-radius: var(--radius-md);
 }
 
+.projection-platform-note {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.projection-method {
+  margin-top: var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.projection-method p + p,
+.projection-method details { margin-top: var(--space-3); }
+.projection-method summary { cursor: pointer; color: var(--text); }
+
 /* ═══ REPORT ═══ */
 .rkpis {
   display: grid;
