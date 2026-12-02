@@ -1,5 +1,5 @@
 import { state, saveState, normalizePlatform, canonicalizePlatformKey } from "../../core/state.js";
-import { BRAND_COLORS } from "../../core/constants.js";
+import { BRAND_COLORS, getPlatformBrandColor } from "../../core/constants.js";
 import { escapeHtml, escapeAttribute } from "../../core/format.js";
 import { platformIcon } from "../../ui/icons.js";
 import { toastSuccess, toastError } from "../../ui/toast.js";
@@ -47,7 +47,7 @@ function render() {
         ${platformIcon(p)}
         <div class="setup-item-copy">
           <strong>${escapeHtml(p.name)}</strong>
-          <span>Sigla ${escapeHtml(p.icon)} · ${escapeHtml(p.color)}${p.archived ? " · Arquivada" : ""}</span>
+          <span>Sigla ${escapeHtml(p.icon)} · ${escapeHtml(getPlatformBrandColor(p) || p.color)}${p.archived ? " · Arquivada" : ""}</span>
         </div>
       </div>
       <div class="setup-item-actions">
@@ -72,6 +72,12 @@ function bindEvents() {
 
   document.getElementById("addPlatformConfigButton")
     ?.addEventListener("click", addOrUpdate);
+  document.getElementById("platformName")?.addEventListener("input", (event) => {
+    if (editingKey) return;
+    const brand = getPlatformBrandColor({ name: event.target.value });
+    const colorInput = document.getElementById("platformColor");
+    if (brand && colorInput) colorInput.value = brand;
+  });
   document.getElementById("cancelPlatformEditButton")
     ?.addEventListener("click", resetForm);
   document.getElementById("finishSetupButton")
@@ -96,7 +102,7 @@ function startEdit(key) {
 
   if (n) n.value = p.name;
   if (s) s.value = p.icon;
-  if (c) c.value = p.color;
+  if (c) c.value = getPlatformBrandColor(p) || p.color;
   if (b) b.textContent = "Salvar Edição";
   if (cb) cb.hidden = false;
 }
@@ -112,7 +118,7 @@ function addOrUpdate() {
     if (!p) { resetForm(); render(); return toastError("Plataforma não encontrada"); }
     p.name = name;
     p.icon = (short || name.slice(0, 2)).slice(0, 3);
-    p.color = color;
+    p.color = getPlatformBrandColor({ key: p.key, name }) || color;
     saveState();
     render();
     resetForm();
@@ -125,7 +131,7 @@ function addOrUpdate() {
     return toastError("Essa plataforma já foi cadastrada");
   }
   state.platforms.push(normalizePlatform(
-    { key, name, icon: short || name.slice(0, 2), color },
+    { key, name, icon: short || name.slice(0, 2), color: getPlatformBrandColor({ key, name }) || color },
     getPlatforms().length
   ));
   saveState();

@@ -62,6 +62,12 @@ test.describe("Dashboard", () => {
     await panel.locator("#analyticsBaseline").selectOption("2026-Agosto");
     await expect(panel.locator("#analyticsKpis")).toContainText("200,0%");
     await expect(panel.locator("#analyticsBreakdownTable")).toContainText("R$ 1.000");
+    await expect(panel.locator("#analyticsRange")).toHaveValue("2026-Outubro");
+    await panel.locator("#analyticsRange").selectOption("2026-Agosto");
+    await expect(panel.locator("#analyticsRange")).toHaveValue("2026-Agosto");
+    await expect(panel.locator("#analyticsPeriodLabel")).toContainText("01/08/2026");
+    await expect(panel.locator("#analyticsPeriodLabel")).toContainText("31/08/2026");
+    await expect(panel.locator("#analyticsKpis")).toContainText("5.000,00");
   });
 
   test("análise de vendas mostra totais por plataforma e aceita mês de comparação", async ({ page }) => {
@@ -104,6 +110,12 @@ test.describe("Dashboard", () => {
       })
     );
     expect(shareRows.every((row) => row.name && row.occurrences === 1 && row.icons === 1)).toBe(true);
+    await expect(panel.locator("#analyticsShare .sales-analytics-top-badge")).toHaveCount(1);
+    await expect(panel.locator("#analyticsShare .sales-analytics-share-item").first()).toContainText("Mais vendeu");
+    const bestPlatformRow = panel.locator("#analyticsPlatformTable tbody tr").filter({ hasText: "Mercado Livre" });
+    await expect(bestPlatformRow.locator(".sales-analytics-top-badge")).toHaveCount(1);
+    await expect(bestPlatformRow.locator(".sales-analytics-best-day")).toContainText("01/09");
+    await expect(panel.locator("#analyticsBreakdownTable .sales-analytics-best-day-badge")).toHaveCount(4);
     const amazon = panel.locator("#analyticsPlatformTable tbody tr").filter({ hasText: "Amazon" });
     await expect(amazon).toContainText("18.000,00");
     await panel.locator("#analyticsPlatform").selectOption("amazon");
@@ -336,8 +348,12 @@ test.describe("Dashboard", () => {
     await expect(page.locator("#analyticsMetric")).toHaveValue("net");
     await page.locator("#analyticsGranularity").selectOption("month");
     await expect(page.locator("#analyticsGranularity")).toHaveValue("month");
+    const currentPeriod = await page.locator("#analyticsRange").inputValue();
+    expect(currentPeriod).toMatch(/^\d{4}-/);
     await page.locator("#analyticsRange").selectOption("90");
     await expect(page.locator("#analyticsRange")).toHaveValue("90");
+    await page.locator("#analyticsRange").selectOption(currentPeriod);
+    await expect(page.locator("#analyticsRange")).toHaveValue(currentPeriod);
   });
 
   test("salva devoluções para a plataforma no mês selecionado", async ({ page }) => {

@@ -9,7 +9,8 @@
 .sales-analytics-custom { align-items: end; display: flex; gap: var(--space-3); }
 .sales-analytics-custom[hidden] { display: none; }
 .sales-analytics-custom .platform-analytics-field { min-width: 140px; }
-.sales-analytics-period { color: var(--muted); font-size: var(--text-sm); margin: 0 0 9px auto; white-space: nowrap; }
+.sales-analytics-actions { align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-3); margin-left: auto; }
+.sales-analytics-period { color: var(--muted); font-size: var(--text-sm); margin: 0; white-space: nowrap; }
 .sales-analytics-export { min-height: 38px; }
 
 .sales-analytics-kpis { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); }
@@ -17,12 +18,43 @@
 
 .sales-analytics-grid { align-items: stretch; display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1.9fr) minmax(260px, .9fr); }
 .sales-analytics-chart-card, .sales-analytics-mix-card, .sales-analytics-table-card { min-width: 0; }
-.sales-analytics-chart-box { height: 340px; margin-top: var(--space-4); position: relative; }
+.sales-analytics-chart-card { display: flex; flex-direction: column; }
+.sales-analytics-chart-box { flex: 1 1 auto; height: auto; min-height: 340px; margin-top: var(--space-4); position: relative; }
+.sales-analytics-chart-box > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 .sales-analytics-share-item { background: transparent; border: 0; border-bottom: 1px solid var(--border); color: inherit; cursor: pointer; font: inherit; text-align: left; width: 100%; }
 .sales-analytics-share-item:last-child { border-bottom: 0; }
 .sales-analytics-share-item:hover, .sales-analytics-share-item.is-selected { background: var(--surface-2); }
 .sales-analytics-share-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sales-analytics-share-name { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+
+.sales-analytics-top-badge, .sales-analytics-best-day-badge {
+  align-items: center;
+  border: 1px solid var(--border-2);
+  border-radius: 999px;
+  color: var(--muted-2);
+  display: inline-flex;
+  font-size: 10px;
+  font-weight: 700;
+  gap: 4px;
+  letter-spacing: .02em;
+  line-height: 1.2;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+.sales-analytics-top-badge { background: var(--surface-2); border-color: var(--accent-3, #b7791f); color: var(--text); }
+.sales-analytics-top-badge .app-icon,
+.sales-analytics-best-day-badge .app-icon,
+.sales-analytics-best-day .app-icon { color: var(--accent-3, #b7791f); height: 12px; width: 12px; }
+.sales-analytics-platform-cell { align-items: flex-start; display: flex; flex-direction: column; gap: 6px; }
+.sales-analytics-platform-main { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
+.sales-analytics-best-day { align-items: center; color: var(--muted); display: inline-flex; font-size: var(--text-xs); gap: 4px; }
+.sales-analytics-period-cell { align-items: flex-start; display: flex; flex-direction: column; gap: 5px; }
+.sales-analytics-best-day-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.sales-analytics-best-day-badge { background: var(--surface-2); padding: 2px 6px; }
+.sales-analytics-best-day-badge .platform-icon { border-radius: 4px; height: 14px; width: 14px; }
+.sales-analytics-best-day-badge .platform-icon-img { inset: 1px; height: calc(100% - 2px); width: calc(100% - 2px); }
+.sales-analytics-best-day-badge .platform-icon-label { font-size: 7px; }
 
 .sales-analytics-table-card .platform-performance-table tfoot th,
 .sales-analytics-table-card .platform-performance-table tfoot td { background: var(--surface-2); border-top: 1px solid var(--border-2); font-weight: 700; }
@@ -38,15 +70,16 @@
   .sales-analytics-controls, .sales-analytics-controls .platform-analytics-field { width: 100%; }
   .sales-analytics-custom { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
   .sales-analytics-custom .platform-analytics-field { min-width: 0; }
+  .sales-analytics-actions { margin-left: 0; width: 100%; }
   .sales-analytics-period { margin: 0; width: 100%; white-space: normal; }
   .sales-analytics-export { width: 100%; }
   .sales-analytics-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sales-analytics-chart-box { height: 265px; }
+  .sales-analytics-chart-box { min-height: 265px; }
 }
 
 @media (max-width: 480px) {
   .sales-analytics-kpis { gap: var(--space-2); }
   .sales-analytics-kpis .platform-analytics-kpi { min-height: 98px; padding: var(--space-3); }
   .sales-analytics-kpis .platform-analytics-kpi > strong { font-size: 20px; }
-  .sales-analytics-chart-box { height: 235px; }
+  .sales-analytics-chart-box { min-height: 235px; }
 }

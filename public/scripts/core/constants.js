@@ -63,6 +63,38 @@ export const LEGACY_PLATFORM_KEY_ALIASES = {
   tk: "tiktok", "tiktok-shop": "tiktok", kw: "kwai"
 };
 
+/**
+ * Cores amostradas dos logos em public/assets/marketplaces.
+ * A cor da plataforma acompanha o ícone para manter gráficos, barras e
+ * cartões coerentes com o marketplace exibido.
+ */
+export const PLATFORM_BRAND_COLORS = {
+  "mercado-livre": "#FFD100",
+  "shopee": "#EE4D2D",
+  "amazon": "#FF6200",
+  "shein": "#111111",
+  "magalu": "#2E82CD",
+  "nuvem-shop": "#0050C3",
+  "tiktok": "#FE2C55",
+  "kwai": "#FF4906"
+};
+
+/**
+ * Resolve a cor de marca a partir da chave ou do nome da plataforma.
+ * Variações como "mercado-livre-paraiso" herdam a cor do marketplace base.
+ */
+export function getPlatformBrandColor(platform) {
+  const key = String(platform?.key || platform?.name || "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  if (!key) return "";
+  const canonical = LEGACY_PLATFORM_KEY_ALIASES[key] || key;
+  if (PLATFORM_BRAND_COLORS[canonical]) return PLATFORM_BRAND_COLORS[canonical];
+  const match = Object.keys(PLATFORM_BRAND_COLORS)
+    .find((brand) => canonical === brand || canonical.startsWith(`${brand}-`));
+  return match ? PLATFORM_BRAND_COLORS[match] : "";
+}
+
 export const PLATFORM_DOMAINS = {
   // Mercado Livre (inclui variações)
   "mercado-livre": "mercadolivre.com.br",

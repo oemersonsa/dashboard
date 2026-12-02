@@ -12,12 +12,14 @@ import { state, getAvailablePeriods, getPeriodLabel } from "../../core/state.js"
 import { R, RS, escapeHtml, escapeAttribute, varH } from "../../core/format.js";
 import { platformBadge, platformIcon } from "../../ui/icons.js";
 import { getPlatformVisualColor } from "../../ui/charts.js";
+import { appIcon } from "../../ui/app-icons.js";
 import { openModal } from "../../ui/modal.js";
 import { renderDailyTable } from "./sales.daily.ui.js";
 import {
   ANALYTICS_METRICS,
   ANALYTICS_GRANULARITIES,
   getAnalyticsData,
+  formatShortDate,
   addDays,
   isoDate,
   percentChange
@@ -118,7 +120,19 @@ function syncControls(root) {
   }
 
   const range = document.getElementById("analyticsRange");
-  if (range) range.value = prefs.preset;
+  if (range) {
+    const months = getAvailablePeriods();
+    const monthsGroup = document.getElementById("analyticsRangeMonths");
+    if (monthsGroup) {
+      const options = months
+        .map((period) => `<option value="${escapeAttribute(period)}">${escapeHtml(getPeriodLabel(period))}</option>`)
+        .join("");
+      if (monthsGroup.innerHTML !== options) monthsGroup.innerHTML = options;
+    }
+    const wanted = prefs.preset === "month" ? state.currentMonth : prefs.preset;
+    const values = [...range.options].map((option) => option.value);
+    range.value = values.includes(wanted) ? wanted : (months[0] || "30");
+  }
   const granularity = document.getElementById("analyticsGranularity");
   if (granularity) granularity.value = prefs.granularity;
   const metric = document.getElementById("analyticsMetric");
@@ -352,12 +366,13 @@ function renderShare(data) {
   }
 
   const total = rows.reduce((sum, row) => sum + row.value, 0);
+  const topKey = rows[0]?.platform.key;
   el.innerHTML = `<div class="marketplace-list">${rows.map(({ platform, value }) => {
     const percent = total > 0 ? (value / total) * 100 : 0;
     return `<button type="button" class="marketplace-item sales-analytics-share-item ${prefs.platform === platform.key ? "is-selected" : ""}" data-analytics-platform="${escapeAttribute(platform.key)}">
       ${platformIcon(platform)}
       <div class="marketplace-data">
-        <div><span>${escapeHtml(platform.name)}</span><strong>${R(value)}</strong></div>
+        <div><div class="sales-analytics-share-name"><span>${escapeHtml(platform.name)}</span>${platform.key === topKey ? `<span class="sales-analytics-top-badge" title="Plataforma que mais vendeu no período">${appIcon("award")}Mais vendeu</span>` : ""}</div><strong>${R(value)}</strong></div>
         <div class="marketplace-track">
           <span><i style="width:${percent.toFixed(1)}%;background:${getPlatformVisualColor(platform)}"></i></span>
           <small>${percent.toFixed(1).replace(".", ",")}%</small>
@@ -383,11 +398,22 @@ function renderPlatformTable(data) {
   const allDailyAverage = allGross / Math.max(1, totals.days);
 
   const head = `<thead><tr><th>Plataforma</th><th>Vendas</th><th>Devoluções</th><th>Após devoluções</th><th>Pedidos</th><th>Ticket médio</th><th>Média/dia</th><th>Participação</th></tr></thead>`;
+  const topRow = platforms.reduce((best, platform) => {
+    const gross = Number(byPlatform[platform.key]?.gross || 0);
+    return gross > (best?.gross || 0) ? { key: platform.key, gross } : best;
+  }, null);
   const body = platforms.map((platform) => {
     const row = byPlatform[platform.key] || {};
     const share = allGross > 0 ? (Number(row.gross || 0) / allGross) * 100 : 0;
+    const best = data.bestDays?.[platform.key];
+    const bestTitle = best
+      ? `Melhor dia: ${formatShortDate(best.date)} · ${RS(best.value)}`
+      : "";
     return `<tr data-analytics-platform="${escapeAttribute(platform.key)}" tabindex="0" aria-label="Filtrar por ${escapeAttribute(platform.name)}">
-      <td>${platformBadge(platform)}</td>
+      <td><div class="sales-analytics-platform-cell">
+        <div class="sales-analytics-platform-main">${platformBadge(platform)}${topRow && topRow.key === platform.key && topRow.gross > 0 ? `<span class="sales-analytics-top-badge">${appIcon("award")}Mais vendeu</span>` : ""}</div>
+        ${best ? `<span class="sales-analytics-best-day" title="${escapeAttribute(bestTitle)}">${appIcon("award")}Melhor dia ${formatShortDate(best.date)} · ${RS(best.value)}</span>` : ""}
+      </div></td>
       <td>${R(row.gross || 0)}</td>
       <td>${Number(row.returns || 0) > 0 ? R(row.returns) : "—"}</td>
       <td>${R(row.net || 0)}</td>
@@ -420,10 +446,26 @@ function renderBreakdownTable(data) {
   const previous = data.previous.buckets;
 
   const head = `<thead><tr><th>Período</th><th>Vendas brutas</th><th>Após devoluções</th><th>Pedidos</th><th>Ticket médio</th><th>vs período anterior</th></tr></thead>`;
+  const platformByKey = new Map((data.current.platforms || []).map((platform) => [platform.key, platform]));
+  const bestByBucket = new Map();
+  Object.entries(data.bestDays || {}).forEach(([key, best]) => {
+    const platform = platformByKey.get(key);
+    if (!platform) return;
+    const index = current.findIndex((bucket) => best.date >= bucket.start && best.date <= bucket.end);
+    if (index < 0) return;
+    const list = bestByBucket.get(index) || [];
+    list.push({ platform, best });
+    bestByBucket.set(index, list);
+  });
+
   const body = current.map((bucket, index) => {
     const before = previous[index];
+    const bestBadges = (bestByBucket.get(index) || []).map(({ platform, best }) => {
+      const title = `Melhor dia de ${platform.name}: ${formatShortDate(best.date)} · ${RS(best.value)}`;
+      return `<span class="sales-analytics-best-day-badge" title="${escapeAttribute(title)}">${appIcon("award")}${platformIcon(platform)}<span>${escapeHtml(platform.icon || platform.name)}</span></span>`;
+    }).join("");
     return `<tr>
-      <td>${escapeHtml(bucket.label)}</td>
+      <td><div class="sales-analytics-period-cell"><span>${escapeHtml(bucket.label)}</span>${bestBadges ? `<span class="sales-analytics-best-day-list">${bestBadges}</span>` : ""}</div></td>
       <td>${RS(bucket.gross)}</td>
       <td>${RS(bucket.net)}</td>
       <td>${Math.round(bucket.orders).toLocaleString("pt-BR")}</td>
@@ -492,7 +534,14 @@ function bind() {
   if (!root) return;
 
   document.getElementById("analyticsRange")?.addEventListener("change", (event) => {
-    prefs.preset = event.target.value;
+    const value = event.target.value;
+    // Um mês da lista troca o período ativo do dashboard inteiro.
+    if (getAvailablePeriods().includes(value)) {
+      prefs.preset = "month";
+      window.dispatchEvent(new CustomEvent("dashboard:switch-month", { detail: value }));
+      return;
+    }
+    prefs.preset = value;
     if (prefs.preset === "custom") {
       if (!prefs.from) prefs.from = isoDate(addDays(new Date(), -29));
       if (!prefs.to) prefs.to = isoDate(new Date());

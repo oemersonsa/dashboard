@@ -54,7 +54,7 @@
     <div class="setup-shell">
         <div class="platform-builder">
           <section class="card setup-form-card">
-            <div class="card-header"><div><h2 class="card-title" id="platformFormTitle">Adicionar plataforma</h2><p class="card-sub">Escolha o nome, a sigla e a cor do canal de venda.</p></div></div>
+            <div class="card-header"><div><h2 class="card-title" id="platformFormTitle">Adicionar plataforma</h2><p class="card-sub">Escolha o nome e a sigla. Em plataformas reconhecidas, a cor acompanha o ícone.</p></div></div>
           <div class="setup-grid">
             <div class="fg"><label class="flabel" for="platformName">Nome</label><input class="finput" id="platformName" type="text" placeholder="Ex.: Mercado Livre"></div>
             <div class="fg"><label class="flabel" for="platformShort">Sigla</label><input class="finput" id="platformShort" type="text" maxlength="3" placeholder="ML"></div>
@@ -200,13 +200,15 @@
               <div class="card sales-analytics-controls">
                 <label class="platform-analytics-field"><span class="flabel">Período</span>
                   <select class="finput" id="analyticsRange" aria-label="Período da análise">
-                    <option value="month" selected>Mês selecionado</option>
-                    <option value="7">Últimos 7 dias</option>
-                    <option value="30">Últimos 30 dias</option>
-                    <option value="90">Últimos 90 dias</option>
-                    <option value="180">Últimos 180 dias</option>
-                    <option value="365">Últimos 12 meses</option>
-                    <option value="custom">Personalizado</option>
+                    <optgroup label="Meses" id="analyticsRangeMonths"></optgroup>
+                    <optgroup label="Atalhos">
+                      <option value="7">Últimos 7 dias</option>
+                      <option value="30">Últimos 30 dias</option>
+                      <option value="90">Últimos 90 dias</option>
+                      <option value="180">Últimos 180 dias</option>
+                      <option value="365">Últimos 12 meses</option>
+                      <option value="custom">Personalizado</option>
+                    </optgroup>
                   </select>
                 </label>
                 <div class="sales-analytics-custom" id="analyticsCustomDates" hidden>
@@ -240,8 +242,10 @@
                   </select>
                 </label>
                 <div class="sales-analytics-period" id="analyticsPeriodLabel" aria-live="polite"></div>
-                <button class="btn btn-secondary" id="analyticsEditDays" type="button">Editar dias</button>
-                <button class="btn btn-secondary sales-analytics-export" id="analyticsExportButton" type="button">Exportar CSV</button>
+                <div class="sales-analytics-actions">
+                  <button class="btn btn-secondary" id="analyticsEditDays" type="button">Editar dias</button>
+                  <button class="btn btn-secondary sales-analytics-export" id="analyticsExportButton" type="button">Exportar CSV</button>
+                </div>
               </div>
               <div class="sales-analytics-kpis" id="analyticsKpis" aria-live="polite"></div>
               <div class="sales-analytics-grid">

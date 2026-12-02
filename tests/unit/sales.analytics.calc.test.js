@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import {
   addDays,
+  bestSalesDays,
   buildDailyRows,
   daysBetween,
   formatDate,
@@ -123,6 +124,20 @@ describe("sales.analytics.calc.js", () => {
       expect(jan1.manual.ml).toBeCloseTo(10);
       expect(jan2.manual.ml).toBeCloseTo(20);
       expect(jan1.refunds.ml).toBe(10);
+    });
+
+    it("encontra o melhor dia de cada plataforma no intervalo", () => {
+      const rows = buildDailyRows(state);
+      const best = bestSalesDays(
+        rows,
+        new Date(2026, 0, 1),
+        new Date(2026, 0, 31),
+        state.platforms
+      );
+      expect(isoDate(best.ml.date)).toBe("2026-01-02");
+      expect(best.ml.value).toBe(200);
+      expect(isoDate(best.sh.date)).toBe("2026-01-01");
+      expect(best.sh.value).toBe(50);
     });
   });
 

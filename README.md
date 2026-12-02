@@ -43,7 +43,7 @@ O nome do pacote permanece `dashboard-vendas`, atualmente na versão `5.0.0`.
 - Registro de devoluções por plataforma no período selecionado.
 - Visão geral com vendas brutas, vendas após devoluções, pedidos, ticket médio, participação das plataformas e acompanhamento da meta.
 - Tendência na visão geral por mês selecionado ou 30 dias corridos, com agrupamento diário, semanal, quinzenal ou mensal.
-- Análise de vendas unificada, única tela de evolução: período (mês selecionado, últimos 7, 30, 90, 180 ou 365 dias, ou intervalo personalizado), agrupamento diário, semanal, mensal ou automático, gráfico por plataforma com linha de comparação, KPIs, participação, desempenho por plataforma e detalhamento por período. Exportação em CSV.
+- Análise de vendas unificada, única tela de evolução: período (mês escolhido na lista, últimos 7, 30, 90, 180 ou 365 dias, ou intervalo personalizado), agrupamento diário, semanal, mensal ou automático, gráfico por plataforma com linha de comparação, KPIs, participação, desempenho por plataforma e detalhamento por período. Exportação em CSV.
 - Comparação com o período anterior equivalente ou com um mês específico e edição dos dias do mês no mesmo fluxo, pelo botão **Editar dias**.
 - As antigas telas de vendas diárias, semanas, plataformas, comparativo e tendência foram consolidadas na análise; rotas e links antigos redirecionam para ela.
 

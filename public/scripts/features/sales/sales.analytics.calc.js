@@ -237,6 +237,26 @@ export function buildDailyRows(stateData = state) {
   return rows;
 }
 
+/**
+ * Melhor dia de vendas brutas de cada plataforma dentro do intervalo.
+ * Empates ficam com o primeiro dia encontrado.
+ */
+export function bestSalesDays(rows = [], from, to, platforms = []) {
+  const best = {};
+  rows.forEach((row) => {
+    if (row.date < from || row.date > to) return;
+    platforms.forEach((platform) => {
+      const key = platform.key;
+      const value = Number(row.sales?.[key] || 0);
+      if (value <= 0) return;
+      if (!best[key] || value > best[key].value) {
+        best[key] = { key, date: row.date, value };
+      }
+    });
+  });
+  return best;
+}
+
 /* ═══ Agregação ═══ */
 function emptyAggregate() {
   return { sales: {}, orders: {}, refunds: {}, manual: {} };
@@ -449,7 +469,8 @@ export function getAnalyticsData(options = {}) {
     current,
     previous: previousSeries,
     previousByPosition,
-    hasPreviousData
+    hasPreviousData,
+    bestDays: bestSalesDays(rows, range.from, range.to, platforms)
   };
 }
 

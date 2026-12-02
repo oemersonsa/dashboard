@@ -1,4 +1,4 @@
-import { PLATFORM_DOMAINS, LEGACY_PLATFORM_KEY_ALIASES } from "../core/constants.js";
+import { PLATFORM_DOMAINS, LEGACY_PLATFORM_KEY_ALIASES, getPlatformBrandColor } from "../core/constants.js";
 import { slugify, escapeHtml, escapeAttribute } from "../core/format.js";
 
 function canonicalizePlatformKey(value) {
@@ -31,7 +31,7 @@ export function platformIcon(platform) {
   const sources = localKey ? [`/assets/marketplaces/${localKey}.png`] : getPlatformIconSources(platform);
   const label = String(platform?.icon || platform?.name || "").slice(0, 2).toUpperCase();
   const textColor = platform?.iconText || "#ffffff";
-  const bg = escapeAttribute(platform?.color || "#2563eb");
+  const bg = escapeAttribute(getPlatformBrandColor(platform) || platform?.color || "#2563eb");
 
   const img = sources.length
     ? `<img class="platform-icon-img" src="${escapeAttribute(sources[0])}" alt="" loading="lazy" data-fallbacks="${escapeAttribute(JSON.stringify(sources.slice(1)))}">`

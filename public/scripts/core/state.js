@@ -1,7 +1,7 @@
 import {
   STORAGE_KEY, STORAGE_BACKUP_KEY, AUTH_STORAGE_KEY,
   ALL_MONTHS, BRAND_COLORS, LEGACY_PLATFORM_PRESETS,
-  LEGACY_PLATFORM_KEY_ALIASES, PRICING_DEFAULTS
+  LEGACY_PLATFORM_KEY_ALIASES, PRICING_DEFAULTS, getPlatformBrandColor
 } from "./constants.js";
 import { slugify } from "./format.js";
 import { loadSession } from "./api.js";
@@ -105,8 +105,9 @@ export function normalizePlatform(platform = {}, index = 0) {
   const short = String(platform.icon || platform.short || name.slice(0, 2) || `P${index + 1}`)
     .trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3);
   const nc = String(platform.color || "").trim();
-  const color = /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(nc)
-    ? nc : BRAND_COLORS[index % BRAND_COLORS.length];
+  const brandColor = getPlatformBrandColor(platform);
+  const color = brandColor || (/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(nc)
+    ? nc : BRAND_COLORS[index % BRAND_COLORS.length]);
   return {
     key: String(canonicalizePlatformKey(platform.key || name || `plataforma-${index + 1}`)).slice(0, 30) || `plataforma-${index + 1}`,
     name: name || `Plataforma ${index + 1}`,

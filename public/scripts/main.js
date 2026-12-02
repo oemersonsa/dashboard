@@ -84,6 +84,9 @@ async function applyRoute(hash) {
 window.addEventListener("popstate", () => void applyRoute(location.hash));
 window.addEventListener("hashchange", () => void applyRoute(location.hash));
 window.addEventListener("dashboard:period-changed", writeRoute);
+window.addEventListener("dashboard:switch-month", (event) => {
+  if (event.detail) void switchMonth(event.detail);
+});
 
 async function openSalesSheetImport() {
   try { const feature = await import("./features/sales/sales-import.ui.js"); feature.init(); feature.openSalesSheetImport(); }

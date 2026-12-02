@@ -28,6 +28,7 @@ const paths = {
   ticket: '<path d="M3 3h8l10 10-8 8L3 11z"/><circle cx="7" cy="7" r="1"/>',
   returns: '<path d="M4 9a8 8 0 1 1 0 7M4 3v6h6"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/>',
+  award: '<circle cx="12" cy="8" r="5.5"/><path d="m8.5 12.5-2 8.5 5.5-3 5.5 3-2-8.5"/>',
   plus: '<path d="M12 5v14m-7-7h14"/>'
 };
 export function appIcon(name, className = "") {

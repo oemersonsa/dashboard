@@ -2,6 +2,7 @@ import { state, getPeriodLabel } from "../../core/state.js";
 import { R, RS, slugify, varH } from "../../core/format.js";
 import { DASH_HTML as dash } from "../../core/constants.js";
 import { platformBadge } from "../../ui/icons.js";
+import { getPlatformVisualColor } from "../../ui/charts.js";
 import { openModal } from "../../ui/modal.js";
 import { getComparisonPeriod } from "../sales/sales.calc.js";
 import { exportReportCsv, exportReportXlsx } from "./report.export.js";
@@ -40,7 +41,7 @@ export function openReport() {
     const cn = Math.max(0, (t.sales[p.key] || 0) - (t.ret[p.key] || 0));
     const pn2 = Math.max(0, (pt.sales[p.key] || 0) - (pt.ret[p.key] || 0));
     const mv = Math.max(cn, pn2, 1);
-    return `<div class="pcrow"><div class="pcname">${platformBadge(p, true)}</div><div class="pcbars"><div class="pcbar-cur" style="width:${((cn / mv) * 100).toFixed(0)}%;background:${p.color}"></div><div class="pcbar-prev" style="width:${((pn2 / mv) * 100).toFixed(0)}%;background:${p.color}"></div></div><div class="pcvals"><div class="pcval-cur">${RS(cn)}</div><div class="pcval-var">${varH(cn, pn2)}</div></div></div>`;
+    return `<div class="pcrow"><div class="pcname">${platformBadge(p, true)}</div><div class="pcbars"><div class="pcbar-cur" style="width:${((cn / mv) * 100).toFixed(0)}%;background:${getPlatformVisualColor(p)}"></div><div class="pcbar-prev" style="width:${((pn2 / mv) * 100).toFixed(0)}%;background:${getPlatformVisualColor(p)}"></div></div><div class="pcvals"><div class="pcval-cur">${RS(cn)}</div><div class="pcval-var">${varH(cn, pn2)}</div></div></div>`;
   }).join("") : '<div style="color:var(--muted);font-size:12px;padding:10px 0">Sem mês anterior.</div>';
 
   const cc = document.getElementById("reportContent");
