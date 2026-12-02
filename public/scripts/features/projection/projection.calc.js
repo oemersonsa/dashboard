@@ -1,6 +1,6 @@
-import { state, parsePeriodKey, sortPeriodKeys, canonicalizePlatformKey } from "../../core/state.js";
+import { state, parsePeriodKey, sortPeriodKeys, canonicalizePlatformKey, getMonthDays } from "../../core/state.js";
 import { ALL_MONTHS } from "../../core/constants.js";
-import { calcTotals, getLoggedDays, getMonthDays } from "../sales/sales.calc.js";
+import { calcTotals, getLoggedDays } from "../sales/sales.calc.js";
 
 export const PROJECTION_HISTORY_LIMIT = 6;
 const DAY_MS = 86400000;

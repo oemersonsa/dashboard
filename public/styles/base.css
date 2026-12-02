@@ -54,7 +54,6 @@ button { cursor: pointer; }
 
 /* ─── Screens ─── */
 .screen { min-height: 100vh; }
-.screen[hidden] { display: none !important; }
 
 .auth-screen, .setup-screen, .hub-screen {
   display: grid;

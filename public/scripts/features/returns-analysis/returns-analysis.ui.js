@@ -3,7 +3,7 @@ import { ALL_MONTHS } from "../../core/constants.js";
 import { apiRequest } from "../../core/api.js";
 import { R, escapeHtml as esc, escapeAttribute as attr } from "../../core/format.js";
 import { appIcon } from "../../ui/app-icons.js";
-import { CATEGORIES, validDay, normalized } from "./returns-analysis.calc.mjs";
+import { CATEGORIES, normalized } from "./returns-analysis.calc.mjs";
 import { createMlPanel, ML_ERRORS } from "./returns-analysis-ml.ui.js";
 
 const BASE = "/api/return-analysis";

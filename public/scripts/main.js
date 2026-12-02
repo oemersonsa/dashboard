@@ -13,12 +13,12 @@ import {
   normalizeState,
   getBusinessSnapshot,
   sortPeriodKeys,
-  saveNavigation, loadNavigation, getAvailablePeriods, parsePeriodKey
+  saveNavigation, loadNavigation, getAvailablePeriods, parsePeriodKey, periodKeyForDate
 } from "./core/state.js";
 import { hydrateAppIcons } from "./ui/app-icons.js";
 import { initWorkspace, renderWorkspace } from "./ui/workspace.js";
 import { createSync } from "./core/sync.js";
-import { apiRequest, loadSession, saveSession, clearSession } from "./core/api.js";
+import { apiRequest, loadSession, clearSession } from "./core/api.js";
 import { ALL_MONTHS, MARKETPLACE_PRICING_PRESETS } from "./core/constants.js";
 
 // ─── UI ─────────────────────────────────────────────────────────────────────
@@ -26,7 +26,7 @@ import { toast, toastSuccess, toastError } from "./ui/toast.js";
 import { bindModalDismiss, openModal, closeModal } from "./ui/modal.js";
 import { setupPlatformIconFallbacks } from "./ui/icons.js";
 import { initSaveIndicator, setSaveStatus, refreshSaveIndicator, setLastSavedAt } from "./ui/save-indicator.js";
-import { initTheme, setMode as setThemeMode, getMode as getThemeMode, getEffectiveTheme } from "./ui/theme.js";
+import { initTheme } from "./ui/theme.js";
 import { showGlobalLoader, hideGlobalLoader, renderKpiSkeleton } from "./ui/skeleton.js";
 
 // ─── Features ───────────────────────────────────────────────────────────────
@@ -37,7 +37,6 @@ import { init as initPlatforms } from "./features/platforms/platforms.ui.js";
 import {
   init as initSales,
   renderAll,
-  renderTrackingAlerts,
   renderTabs,
   openAddMonth,
   confirmAddMonth,
@@ -45,8 +44,6 @@ import {
   selectMonth, switchMonth,
   switchDashboardPeriod
 } from "./features/sales/sales.ui.js";
-
-import { init as initDailyClose } from "./features/daily-close/daily-close.ui.js";
 
 import {
   init as initAccount,
@@ -56,7 +53,7 @@ import {
 
 import { loadCharts } from "./core/libraries.js";
 import { getProjectionHistoryPeriods } from "./features/projection/projection.calc.js";
-import { readRoute, routeHash } from "./core/navigation.js";
+import { readRoute, routeHash, normalizeTab } from "./core/navigation.js";
 const routeAtBoot = location.hash;
 let routeRestored = false;
 let applyingRoute = false;
@@ -102,8 +99,32 @@ async function openReport() {
 }
 
 // ─── Roteador ───────────────────────────────────────────────────────────────
-const KNOWN_SCREENS = ["hub", "dashboard", "calculator", "dailyClose", "connections", "account", "more", "backups", "reports"];
+const KNOWN_SCREENS = ["hub", "dashboard", "calculator", "connections", "account", "more", "backups", "reports"];
 let activeScreen = "hub";
+
+/* Mapa único de telas: rota → id do elemento no DOM. */
+const SCREEN_ELEMENT_IDS = {
+  auth: "authScreen",
+  serverLoadError: "serverLoadErrorScreen",
+  setup: "setupScreen",
+  hub: "hubScreen",
+  dashboard: "dashboardScreen",
+  connections: "connectionsScreen",
+  account: "accountScreen",
+  mobile: "mobileUtilityScreen"
+};
+
+function getScreenElements() {
+  return Object.fromEntries(
+    Object.entries(SCREEN_ELEMENT_IDS).map(([screen, id]) => [screen, document.getElementById(id)])
+  );
+}
+
+function hideAllScreens() {
+  const screens = getScreenElements();
+  Object.values(screens).forEach((element) => { if (element) element.hidden = true; });
+  return screens;
+}
 
 export function getActiveScreen() { return activeScreen; }
 
@@ -119,24 +140,13 @@ export function setActiveScreen(screen) {
 }
 
 export function renderScreen() {
-  const screens = {
-    auth: document.getElementById("authScreen"),
-    serverLoadError: document.getElementById("serverLoadErrorScreen"),
-    setup: document.getElementById("setupScreen"),
-    hub: document.getElementById("hubScreen"),
-    dashboard: document.getElementById("dashboardScreen"),
-    dailyClose: document.getElementById("dailyCloseScreen"),
-    connections: document.getElementById("connectionsScreen"),
-    account: document.getElementById("accountScreen"),
-    mobile: document.getElementById("mobileUtilityScreen")
-  };
+  const screens = hideAllScreens();
 
   const hasAuth = Boolean(state.auth?.username);
   const session = loadSession();
   const isLoggedIn = Boolean(hasAuth && session && session.username === state.auth.username);
   renderWorkspace(activeScreen, Boolean(isLoggedIn && state.platforms.length));
 
-  Object.values(screens).forEach((s) => { if (s) s.hidden = true; });
   closeSidebarSubmenus();
   closeUserPopover();
   closeMobileSidebar();
@@ -172,12 +182,6 @@ export function renderScreen() {
     void loadAccountProfile().then(syncDashboardUserProfile);
     initSales();
     switchDashboardTab(state.activeTab || "overview");
-    return;
-  }
-
-  if (activeScreen === "dailyClose") {
-    screens.dailyClose.hidden = false;
-    initDailyClose();
     return;
   }
 
@@ -365,7 +369,7 @@ export async function ensurePeriod(month) {
   const wanted = [month, previous, ...getProjectionHistoryPeriods(month, all)];
   for (let offset = 1; offset <= 2; offset++) {
     const earlier = new Date(date.year, index - offset, 1);
-    wanted.push(`${earlier.getFullYear()}-${ALL_MONTHS[earlier.getMonth()]}`);
+    wanted.push(periodKeyForDate(earlier));
   }
   await ensureHistory([...new Set(wanted.filter(Boolean))]);
   state.db[month] ||= { days: [], returns: {} };
@@ -386,17 +390,7 @@ export async function openImportBackupModal() {
 }
 
 export function openSetupScreen() {
-  const screens = {
-    auth: document.getElementById("authScreen"),
-    setup: document.getElementById("setupScreen"),
-    hub: document.getElementById("hubScreen"),
-    dashboard: document.getElementById("dashboardScreen"),
-    dailyClose: document.getElementById("dailyCloseScreen"),
-    connections: document.getElementById("connectionsScreen"),
-    account: document.getElementById("accountScreen"),
-    mobile: document.getElementById("mobileUtilityScreen")
-  };
-  Object.values(screens).forEach((s) => { if (s) s.hidden = true; });
+  const screens = hideAllScreens();
   screens.setup.hidden = false;
   renderWorkspace("setup", Boolean(state.auth?.username && state.platforms.length));
   initPlatforms();
@@ -554,7 +548,7 @@ function bindSidebarActions() {
   // 1. Sidebar
   document.addEventListener("click", (event) => {
     const target = event.target.closest(
-      "#sidebarOpenHub, #sidebarOpenDailyClose, " +
+      "#sidebarOpenHub, " +
       "#sidebarSaveButton, #sidebarImportBackupButton, #sidebarExportBackupButton"
       + ", #sidebarImportSalesSheetButton"
     );
@@ -563,7 +557,6 @@ function bindSidebarActions() {
     event.stopPropagation();
     switch (target.id) {
       case "sidebarOpenHub": setActiveScreen("hub"); renderScreen(); break;
-      case "sidebarOpenDailyClose": setActiveScreen("dailyClose"); renderScreen(); break;
       case "sidebarSaveButton": saveNow(); break;
       case "sidebarImportBackupButton": openImportBackupModal(); break;
       case "sidebarImportSalesSheetButton": openSalesSheetImport(); break;
@@ -632,7 +625,7 @@ function bindSidebarActions() {
       state.periods = (state.periods || []).filter(period => period !== month);
       loadedPeriods.delete(month);
       const remaining = sortPeriodKeys([...new Set([...(state.periods || []), ...Object.keys(state.db)])]);
-      state.currentMonth = remaining.at(-1) || `${new Date().getFullYear()}-${ALL_MONTHS[new Date().getMonth()]}`;
+      state.currentMonth = remaining.at(-1) || periodKeyForDate(new Date());
       saveState(); saveNavigation(); closeModal("addMonthModal");
       void ensurePeriod(state.currentMonth).then(() => { renderTabs(); renderAll(); writeRoute(); }).catch(error => toastError(error.message));
       return;
@@ -696,24 +689,7 @@ function bindSidebarActions() {
     if (sidebar.classList.contains("open")) (sidebar.querySelector(".sidebar-item.active") || sidebar.querySelector("button"))?.focus();
   });
 
-  // 6. Topbar da tela de fechamento diário
-  document.addEventListener("click", (event) => {
-    const btn = event.target.closest(
-      "#dailyCloseBackToHubButton, #dailyCloseOpenDashboardButton, #dailyCloseManagePlatformsButton"
-    );
-    if (!btn) return;
-    event.preventDefault();
-    switch (btn.id) {
-      case "dailyCloseBackToHubButton":
-        setActiveScreen("hub"); renderScreen(); break;
-      case "dailyCloseOpenDashboardButton":
-        setActiveScreen("dashboard"); renderScreen(); break;
-      case "dailyCloseManagePlatformsButton":
-        openSetupScreen(); break;
-    }
-  });
-
-  // 7. Hub (cards + ações)
+  // 6. Hub (cards + ações)
   document.addEventListener("click", (event) => {
     const nav = event.target.closest("[data-nav]");
     if (nav) {
@@ -721,7 +697,6 @@ function bindSidebarActions() {
       const target = nav.dataset.nav;
       if (target === "dashboard") { setActiveScreen("dashboard"); renderScreen(); }
       else if (target === "calculator") { setActiveScreen("calculator"); renderScreen(); }
-      else if (target === "dailyClose") { setActiveScreen("dailyClose"); renderScreen(); }
       else if (target === "setup") { openSetupScreen(); }
       else if (target === "import") { openImportBackupModal(); }
       return;
@@ -746,74 +721,73 @@ function bindSidebarActions() {
 }
 
 export function switchDashboardTab(name) {
-  const valid = ["overview", "daily", "weekly", "platforms", "trends", "comparison", "entries", "projection", "calculator", "roas", "orders", "returnsAnalysis"];
-  const target = valid.includes(name) ? name : "overview";
+  const target = normalizeTab(name);
+  const valid = ["overview", "analytics", "orders", "returnsAnalysis", "entries", "projection", "calculator", "roas"];
+  const nextTarget = valid.includes(target) ? target : "overview";
 
-  state.activeTab = target;
+  state.activeTab = nextTarget;
   saveNavigation();
   writeRoute();
 
   document.querySelectorAll(".sidebar-item[data-dashboard-tab]").forEach((b) => {
-    const active = b.dataset.dashboardTab === target;
+    const active = b.dataset.dashboardTab === nextTarget;
     b.classList.toggle("active", active);
     if (active) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   });
   const menuByTab = {
-    overview: "sales", daily: "sales", weekly: "sales",
-    platforms: "analysis", trends: "analysis", comparison: "analysis", orders: "analysis", returnsAnalysis: "analysis", entries: "management", projection: "management", calculator: "tools", roas: "tools"
+    overview: "sales",
+    analytics: "sales",
+    orders: "analysis", returnsAnalysis: "analysis", entries: "management", projection: "management", calculator: "tools", roas: "tools"
   };
   document.querySelectorAll("[data-sidebar-menu-trigger]").forEach((trigger) => {
-    trigger.classList.toggle("active", trigger.dataset.sidebarMenuTrigger === menuByTab[target]);
+    trigger.classList.toggle("active", trigger.dataset.sidebarMenuTrigger === menuByTab[nextTarget]);
   });
   document.querySelectorAll(".dashboard-panel").forEach((p) => {
-    const active = p.dataset.dashboardPanel === target;
+    const active = p.dataset.dashboardPanel === nextTarget;
     p.classList.toggle("active", active);
     p.hidden = !active;
   });
   const pages = {
-    overview: ["Desempenho de vendas", "Acompanhe suas vendas e resultados nos marketplaces"], entries: ["Lançamentos", "Registre suas vendas e devoluções por marketplace"],
-    daily: ["Vendas diárias", "Acompanhe a evolução das vendas no período"], weekly: ["Semanas", "Compare os resultados de cada semana"],
-    platforms: ["Desempenho por plataforma", "Compare o desempenho e acompanhe pedidos"], trends: ["Tendência", "Acompanhe a evolução dos últimos meses"],
-    comparison: ["Comparativo mensal", "Compare o resultado geral e o desempenho de cada plataforma"],
-    projection: ["Metas e projeção", "Planeje a meta e acompanhe o resultado esperado"], calculator: ["Calculadora de preço", "Simule preço, margem e lucro por plataforma"],
-    roas: ["Calculadora de ROAS", "Descubra quanto pode investir em anúncios por pedido"],
+    overview: ["Desempenho de vendas", "Acompanhe suas vendas e resultados nos marketplaces"],
+    analytics: ["Análise de vendas", "Veja vendas, pedidos e devoluções por dia, semana, mês ou período personalizado"],
+    entries: ["Lançamentos", "Registre suas vendas e devoluções por marketplace"],
     orders: ["Pedidos e margens", "Analise vendas, cobranças e custos de cada pedido do Mercado Livre"],
-    returnsAnalysis: ["Análise de devoluções", "Entenda quais produtos voltaram, os motivos e o impacto por plataforma"]
+    returnsAnalysis: ["Análise de devoluções", "Entenda quais produtos voltaram, os motivos e o impacto por plataforma"],
+    projection: ["Metas e projeção", "Planeje a meta e acompanhe o resultado esperado"],
+    calculator: ["Calculadora de preço", "Simule preço, margem e lucro por plataforma"],
+    roas: ["Calculadora de ROAS", "Descubra quanto pode investir em anúncios por pedido"]
   };
-  document.getElementById("dashboardPageTitle").textContent = pages[target][0];
-  document.getElementById("dashboardPageSubtitle").textContent = pages[target][1];
-  document.querySelector(".dashboard-period-controls").hidden = ["calculator", "roas", "orders", "comparison", "returnsAnalysis"].includes(target);
-  document.getElementById("dashboardRegisterSalesButton").hidden = target !== "overview";
-  document.getElementById("dashboardImportSalesButton").hidden = !["overview", "entries", "daily"].includes(target);
-  document.getElementById("dashboardScreen").dataset.page = target;
+  document.getElementById("dashboardPageTitle").textContent = pages[nextTarget][0];
+  document.getElementById("dashboardPageSubtitle").textContent = pages[nextTarget][1];
+  document.querySelector(".dashboard-period-controls").hidden = ["calculator", "roas", "orders", "returnsAnalysis", "analytics"].includes(nextTarget);
+  document.getElementById("dashboardRegisterSalesButton").hidden = nextTarget !== "overview";
+  document.getElementById("dashboardImportSalesButton").hidden = !["overview", "entries"].includes(nextTarget);
+  document.getElementById("dashboardScreen").dataset.page = nextTarget;
   refreshMobileWorkspace();
   const k = document.getElementById("kpiRow");
-  if (k) k.hidden = target !== "overview";
+  if (k) k.hidden = nextTarget !== "overview";
 
-  // Renderiza a tendência quando a aba é aberta
-  if (target === "trends") {
-    Promise.all([ensureHistory(), loadCharts()]).then(() => import("./features/trends/trends.ui.js")).then(m => { if (state.activeTab === target) m.init?.(); }).catch(error => toastError(error.message));
-  }
   const features = {
-    comparison: "./features/comparison/comparison.ui.js",
-    platforms: "./features/platforms/analytics.ui.js",
+    analytics: "./features/sales/sales.analytics.ui.js",
     calculator: "./features/calculator/pricing.ui.js",
     roas: "./features/calculator/roas.ui.js",
     orders: "./features/orders/order-margins.ui.js",
     returnsAnalysis: "./features/returns-analysis/returns-analysis.ui.js"
   };
-  if (features[target]) {
-    const ready = target === "platforms" ? Promise.all([ensureHistory(), loadCharts()]) : target === "comparison" ? ensureHistory() : Promise.resolve();
-    ready.then(() => import(features[target])).then(module => { if (state.activeTab === target) module.init(); }).catch(error => toastError(error.message));
+  if (features[nextTarget]) {
+    const ready = nextTarget === "analytics" ? Promise.all([ensureHistory(), loadCharts()]) : Promise.resolve();
+    ready.then(() => import(features[nextTarget])).then(module => { if (state.activeTab === nextTarget) module.init(); }).catch(error => toastError(error.message));
   }
-  if (["overview", "daily", "trends", "projection"].includes(target)) {
-    const needsHistory = target === "projection" || (target === "overview" && state.goals?.[state.currentMonth]?.target > 0);
+  if (["overview", "projection"].includes(nextTarget)) {
+    const needsHistory = nextTarget === "projection" || (nextTarget === "overview" && state.goals?.[state.currentMonth]?.target > 0);
     const ready = needsHistory ? Promise.all([ensureHistory(getProjectionHistoryPeriods(state.currentMonth, getAvailablePeriods())), loadCharts()]) : loadCharts();
-    ready.then(() => { if (state.activeTab === target) renderAll(); }).catch(error => toastError(error.message));
+    ready
+      .then(() => { if (state.activeTab === nextTarget) renderAll(); })
+      .catch(error => { toastError(error.message); if (state.activeTab === nextTarget) renderAll(); });
+  } else {
+    renderAll();
   }
-  if (target === "overview") renderTrackingAlerts();
-  renderAll();
 }
 
 /* ═══ BOOT ═══ */

@@ -1,5 +1,5 @@
 import { state, getPeriodLabel, setGoal, getGoal } from "../../core/state.js";
-import { R, RS, escapeHtml, escapeAttribute } from "../../core/format.js";
+import { R, RS, escapeHtml, escapeAttribute, varH } from "../../core/format.js";
 import { platformBadge } from "../../ui/icons.js";
 import { getPlatformVisualColor } from "../../ui/charts.js";
 import {
@@ -219,12 +219,6 @@ function bindEvents() {
       }
     });
   }
-}
-
-function varH(current, previous) {
-  if (!previous || previous === 0) return "-";
-  const diff = ((current - previous) / previous) * 100;
-  return `<span class="${diff >= 0 ? "up" : "down"}">${diff >= 0 ? "↑" : "↓"} ${Math.abs(diff).toFixed(1)}%</span>`;
 }
 
 function formatDate(date) {

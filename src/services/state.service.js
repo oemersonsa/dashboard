@@ -1,6 +1,5 @@
-const { client, withTransaction, queryOne, queryAll } = require("../db");
-const { nowIso } = require("../utils/dates");
-const { validateBusiness, validateMonth } = require("./business.validation");
+const { withTransaction, queryOne } = require("../db");
+const { validateBusiness } = require("./business.validation");
 
 const { readBusinessState: getBusinessState } = require("./state.read.service");
 
@@ -135,73 +134,11 @@ function normalizeBusinessPayload(body) {
     db: payload.db && typeof payload.db === "object" ? payload.db : {},
     goals,
     currentMonth: String(payload.currentMonth || ""),
-    currentScreen: ["dashboard", "calculator", "dailyClose"].includes(payload.currentScreen)
+    currentScreen: ["dashboard", "calculator"].includes(payload.currentScreen)
     ? payload.currentScreen : "hub",
     activeTab: String(payload.activeTab || "overview"),
     pricing: payload.pricing && typeof payload.pricing === "object" ? payload.pricing : null
   };
-}
-
-//const { client, withTransaction, queryOne, queryAll } = require("../db");
-// (ajuste o require existente para incluir `client`)
-
-async function replaceMonth(userId, month, monthData) {
-  const ts = nowIso();
-  const rows = await queryAll(
-    "SELECT platform_key FROM platforms WHERE user_id = ?", [userId]
-  );
-  const keys = rows.map((r) => r.platform_key);
-  validateMonth(month, monthData, new Set(keys));
-
-  const stmts = [
-    { sql: "DELETE FROM sales WHERE user_id = ? AND month = ?", args: [userId, month] },
-    { sql: "DELETE FROM returns WHERE user_id = ? AND month = ?", args: [userId, month] },
-    { sql: "DELETE FROM logged_days WHERE user_id = ? AND month = ?", args: [userId, month] },
-    { sql: "INSERT OR IGNORE INTO periods (user_id, month) VALUES (?, ?)", args: [userId, month] }
-  ];
-  stmts.push({ sql: "UPDATE app_settings SET updated_at = ? WHERE user_id = ?", args: [ts, userId] });
-
-  for (const day of monthData.days || []) {
-    if (!day?.d) continue;
-    stmts.push({ sql: "INSERT INTO logged_days (user_id, month, date) VALUES (?, ?, ?)", args: [userId, month, day.d] });
-    for (const key of keys) {
-      const amount = Number(day[key] || 0);
-      const orders = Math.max(0, Math.round(Number(day[`orders_${key}`] || 0)));
-      const refunds = Number(day[`refunds_${key}`] || 0);
-      if (amount <= 0 && orders <= 0 && refunds <= 0) continue;
-      stmts.push({
-        sql: `INSERT INTO sales
-              (user_id, platform_id, month, date, amount, orders_count, refund_amount, created_at, updated_at)
-              SELECT ?, id, ?, ?, ?, ?, ?, ?, ? FROM platforms
-              WHERE user_id = ? AND platform_key = ?`,
-        args: [userId, month, day.d, amount, orders, refunds, ts, ts, userId, key]
-      });
-    }
-  }
-
-  for (const key of keys) {
-    const amount = Number(monthData.returns?.[key] || 0);
-    if (amount <= 0) continue;
-    stmts.push({
-      sql: `INSERT INTO returns (user_id, platform_id, month, amount, created_at, updated_at)
-            SELECT ?, id, ?, ?, ?, ? FROM platforms
-            WHERE user_id = ? AND platform_key = ?`,
-      args: [userId, month, amount, ts, ts, userId, key]
-    });
-  }
-
-  await client.batch(stmts, "write");
-}
-
-async function deleteMonth(userId, month) {
-  await client.batch([
-    { sql: "DELETE FROM sales WHERE user_id = ? AND month = ?", args: [userId, month] },
-    { sql: "DELETE FROM returns WHERE user_id = ? AND month = ?", args: [userId, month] },
-    { sql: "DELETE FROM logged_days WHERE user_id = ? AND month = ?", args: [userId, month] },
-    { sql: "DELETE FROM periods WHERE user_id = ? AND month = ?", args: [userId, month] },
-    { sql: "DELETE FROM goals WHERE user_id = ? AND month = ?", args: [userId, month] },
-    { sql: "UPDATE app_settings SET updated_at = ? WHERE user_id = ?", args: [nowIso(), userId] }
-  ], "write");
 }
 
 async function hasPlatforms(userId) {
@@ -215,7 +152,5 @@ module.exports = {
   getBusinessState,
   replaceBusinessState,
   normalizeBusinessPayload,
-  replaceMonth,
-  deleteMonth,
   hasPlatforms
 };

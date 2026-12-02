@@ -1,5 +1,7 @@
 @import url("./tokens.css");
 @import url("./base.css");
+
+/* ─── Componentes ─── */
 @import url("./components/buttons.css");
 @import url("./components/cards.css");
 @import url("./components/forms.css");
@@ -10,22 +12,25 @@
 @import url("./components/save-indicator.css");
 @import url("./components/platform-icons.css");
 @import url("./components/charts.css");
+@import url("./components/skeleton.css");
+@import url("./components/entries.css");
+
+/* ─── Telas ─── */
 @import url("./layouts/auth.css");
 @import url("./layouts/setup.css");
 @import url("./layouts/hub.css");
-@import url("./layouts/dashboard.css");
 @import url("./layouts/platform-analytics.css");
+@import url("./layouts/sales-analytics.css");
 @import url("./layouts/calculator.css");
-@import url("./layouts/daily-close.css");
 @import url("./layouts/account.css");
+@import url("./layouts/order-margins.css");
+@import url("./layouts/connections.css");
+@import url("./layouts/returns-analysis.css");
+
+/* ─── Tema do dashboard (dashboard + design aprovado + Kanri) ─── */
+@import url("./layouts/dashboard.css");
+
+/* ─── Utilitários e adaptações responsivas ─── */
 @import url("./utilities.css");
 @import url("./responsive.css");
-@import url("./components/skeleton.css");
-@import url("./layouts/design-refresh.css");
-@import url("./components/entries.css");
-@import url("./layouts/kanri-concept.css");
-@import url("./layouts/order-margins.css");
-@import url("./layouts/comparison.css");
-@import url("./layouts/connections.css");
 @import url("./layouts/mobile-workspace.css");
-@import url("./layouts/returns-analysis.css");

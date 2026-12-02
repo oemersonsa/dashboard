@@ -34,16 +34,16 @@
 }
 
 .platform-icon:has(.platform-icon-img) {
-  background: transparent !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .platform-icon:has(.platform-icon-img) .platform-icon-label { visibility: hidden; }
 
 .platform-icon-fallback {
-  background: var(--surface-2) !important;
-  color: var(--text) !important;
+  background: var(--surface-2);
+  color: var(--text);
   font-size: 9px;
   font-weight: 700;
   text-transform: uppercase;

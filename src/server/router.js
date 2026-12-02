@@ -6,29 +6,13 @@ const staticServer = require("./static");
 const { APP_ORIGIN } = require("../config/env");
 const { client } = require("../db");
 const logger = require("../utils/logger");
+const { sendJson, sendText } = require("../utils/http");
 
 const authRoutes = require("../routes/auth.routes");
 const stateRoutes = require("../routes/state.routes");
-const platformsRoutes = require("../routes/platforms.routes");
-const salesRoutes = require("../routes/sales.routes");
-const returnsRoutes = require("../routes/returns.routes");
 const returnsAnalysisRoutes = require("../routes/returns-analysis.routes");
-const monthRoutes = require("../routes/month.routes");
 const mercadoLivreRoutes = require("../routes/mercado-livre.routes");
 const cronRoutes = require("../routes/cron.routes");
-
-function sendJson(res, status, payload) {
-  res.writeHead(status, {
-    "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "no-store"
-  });
-  res.end(JSON.stringify(payload));
-}
-
-function sendText(res, status, text) {
-  res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8" });
-  res.end(text);
-}
 
 async function handleRequest(req, res) {
   const ip = rateLimit.getClientIp(req);
@@ -122,39 +106,6 @@ async function handleRequest(req, res) {
       }
       if (req.method === "PATCH" && url.pathname === "/api/state") {
         return await stateRoutes.patchState(req, res, authenticatedUser);
-      }
-      if (req.method === "GET" && url.pathname === "/api/platforms") {
-        return await platformsRoutes.list(req, res, authenticatedUser);
-      }
-      if (req.method === "POST" && url.pathname === "/api/platforms") {
-        return await platformsRoutes.save(req, res, authenticatedUser);
-      }
-      if (req.method === "GET" && url.pathname === "/api/sales") {
-        return await salesRoutes.list(req, res, authenticatedUser);
-      }
-      if (req.method === "POST" && url.pathname === "/api/sales") {
-        return await salesRoutes.save(req, res, authenticatedUser);
-      }
-      if (req.method === "GET" && url.pathname === "/api/returns") {
-        return await returnsRoutes.list(req, res, authenticatedUser);
-      }
-      if (req.method === "POST" && url.pathname === "/api/returns") {
-        return await returnsRoutes.save(req, res, authenticatedUser);
-      }
-      if (req.method === "POST" && url.pathname === "/api/settings") {
-        return await monthRoutes.saveSettings(req, res, authenticatedUser);
-      }
-      const monthMatch = url.pathname.match(/^\/api\/month\/(.+)$/);
-      if (monthMatch && req.method === "POST") {
-        return await monthRoutes.saveMonth(req, res, authenticatedUser, monthMatch[1]);
-      }
-      if (monthMatch && req.method === "DELETE") {
-        return await monthRoutes.removeMonth(req, res, authenticatedUser, monthMatch[1]);
-      }
-
-      const dashboardMatch = url.pathname.match(/^\/api\/dashboard\/(.+)$/);
-      if (req.method === "GET" && dashboardMatch) {
-        return await salesRoutes.dashboard(req, res, authenticatedUser, dashboardMatch[1]);
       }
     }
 

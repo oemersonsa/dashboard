@@ -1,6 +1,6 @@
 const fs = require("fs");
 const path = require("path");
-const { PUBLIC_DIR } = require("../config/paths");
+const { PUBLIC_DIR, DIST_DIR } = require("../config/paths");
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8",
   ".mjs": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml",
   ".json": "application/json; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
@@ -8,14 +8,14 @@ const MIME = { ".html": "text/html; charset=utf-8", ".js": "application/javascri
 const getContentType = file => MIME[path.extname(file).toLowerCase()] || "application/octet-stream";
 function sendText(res, status, text) { res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8" }); res.end(text); }
 async function serve(req, res, url) {
+  // Em produção, o build padronizado em dist/ é a raiz servida. Sem build,
+  // os fontes de public/ continuam valendo (desenvolvimento e testes).
+  const production = process.env.NODE_ENV === "production";
+  const root = production && fs.existsSync(path.join(DIST_DIR, "index.html")) ? DIST_DIR : PUBLIC_DIR;
   const requested = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname).replace(/^\/+/, "");
-  let file = path.resolve(PUBLIC_DIR, requested);
-  const relative = path.relative(PUBLIC_DIR, file);
+  let file = path.resolve(root, requested);
+  const relative = path.relative(root, file);
   if (relative.startsWith("..") || path.isAbsolute(relative)) return sendText(res, 403, "Forbidden");
-  if (requested === "index.html" && process.env.NODE_ENV === "production") {
-    const compiled = path.join(PUBLIC_DIR, "compiled/index.html");
-    try { await fs.promises.access(compiled); file = compiled; } catch {}
-  }
   let stat;
   try { stat = await fs.promises.stat(file); if (!stat.isFile()) return sendText(res, 404, "Not found"); }
   catch (error) { if (["ENOENT", "ENOTDIR"].includes(error.code)) return sendText(res, 404, "Not found"); throw error; }

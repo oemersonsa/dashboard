@@ -1,5 +1,6 @@
 # Dependências
 node_modules/
+.pnpm-store/
 .vercel/
 
 # Bancos de dados locais
@@ -43,10 +44,9 @@ desktop.ini
 .idea/
 *.swp
 
-dashboard-vendas-backup-2026-setembro.jsondashboard-vendas-backup-*.json
-dashboard.git/
-*.git/
+dashboard-vendas-backup-2026-setembro.json
+dashboard-vendas-backup-*.json
 
-# Imagens geradas pelo codex 
+# Imagens geradas pelo codex
 prototipo-plataformas.svg
 output/

@@ -1,15 +1,17 @@
-import { state, getAvailablePeriods, getPeriodLabel } from "../core/state.js";
+import { state, getAvailablePeriods, getPeriodLabel, getMonthDays } from "../core/state.js";
 import { escapeHtml as esc, escapeAttribute as attr, R as RS } from "../core/format.js";
 import { appIcon } from "./app-icons.js";
-import { calcTotals, getLoggedDays, getMonthDays } from "../features/sales/sales.calc.js";
+import { calcTotals, getLoggedDays } from "../features/sales/sales.calc.js";
+import { renderDailyTable } from "../features/sales/sales.daily.ui.js";
 import { computeGoalProgress } from "../features/goals/goals.calc.js";
 import { getCachedAccountProfile, loadAccountProfile } from "../features/account/account.ui.js";
+import { openModal } from "./modal.js";
 
 const media = matchMedia("(max-width: 860px)");
 const utilityScreens = new Set(["more", "backups", "reports"]);
-const titles = { hub: "Kanri", more: "Mais", backups: "Backups", reports: "Relatórios", connections: "Conexões", account: "Minha conta", setup: "Plataformas", dailyClose: "Fechamento diário",
-  overview: "Visão geral", entries: "Registrar vendas", daily: "Vendas diárias", weekly: "Semanas", platforms: "Plataformas", orders: "Pedidos e margens", returnsAnalysis: "Análise de devoluções", comparison: "Comparativo", trends: "Tendência", projection: "Metas e projeção", calculator: "Preço de venda", roas: "Calculadora de ROAS" };
-const analyses = [["overview", "Visão geral", "bars"], ["entries", "Lançamentos", "clipboard"], ["daily", "Vendas diárias", "bars"], ["weekly", "Semanas", "calendar"], ["platforms", "Plataformas", "store"], ["orders", "Pedidos e margens", "orders"], ["returnsAnalysis", "Devoluções", "returns"], ["comparison", "Comparativo", "bars"], ["trends", "Tendência", "trend"], ["projection", "Metas e projeção", "target"]];
+const titles = { hub: "Kanri", more: "Mais", backups: "Backups", reports: "Relatórios", connections: "Conexões", account: "Minha conta", setup: "Plataformas",
+  overview: "Visão geral", entries: "Registrar vendas", analytics: "Análise de vendas", orders: "Pedidos e margens", returnsAnalysis: "Análise de devoluções", projection: "Metas e projeção", calculator: "Preço de venda", roas: "Calculadora de ROAS" };
+const analyses = [["overview", "Visão geral", "bars"], ["entries", "Lançamentos", "clipboard"], ["analytics", "Análise de vendas", "trend"], ["orders", "Pedidos e margens", "orders"], ["returnsAnalysis", "Devoluções", "returns"], ["projection", "Metas e projeção", "target"]];
 let api, visible = false, queued = false, historySignature = "", hubSignature = "", reportSignature = "", user = "";
 const el = id => document.getElementById(id);
 const setText = (element, text) => { if (element && element.textContent !== text) element.textContent = text; };
@@ -30,7 +32,7 @@ export function initMobileWorkspace(callbacks) {
   screen.innerHTML = `<main class="mobile-utility-main"><div id="mobileMore" hidden>
     ${row("Minha conta", "user", 'data-mobile-screen="account"', "Perfil, segurança e aparência")}
     <h2 class="mobile-menu-heading">Análises</h2><details class="mobile-menu-group" open><summary>${appIcon("bars")}Todas as análises<span aria-hidden="true">⌄</span></summary>${analyses.map(([tab, title, icon]) => row(title, icon, `data-mobile-tab="${tab}"`)).join("")}${row("Relatórios", "report", 'data-mobile-screen="reports"')}</details>
-    <h2 class="mobile-menu-heading">Ferramentas</h2><details class="mobile-menu-group"><summary>${appIcon("calculator")}Calculadoras e fechamento<span aria-hidden="true">⌄</span></summary>${row("Calculadora de preço", "calculator", 'data-mobile-tab="calculator"')}${row("Calculadora de ROAS", "roas", 'data-mobile-tab="roas"')}${row("Fechamento diário", "wallet", 'data-mobile-screen="dailyClose"')}</details>
+    <h2 class="mobile-menu-heading">Ferramentas</h2><details class="mobile-menu-group"><summary>${appIcon("calculator")}Calculadoras<span aria-hidden="true">⌄</span></summary>${row("Calculadora de preço", "calculator", 'data-mobile-tab="calculator"')}${row("Calculadora de ROAS", "roas", 'data-mobile-tab="roas"')}</details>
     <h2 class="mobile-menu-heading">Configurações</h2><div class="mobile-menu-group">${row("Gerenciar plataformas", "settings", 'data-mobile-action="platforms"')}${row("Backups", "backup", 'data-mobile-screen="backups"')}${row("Minha conta", "user", 'data-mobile-screen="account"')}</div>
   </div><div id="mobileBackups" hidden><section class="card mobile-backup-card">${appIcon("download")}<h2>Exportar backup</h2><p>Salve uma cópia dos seus dados.</p><button class="btn btn-secondary" type="button" data-mobile-action="export-backup">Baixar backup</button></section><section class="card mobile-backup-card">${appIcon("upload")}<h2>Restaurar backup</h2><p>Selecione um arquivo de backup gerado pelo Kanri.</p><button class="btn btn-secondary" type="button" data-mobile-action="import-backup">Escolher arquivo</button></section><p class="mobile-info">${appIcon("info")}Confira a prévia e escolha mesclar ou substituir antes de restaurar.</p></div>
   <div id="mobileReports" hidden></div></main>`;
@@ -50,7 +52,7 @@ export function initMobileWorkspace(callbacks) {
   entries.prepend(entryTabs);
   const history = document.createElement("div"); history.id = "mobileEntryHistory"; history.className = "mobile-only mobile-entry-history"; entries.append(history);
   const tabs = document.createElement("nav"); tabs.className = "mobile-only mobile-analysis-tabs"; tabs.setAttribute("aria-label", "Análises de vendas");
-  tabs.innerHTML = [["overview", "Resumo"], ["daily", "Diárias"], ["weekly", "Semanas"], ["platforms", "Plataformas"]].map(([tab, label]) => `<button type="button" data-mobile-tab="${tab}">${label}</button>`).join("");
+  tabs.innerHTML = [["overview", "Resumo"], ["analytics", "Análise"]].map(([tab, label]) => `<button type="button" data-mobile-tab="${tab}">${label}</button>`).join("");
   el("dashboardMain").prepend(tabs);
   const pricing = el("dashboard-panel-calculator"), priceTabs = document.createElement("div");
   pricing.querySelector(".pricing-workspace").dataset.mobilePrice = "product";
@@ -119,7 +121,8 @@ function onClick(event) {
     window.scrollTo({ top: 0, behavior: "instant" });
   }
   else if (day !== undefined) {
-    el("openDailyDetailsButton").click();
+    renderDailyTable();
+    openModal("dailyDetailsModal");
     requestAnimationFrame(() => { const input = el("dailyDetailsTable").querySelector(`[data-day-index="${Number(day)}"]`); input?.scrollIntoView({ block: "center" }); input?.focus({ preventScroll: true }); });
   } else if (action === "back") navigate(document.body.dataset.screen === "more" ? "hub" : "more");
   else if (action === "platforms") navigate("setup");
@@ -160,7 +163,7 @@ export function refreshMobileWorkspace() {
   if (profile.avatarData && image.getAttribute("src") !== profile.avatarData) image.src = profile.avatarData;
   if (!profile.avatarData) image.removeAttribute("src");
   avatar.querySelector("span").hidden = Boolean(profile.avatarData);
-  const hasPeriod = screen === "hub" || screen === "reports" || screen === "dashboard" && !["calculator", "roas", "orders", "comparison", "returnsAnalysis"].includes(tab) && !(tab === "entries" && el("dashboard-panel-entries").dataset.mobileEntry === "register");
+  const hasPeriod = screen === "hub" || screen === "reports" || screen === "dashboard" && !["calculator", "roas", "orders", "returnsAnalysis", "analytics"].includes(tab) && !(tab === "entries" && el("dashboard-panel-entries").dataset.mobileEntry === "register");
   document.querySelector(".mobile-header-context").hidden = !hasPeriod;
   el("mobileGreeting").hidden = screen !== "hub"; setText(el("mobileGreeting"), `Olá, ${name.split(" ")[0]}`);
   const select = el("mobilePeriodSelect"), options = getAvailablePeriods().map(key => `<option value="${attr(key)}">${esc(getPeriodLabel(key))}</option>`).join("") + '<option value="new">＋ Criar outro mês</option>';
@@ -172,7 +175,7 @@ export function refreshMobileWorkspace() {
     button.classList.toggle("active", active);
     if (active) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
   });
-  document.querySelector(".mobile-analysis-tabs").hidden = screen !== "dashboard" || !["overview", "daily", "weekly", "platforms"].includes(tab);
+  document.querySelector(".mobile-analysis-tabs").hidden = screen !== "dashboard" || !["overview", "analytics"].includes(tab);
   document.querySelectorAll(".mobile-analysis-tabs button").forEach(button => {
     button.classList.toggle("active", button.dataset.mobileTab === tab);
     if (button.dataset.mobileTab === tab) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
@@ -218,7 +221,7 @@ function renderReports() {
 }
 
 function decorateTables() {
-  const tables = document.querySelectorAll("#overviewRecentTable, #dailyInlineTable, #dailyDetailsTable, #platformPerformanceTable, .comparison-table, #trendsTable table, #orderMarginRows, #orderMarginCharges, #mlRows, #mlDashboardDays, #reportContent table, #salesSheetImportModal table");
+  const tables = document.querySelectorAll("#overviewRecentTable, #dailyDetailsTable, #analyticsPlatformTable, #analyticsBreakdownTable, #orderMarginRows, #orderMarginCharges, #mlRows, #mlDashboardDays, #reportContent table, #salesSheetImportModal table");
   tables.forEach(element => {
     const table = element.tagName === "TABLE" ? element : element.closest("table"); if (!table) return;
     table.classList.add("mobile-card-table");

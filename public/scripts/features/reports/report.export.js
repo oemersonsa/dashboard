@@ -9,10 +9,9 @@ import { loadSheets as loadSheetJs } from "../../core/libraries.js";
    - downloadXlsx(rows, filename): carrega SheetJS sob demanda
    ═══════════════════════════════════════════════════════════════ */
 
-import { R } from "../../core/format.js";
+import { R, slugify } from "../../core/format.js";
 import { getPeriodLabel } from "../../core/state.js";
-import { calcTotals, getComparisonPeriod } from "../sales/sales.calc.js";
-import { slugify } from "../../core/format.js";
+import { getComparisonPeriod } from "../sales/sales.calc.js";
 
 /* ═══ Número formatado pt-BR para CSV (sem símbolo) ═══ */
 export function toCsvNumber(value) {

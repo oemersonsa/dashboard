@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import {
   calcTotals, getComparisonPeriod, getWeekBuckets,
-  getMonthDays, getLoggedDays, getLastLoggedDay
+  getLoggedDays, getLastLoggedDay
 } from "../../public/scripts/features/sales/sales.calc.js";
-import { state } from "../../public/scripts/core/state.js";
+import { state, getMonthDays } from "../../public/scripts/core/state.js";
 
 function seedState() {
   state.platforms = [

@@ -4,7 +4,7 @@
    Sem DOM, sem fetch.
    ═══════════════════════════════════════════════════════════════ */
 
-import { sortPeriodKeys, getPeriodLabel, parsePeriodKey } from "../../core/state.js";
+import { sortPeriodKeys, getPeriodLabel } from "../../core/state.js";
 import { calcTotals } from "../sales/sales.calc.js";
 
 export const METRICS = {

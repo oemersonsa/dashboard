@@ -1,6 +1,7 @@
 const service = require("../services/returns-analysis.service");
 const mercadoLivre = require("../services/returns-analysis-ml.service");
 const { readJsonBody } = require("../middleware/body-parser");
+const { sendJson } = require("../utils/http");
 const BASE = "/api/return-analysis";
 async function handle(req, res, user, url) {
   const suffix = url.pathname.slice(BASE.length), input = Object.fromEntries(url.searchParams);
@@ -15,8 +16,7 @@ async function handle(req, res, user, url) {
   else if (req.method === "POST" && suffix === "/preview") result = await service.preview(user, await readJsonBody(req));
   else if (req.method === "POST" && suffix === "/import") result = await service.apply(user, await readJsonBody(req));
   else if (req.method === "DELETE" && !suffix) result = await service.clear(user, await readJsonBody(req));
-  else { res.writeHead(404, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: "not_found" })); return; }
-  res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
-  res.end(JSON.stringify(result));
+  else return sendJson(res, 404, { error: "not_found" });
+  sendJson(res, 200, result);
 }
 module.exports = { BASE, handle };

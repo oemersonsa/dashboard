@@ -26,7 +26,7 @@ beforeAll(async () => {
   for (const user of ["ra-ml", "ra-ml-other"]) {
     const auth = await request("/api/auth/register", { method: "POST", data: { username: user, password: "safe-password-1234" }, auth: "" });
     if (user === "ra-ml") token = auth.data.sessionToken; else otherToken = auth.data.sessionToken;
-    expect((await request("/api/platforms", { method: "POST", auth: auth.data.sessionToken, data: { platforms: [{ key: "ml", name: "Mercado Livre", icon: "ML", color: "#ffe600" }] } })).status).toBe(200);
+    expect((await request("/api/state", { method: "POST", auth: auth.data.sessionToken, data: { state: { platforms: [{ key: "ml", name: "Mercado Livre", icon: "ML", color: "#ffe600" }], db: {}, currentMonth: "2026-Outubro", currentScreen: "hub" } } })).status).toBe(200);
   }
 });
 beforeEach(async () => {

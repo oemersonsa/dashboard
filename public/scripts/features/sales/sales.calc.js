@@ -1,12 +1,5 @@
-import { getAvailablePeriods, state, parsePeriodKey, sortPeriodKeys, getPeriodMonth } from "../../core/state.js";
+import { getAvailablePeriods, state, parsePeriodKey, getPeriodMonth, getMonthDays } from "../../core/state.js";
 import { ALL_MONTHS } from "../../core/constants.js";
-
-export function getMonthDays(month) {
-  const p = parsePeriodKey(month);
-  const mi = ALL_MONTHS.indexOf(p.month);
-  if (mi < 0) return 30;
-  return new Date(p.year, mi + 1, 0).getDate();
-}
 
 export function getLoggedDays(month, stateData = state) {
   const d = stateData.db[month];

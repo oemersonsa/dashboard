@@ -1,11 +1,11 @@
 import { state, getPeriodLabel } from "../../core/state.js";
-import { R, RS, slugify } from "../../core/format.js";
+import { R, RS, slugify, varH } from "../../core/format.js";
 import { DASH_HTML as dash } from "../../core/constants.js";
 import { platformBadge } from "../../ui/icons.js";
-import { openModal, closeModal } from "../../ui/modal.js";
-import { calcTotals, getComparisonPeriod } from "../sales/sales.calc.js";
+import { openModal } from "../../ui/modal.js";
+import { getComparisonPeriod } from "../sales/sales.calc.js";
 import { exportReportCsv, exportReportXlsx } from "./report.export.js";
-import { toast, toastSuccess, toastError } from "../../ui/toast.js";
+import { toastSuccess, toastError } from "../../ui/toast.js";
 import { loadImageExporter } from "../../core/libraries.js";
 
 let bound = false;
@@ -200,12 +200,4 @@ function bindEvents() {
   document.getElementById("exportReportButton")?.addEventListener("click", exportReportPNG);
   document.getElementById("exportReportCsvButton")?.addEventListener("click", handleExportCsv);
   document.getElementById("exportReportXlsxButton")?.addEventListener("click", handleExportXlsx);
-}
-
-function varH(current, previous) {
-  if (!previous || previous === 0) return dash;
-  const diff = ((current - previous) / previous) * 100;
-  const cls = diff >= 0 ? "up" : "down";
-  const arrow = diff >= 0 ? "↑" : "↓";
-  return `<span class="${cls}">${arrow} ${Math.abs(diff).toFixed(1)}%</span>`;
 }

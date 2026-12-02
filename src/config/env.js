@@ -49,8 +49,3 @@ const config = {
 };
 
 module.exports = config;
-
-loadEnvFile(path.join(PROJECT_ROOT, ".env"));
-
-console.log("🔍 TURSO_DATABASE_URL:", process.env.TURSO_DATABASE_URL ? "✓ definida" : "✗ vazia");
-console.log("🔍 TURSO_AUTH_TOKEN:", process.env.TURSO_AUTH_TOKEN ? "✓ definida" : "✗ vazia");

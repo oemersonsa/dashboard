@@ -102,8 +102,8 @@
   .pb-track { margin-left: 0; }
   .pb-total { grid-template-columns: 1fr 1fr; gap: var(--space-3); padding: var(--space-3) var(--space-1) 0; }
   .pb-total-label { grid-column: 1 / -1; }
-  .pb-total-gross, .pb-total-returns, .pb-total-net { display: flex; flex-direction: column; align-items: flex-start !important; gap: 2px; text-align: left; }
-  .pb-total-net { align-items: flex-end !important; text-align: right; }
+  .pb-total-gross, .pb-total-returns, .pb-total-net { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
+  .pb-total-net { align-items: flex-end; text-align: right; }
   .pb-bar-note { white-space: normal; }
 }
 

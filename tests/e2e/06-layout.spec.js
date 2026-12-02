@@ -97,7 +97,7 @@ test.describe("Layout Kanri", () => {
       delete window.originalOverviewPlatforms; delete window.originalOverviewMonth;
       window.dashboard.renderScreen();
     });
-    for (const [tab, ready] of [["entries", "#sale_mercado-livre"], ["daily", "#dailyCardTotal"], ["weekly", "#weekBars"], ["platforms", "#platformConceptCards > *"], ["trends", "#trendsTable > *"], ["projection", "#goalProgressArea > *"], ["calculator", ".pricing-result"], ["roas", "#roasCosts > *"]]) {
+    for (const [tab, ready] of [["entries", "#sale_mercado-livre"], ["analytics", "#analyticsKpis > *"], ["projection", "#goalProgressArea > *"], ["calculator", ".pricing-result"], ["roas", "#roasCosts > *"]]) {
       await page.locator(`.sidebar-item[data-dashboard-tab="${tab}"]`).click();
       await expect(page.locator(ready).first()).toBeVisible();
       if (tab === "entries") {
@@ -155,11 +155,6 @@ test.describe("Layout Kanri", () => {
         });
       }
     }
-    await page.locator("#sidebarOpenDailyClose").click();
-    await page.fill("#dailyCloseSales_mercado-livre", "2.329,99 + 120,00");
-    await page.fill("#dailyCloseReturns_mercado-livre", "199,90");
-    await expect(page.locator("#dashboardSidebar")).toBeVisible();
-    await capture(page, "fechamento");
     await page.locator('.sidebar-item[data-screen-nav="account"]').click();
     await expect(page.locator("#accountScreen")).toBeVisible();
     await capture(page, "conta");
@@ -210,13 +205,14 @@ test.describe("Layout Kanri", () => {
     await capture(page, "lancamentos-mobile");
     const more = async () => { await page.locator('[data-mobile-nav="more"]').click(); };
     await more();
-    await page.locator("#mobileMore details").nth(1).locator("summary").click();
-    await page.locator('#mobileMore [data-mobile-screen="dailyClose"]').click();
-    await expect(page.locator("#dailyCloseScreen")).toBeVisible();
     await page.locator(".mobile-avatar").click();
     await expect(page.locator("#accountScreen")).toBeVisible();
-    for (const tab of ["calculator", "overview", "daily", "weekly", "platforms", "trends", "projection", "roas"]) {
+    for (const tab of ["calculator", "overview", "analytics", "projection", "roas"]) {
       await more();
+      if (["calculator", "roas"].includes(tab)) {
+        const tools = page.locator("#mobileMore details").nth(1);
+        if (!await tools.evaluate(element => element.open)) await tools.locator("summary").click();
+      }
       await page.locator(`#mobileMore [data-mobile-tab="${tab}"]`).click();
       await expect(page.locator(`#dashboard-panel-${tab}`)).toBeVisible();
       if (tab === "calculator") {

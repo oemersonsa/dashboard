@@ -60,7 +60,7 @@ test("mobile: navegação inferior, telas, lançamentos e retorno ao desktop", a
   await expect(page.locator("#dailyDetailsModal")).toHaveClass(/open/);
   await expect(page.locator("#dailyDetailsTable")).toHaveClass(/mobile-card-table/);
   await page.locator('[data-close-modal="dailyDetailsModal"]').click();
-  for (const tab of ["daily", "weekly", "platforms", "orders", "returnsAnalysis", "comparison", "trends", "projection", "calculator", "roas"]) {
+  for (const tab of ["analytics", "orders", "returnsAnalysis", "projection", "calculator", "roas"]) {
     await more();
     if (["calculator", "roas"].includes(tab)) {
       const tools = page.locator("#mobileMore details").nth(1);
@@ -68,7 +68,6 @@ test("mobile: navegação inferior, telas, lançamentos e retorno ao desktop", a
     }
     await page.locator(`#mobileMore [data-mobile-tab="${tab}"]`).click();
     await expect(page.locator(`#dashboard-panel-${tab}`)).toBeVisible();
-    if (tab === "platforms") await expect(page.locator("#platformConceptCards")).not.toBeEmpty();
     if (tab === "calculator") {
       await capture("preco-produto");
       await page.locator('.mobile-price-tabs [data-mobile-price="costs"]').click();
@@ -83,8 +82,6 @@ test("mobile: navegação inferior, telas, lançamentos e retorno ao desktop", a
     await capture(tab);
   }
   await more(); await capture("mais");
-  await page.locator('#mobileMore [data-mobile-screen="dailyClose"]').click();
-  await expect(page.locator("#dailyClosePlatformGrid")).not.toBeEmpty(); await capture("fechamento");
   await nav("connections").click(); await expect(page.locator(".ml-account-card")).toHaveCount(2); await capture("conexoes");
   await page.locator("#mlManual summary").click(); await capture("sincronizacao-manual");
   await more(); await page.locator('#mobileMore [data-mobile-screen="reports"]').click();
@@ -118,7 +115,7 @@ test("mobile: navegação inferior, telas, lançamentos e retorno ao desktop", a
     const lastAction = await page.locator(".mobile-hub-actions .mobile-menu-row").last().boundingBox();
     const bottomNav = await page.locator("#mobileBottomNav").boundingBox();
     expect(lastAction.y + lastAction.height).toBeLessThanOrEqual(bottomNav.y);
-    for (const tab of ["overview", "calculator", "roas", "comparison", "orders", "returnsAnalysis"]) {
+    for (const tab of ["overview", "analytics", "calculator", "roas", "orders", "returnsAnalysis"]) {
       await more(); await page.locator(`#mobileMore [data-mobile-tab="${tab}"]`).click();
       await expect(page.locator(`#dashboard-panel-${tab}`)).toBeVisible();
       // A adaptação de tabelas mobile ocorre após a renderização da aba lazy.

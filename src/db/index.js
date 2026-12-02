@@ -2,17 +2,32 @@ const fs = require("fs");
 const path = require("path");
 const { createClient } = require("@libsql/client");
 const config = require("../config/env");
+const { DB_FILE } = require("../config/paths");
 const logger = require("../utils/logger");
 
-if (!config.TURSO_DATABASE_URL) {
+/* Em produção o banco remoto é obrigatório. Fora dela, o app cai num arquivo
+   libSQL local (.data/) para que `npm run dev` funcione sem configuração.
+   Nos testes, o fallback é um banco em memória e nada é gravado no disco. */
+const isProduction = process.env.NODE_ENV === "production";
+const isTest = process.env.NODE_ENV === "test";
+const localDatabaseUrl = isTest ? "file::memory:" : `file:${DB_FILE}`;
+const databaseUrl = config.TURSO_DATABASE_URL || (isProduction ? "" : localDatabaseUrl);
+
+if (!databaseUrl) {
   throw new Error(
-    "TURSO_DATABASE_URL não configurada. " +
-    "Crie um banco no Turso e defina as variáveis de ambiente."
+    "TURSO_DATABASE_URL não configurada. Em produção, defina TURSO_DATABASE_URL " +
+    "(e TURSO_AUTH_TOKEN). Em desenvolvimento, rode sem NODE_ENV=production para " +
+    `usar o banco local em ${DB_FILE}.`
   );
 }
 
+if (!config.TURSO_DATABASE_URL && !isTest) {
+  fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
+  logger.info("Banco local (desenvolvimento)", { path: DB_FILE });
+}
+
 const client = createClient({
-  url: config.TURSO_DATABASE_URL,
+  url: databaseUrl,
   authToken: config.TURSO_AUTH_TOKEN || undefined
 });
 

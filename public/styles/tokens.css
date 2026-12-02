@@ -65,6 +65,31 @@
   --sidebar-w: 190px;
   --topbar-h: 58px;
   --ui-scale: 0.95;
+
+  /* ─── Paleta de componentes (tema consolidado em dashboard.css) ─── */
+  --on-accent: #fff;
+  --shadow-soft: #152c4c03;
+  --avatar-bg: #eaf0f7;
+  --avatar-text: #43516c;
+  --track: #e5eaf2;
+  --track-alt: #e9edf3;
+  --accent-soft: #eaf2ff;
+  --accent-soft-border: #c4d9ff;
+  --icon-blue: #0867ff;
+  --icon-blue-bg: #e9f2ff;
+  --icon-green: #08ad69;
+  --icon-green-bg: #e7fbf0;
+  --icon-purple: #8348ed;
+  --icon-purple-bg: #f1eafe;
+  --icon-red: #f04761;
+  --icon-red-bg: #fff0f2;
+  --roas-from: #e8f1ff;
+  --roas-to: #f1f6ff;
+  --roas-border: #c7ddff;
+  --roas-value: #063dca;
+  --overlay: #020a12aa;
+  --shadow-modal: #0007;
+  --shadow-toast: #0003;
 }
 
 /* ─── Dark theme ─── */
@@ -84,6 +109,16 @@ body.dark-theme {
   --accent-4: #a78bfa;
   --green: #4ade80;
   --red: #f87171;
+
+  /* Paleta de componentes no tema escuro */
+  --on-accent: #05222b;
+  --accent-soft: #15294d;
+  --accent-soft-border: #2b4873;
+  --icon-blue-bg: #172b46;
+  --roas-from: #15294d;
+  --roas-to: #15294d;
+  --roas-border: #2b4873;
+  --roas-value: #6c9cff;
 }
 
 @media (prefers-reduced-motion: reduce) {

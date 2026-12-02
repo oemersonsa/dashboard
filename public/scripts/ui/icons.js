@@ -37,7 +37,9 @@ export function platformIcon(platform) {
     ? `<img class="platform-icon-img" src="${escapeAttribute(sources[0])}" alt="" loading="lazy" data-fallbacks="${escapeAttribute(JSON.stringify(sources.slice(1)))}">`
     : "";
 
-  return `<span class="platform-icon${localKey ? ` platform-icon--${localKey}` : ""}" style="background:${bg};color:${escapeAttribute(textColor)}">
+  const style = sources.length ? "" : ` style="background:${bg};color:${escapeAttribute(textColor)}"`;
+
+  return `<span class="platform-icon${localKey ? ` platform-icon--${localKey}` : ""}"${style}>
     <span class="platform-icon-label">${escapeHtml(label)}</span>
     ${img}
   </span>`;
@@ -59,7 +61,9 @@ export function setupPlatformIconFallbacks() {
       img.dataset.fallbacks = JSON.stringify(fallbacks);
       img.src = next;
     } else {
+      const parent = img.parentElement;
       img.remove();
+      parent?.classList.add("platform-icon-fallback");
     }
   }, true);
 }

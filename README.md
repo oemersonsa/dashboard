@@ -15,7 +15,7 @@ O nome do pacote permanece `dashboard-vendas`, atualmente na versão `5.0.0`.
 - Seleção de mês e ano, criação e exclusão de períodos e persistência da aba selecionada.
 - Atalhos para registrar vendas e importar planilhas no hub; URLs por área, com suporte ao botão Voltar do navegador.
 - Interface responsiva, navegação por teclado, indicadores de carregamento e mensagens de resultado.
-- Identidade visual com fundo azul escuro, cartões de indicadores e ações em ciano; menu compartilhado entre painel, início, conta e fechamento diário.
+- Identidade visual com fundo azul escuro, cartões de indicadores e ações em ciano; menu compartilhado entre painel, início e conta.
 - Tema escuro por padrão, com opções claro e automático em Minha conta → Aparência. A escolha fica salva no navegador.
 
 ### Conta e autenticação
@@ -39,24 +39,24 @@ O nome do pacote permanece `dashboard-vendas`, atualmente na versão `5.0.0`.
 - Lançamento diário de valores e quantidade de pedidos por plataforma.
 - Prévia do total antes de registrar, escolha explícita entre adicionar e substituir os campos preenchidos, e opção de desfazer a última alteração. Campos vazios preservam os valores existentes.
 - Entradas monetárias brasileiras, incluindo `1.234,56`, com validação; edição da tabela com Enter para confirmar e Escape para cancelar.
-- Rascunhos de lançamentos e fechamento diário mantidos por usuário durante a sessão do navegador.
+- Rascunhos de lançamentos mantidos por usuário durante a sessão do navegador.
 - Registro de devoluções por plataforma no período selecionado.
 - Visão geral com vendas brutas, vendas após devoluções, pedidos, ticket médio, participação das plataformas e acompanhamento da meta.
 - Tendência na visão geral por mês selecionado ou 30 dias corridos, com agrupamento diário, semanal, quinzenal ou mensal.
-- Gráfico de vendas diárias com filtro por plataforma e comparação com outro período.
-- Visão semanal com participação no mês, detalhamento por plataforma e comparação com o período anterior.
+- Análise de vendas unificada, única tela de evolução: período (mês selecionado, últimos 7, 30, 90, 180 ou 365 dias, ou intervalo personalizado), agrupamento diário, semanal, mensal ou automático, gráfico por plataforma com linha de comparação, KPIs, participação, desempenho por plataforma e detalhamento por período. Exportação em CSV.
+- Comparação com o período anterior equivalente ou com um mês específico e edição dos dias do mês no mesmo fluxo, pelo botão **Editar dias**.
+- As antigas telas de vendas diárias, semanas, plataformas, comparativo e tendência foram consolidadas na análise; rotas e links antigos redirecionam para ela.
 
 **Vendas após devoluções** correspondem às vendas descontadas das devoluções. Esse indicador não desconta todos os custos, impostos e tarifas do negócio e não representa lucro.
 
 ### Análises e tendências
 
-- Análise por plataforma ou consolidada no mês selecionado, nos últimos 30, 90, 180 ou 365 dias, ou em intervalo personalizado.
-- Indicadores de vendas, pedidos, médias diárias e variação contra o intervalo anterior equivalente.
-- Gráfico diário, participação das plataformas e tabela de desempenho.
-- Comparativo de até 12 meses com vendas, vendas após devoluções, pedidos ou ticket médio.
-- Comparativo mensal com vendas, devoluções e pedidos: totais gerais e tabela por plataforma, valores dos dois meses e variação percentual. Compare com o mês anterior do calendário ou outro mês disponível e filtre a plataforma. Meses sem dados e bases zeradas são identificados sem percentuais inválidos.
-- No comparativo, meses em andamento usam do dia 1 ao último dia lançado no mês selecionado, com o mesmo corte no mês de comparação (limitado ao tamanho desse mês). Meses encerrados usam os totais completos. Devoluções diárias respeitam o corte; devoluções mensais sem data são estimadas proporcionalmente às vendas do intervalo.
-- Linha de meta e identificação de períodos parciais ou sem lançamentos no comparativo multi-mês.
+- Uma única tela de análise por plataforma ou consolidada, no mês selecionado, nos últimos 30, 90, 180 ou 365 dias, ou em intervalo personalizado.
+- Indicadores de vendas, devoluções, pedidos, ticket médio, média diária e variação contra o intervalo anterior ou contra um mês escolhido.
+- Gráfico por plataforma, participação, tabela de desempenho e detalhamento agrupado por dia, semana ou mês.
+- Meses em andamento usam do dia 1 até hoje; a comparação com o mês anterior usa o mesmo número de dias já transcorridos, limitado ao tamanho do mês.
+- Devoluções diárias respeitam o intervalo; devoluções mensais sem data são estimadas proporcionalmente às vendas do período.
+- O botão **Editar dias** abre a tabela editável do mês sem sair da análise.
 
 ### Análise de devoluções
 
@@ -197,12 +197,6 @@ Os ajustes e observações são salvos por usuário, vendedor e pedido, com prot
 
 Referências: [campos de pedidos](https://developers.mercadolivre.com.br/pt_br/imovel-consulta-de-usuarios/gerenciamento-de-vendas), [custos de envio](https://developers.mercadolivre.com.br/en_us/shipment-handling), [faturamento por pedido](https://developers.mercadolivre.com.br/pt_ar/provisoes) e [boas práticas de faturamento](https://developers.mercadolivre.com.br/pt_br/boas-praticas-para-o-consumo-das-apis-de-relatorios-de-faturamento).
 
-### Fechamento diário
-
-- Soma de valores colados, como `1000 + 500,50`.
-- Consolidação por plataforma e geração de texto no formato de envio diário.
-- Cópia do relatório e download em TXT.
-
 ### Relatórios e backups
 
 - Relatório do mês com vendas, pedidos, devoluções, valores após devoluções e detalhamento por plataforma.
@@ -225,7 +219,7 @@ Referências: [campos de pedidos](https://developers.mercadolivre.com.br/pt_br/i
 | Camada | Tecnologias |
 |--------|-------------|
 | Backend | Node.js 22.5+, CommonJS, servidor HTTP nativo, `crypto` |
-| Banco | `@libsql/client`, Turso/libSQL, migrations e repositórios |
+| Banco | `@libsql/client`, Turso/libSQL (ou arquivo local em dev), migrations |
 | Frontend | HTML, CSS e JavaScript com ES Modules, sem bundler |
 | Gráficos | Chart.js 4 |
 | Exportação de imagem | html2canvas |
@@ -245,9 +239,9 @@ Navegador                         Electron
                      |
                src/services
                      |
-             src/db/repositories
+             src/db (libSQL)
                      |
-                Turso/libSQL
+           Turso ou arquivo local
 
 public/ contém a interface compartilhada entre os dois modos.
 ```
@@ -255,19 +249,19 @@ public/ contém a interface compartilhada entre os dois modos.
 - `src/server.js` inicia o modo web.
 - `src/main/electron-main.js` inicia o servidor em `127.0.0.1` e abre a janela Kanri; a porta padrão é `37171` quando `PORT` não está definida.
 - As migrations em `src/db/migrations/` são executadas antes de o servidor começar a receber requisições.
-- Ambos os modos usam o banco configurado em `TURSO_DATABASE_URL`. Com Turso remoto, o desktop também precisa de conexão para carregar e salvar dados.
+- Ambos os modos usam o banco configurado em `TURSO_DATABASE_URL`. Sem essa variável (fora de produção), o modo web usa automaticamente um banco libSQL local em `.data/dashboard-vendas.sqlite` e o desktop usa o diretório de dados do usuário. Com Turso remoto, os dois modos precisam de conexão para carregar e salvar dados.
 - Os testes usam bancos libSQL locais isolados; não dependem das credenciais do banco de produção.
 - Chart.js e html2canvas são copiados de `node_modules` para `public/vendor/` pelo `postinstall`. O leitor XLSX também está em `public/vendor/`.
 - Chart.js, html2canvas e XLSX são carregados conforme a funcionalidade utilizada; exportações Excel usam o arquivo local de XLSX.
 - Apenas o painel ativo é renderizado; gráficos existentes são atualizados e os totais são reutilizados durante cada renderização.
-- `npm run build` consolida o CSS em arquivo com hash e prepara versões Brotli/gzip dos recursos. Com `NODE_ENV=production`, o servidor usa o HTML preparado e o CSS com cache prolongado; os demais recursos mantêm revalidação por ETag. O build também roda no `postinstall`.
+- `npm run build` consolida o CSS em arquivo com hash e gera a saída completa em `dist/` (HTML de produção, estáticos e versões Brotli/gzip). Com `NODE_ENV=production`, o servidor usa `dist/`; os demais recursos mantêm revalidação por ETag. O build também roda no `postinstall`.
 
 ## Como rodar
 
 ### Pré-requisitos
 
 - Node.js **22.5 ou superior** e npm.
-- Banco Turso e token de acesso para usar a configuração remota.
+- (Opcional) Banco Turso e token de acesso para produção ou para sincronizar dados entre máquinas.
 - Ambiente gráfico para executar o Electron.
 
 ### Instalação
@@ -282,7 +276,9 @@ npm ci
 
 ### Configuração
 
-Copie `.env.example` para `.env` na raiz do projeto. No PowerShell:
+Para desenvolver localmente **não é necessário configurar nada**: sem `.env` e sem `NODE_ENV=production`, o backend cria e usa `.data/dashboard-vendas.sqlite` (libSQL local). O `.env` só é necessário para apontar para um banco Turso remoto (produção ou sincronização entre dispositivos).
+
+Para usar Turso, copie `.env.example` para `.env` na raiz do projeto. No PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
@@ -310,15 +306,14 @@ turso db tokens create <nome-do-banco>
 | `PORT` | Porta HTTP; padrão `3000` no modo web |
 | `HOST` | Endereço de escuta; padrão `0.0.0.0` no modo web e fixado em `127.0.0.1` pelo desktop |
 | `APP_ORIGIN` | Origem usada na construção das URLs; padrão `http://localhost:<PORT>` no modo web |
-| `TURSO_DATABASE_URL` | URL do banco; obrigatória para iniciar o backend |
+| `TURSO_DATABASE_URL` | URL do banco. Obrigatória em produção; se ausente em desenvolvimento, usa o arquivo local `.data/dashboard-vendas.sqlite` |
 | `TURSO_AUTH_TOKEN` | Token de acesso ao banco remoto; dispensado pelos bancos locais de teste |
 
 O backend aceita URLs locais `file:` via libSQL, como as usadas nos testes. O nome da variável permanece `TURSO_DATABASE_URL`. A variável `TURSO_SYNC_URL` é lida pela configuração, mas não é usada para configurar sincronização de réplicas no cliente atual.
-
 ### Execução
 
 ```bash
-# Web: http://localhost:3000 com o exemplo de .env
+# Web: http://localhost:3000 (banco local automático se não houver .env)
 npm run dev
 
 # Alternativa para o modo web
@@ -331,7 +326,7 @@ npm start
 npm run start:electron
 ```
 
-Após editar os arquivos da interface, execute `npm run build` antes de iniciar com `NODE_ENV=production`. No desenvolvimento, o servidor usa os fontes diretamente e ignora versões comprimidas que ficaram mais antigas que o arquivo original.
+Após editar os arquivos da interface, execute `npm run build` antes de iniciar com `NODE_ENV=production`. Em produção o servidor serve `dist/`; no desenvolvimento ele usa os fontes de `public/` diretamente e ignora versões comprimidas que ficaram mais antigas que o arquivo original.
 
 Se aparecer uma mensagem de porta em uso (`EADDRINUSE`), confira se o Kanri já está aberto em `http://localhost:3000`. Para reiniciá-lo, use Ctrl+C no terminal do servidor anterior e execute `npm run dev` novamente. O modo web fecha a conexão com o banco antes de encerrar, inclusive quando a inicialização falha.
 
@@ -417,18 +412,13 @@ Content-Type: application/json
 | `GET` | `/api/state` | Retorna o estado de negócio em `{ state }` |
 | `POST` | `/api/state` | Substitui o estado validado; aceita `expectedUpdatedAt` para verificar a versão |
 | `PATCH` | `/api/state` | Aplica apenas as alterações informadas em `changes`; exige `expectedUpdatedAt` e retorna `{ ok, updatedAt }` |
-| `GET` | `/api/platforms` | Lista plataformas do usuário |
-| `POST` | `/api/platforms` | Salva plataformas |
-| `GET` | `/api/sales` | Lista vendas |
-| `POST` | `/api/sales` | Salva vendas |
-| `GET` | `/api/returns` | Lista devoluções |
-| `POST` | `/api/returns` | Salva devoluções |
-| `POST` | `/api/settings` | Salva período, tela e configuração de precificação |
-| `POST` | `/api/month/:month` | Substitui os dias e as devoluções do período |
-| `DELETE` | `/api/month/:month` | Exclui o período |
-| `GET` | `/api/dashboard/:month` | Retorna os dados do dashboard para o período |
+| `GET` | `/api/integrations/mercado-livre` | Status e operações da integração do Mercado Livre |
+| `GET` | `/api/return-analysis` | Consulta, prévia, importação e exportação da análise de devoluções |
+| `GET` | `/api/cron/mercado-livre` | Stub de cron autenticado; a sincronização é manual (`disabled: true`) |
 
-As chaves atuais de período combinam ano e nome do mês, por exemplo `2026-Outubro`. Codifique o parâmetro de caminho quando necessário. O estado de negócio reúne `platforms`, `db`, `goals`, `currentMonth`, `currentScreen`, `activeTab`, `pricing` e `updatedAt`.
+As plataformas, vendas, devoluções, metas e configurações são persistidas exclusivamente por `/api/state` (`POST` para substituição completa, `PATCH` para alterações incrementais). As antigas rotas `/api/platforms`, `/api/sales`, `/api/returns`, `/api/settings`, `/api/month/:month` e `/api/dashboard/:month` foram removidas.
+
+As chaves atuais de período combinam ano e nome do mês, por exemplo `2026-Outubro`. O estado de negócio reúne `platforms`, `db`, `goals`, `currentMonth`, `currentScreen`, `activeTab`, `pricing` e `updatedAt`.
 
 A substituição do estado verifica `expectedUpdatedAt` quando enviado e retorna `409` com `state_conflict` se outra gravação alterou a versão. As rotas `/api/` possuem limite de 30 requisições por minuto por IP, com exceção dos endereços de loopback locais; o corpo das requisições é limitado a 10 MiB. Erros são retornados em JSON com o campo `error`.
 
@@ -476,16 +466,13 @@ dashboard/
 │           ├── auth/            # Cadastro e login
 │           ├── backup/          # Exportação, importação e validação de JSON
 │           ├── calculator/      # Precificação e ROAS
-│           ├── daily-close/     # Fechamento e TXT
 │           ├── goals/           # Cálculos de metas
 │           ├── hub/             # Tela inicial
-│           ├── platforms/       # Cadastro e análise de plataformas
+│           ├── platforms/       # Cadastro de plataformas
 │           ├── projection/      # Projeção mensal
 │           ├── reports/         # Relatório e exportações
 │           ├── returns/         # Devoluções
-│           ├── sales/           # Vendas e importadores de planilhas
-│           ├── trends/          # Comparativo multi-mês
-│           └── weekly/          # Visão semanal
+│           └── sales/           # Vendas, análise unificada e importadores
 ├── src/
 │   ├── config/                  # Ambiente e caminhos
 │   ├── db/

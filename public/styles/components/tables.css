@@ -76,4 +76,4 @@
 
 .ceditable:hover { background: rgba(0, 113, 227, 0.06); outline: 1px solid rgba(0, 113, 227, 0.2); }
 .ceditable:focus { outline: 1px solid var(--accent); background: var(--surface-2); }
-.czero { color: var(--muted) !important; }
+.czero { color: var(--muted); }

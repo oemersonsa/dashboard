@@ -5,10 +5,13 @@
    - Aplica classe no <body> e dispara evento "dashboard:theme-change"
    ═══════════════════════════════════════════════════════════════ */
 
-const THEME_KEY = "dashboard-theme-v1";
+import { THEME_KEY } from "../core/constants.js";
+
+const LEGACY_THEME_KEY = "dashboard-theme-v1";
+const DEFAULT_MODE = "dark";
 const VALID_MODES = ["auto", "light", "dark"];
 
-let currentMode = "dark";
+let currentMode = DEFAULT_MODE;
 let mediaQuery = null;
 let bound = false;
 
@@ -17,8 +20,14 @@ function loadMode() {
   try {
     const saved = localStorage.getItem(THEME_KEY);
     if (VALID_MODES.includes(saved)) return saved;
+    // Migra a preferência gravada com a chave antiga para a chave única.
+    const legacy = localStorage.getItem(LEGACY_THEME_KEY);
+    if (VALID_MODES.includes(legacy)) {
+      localStorage.setItem(THEME_KEY, legacy);
+      return legacy;
+    }
   } catch {}
-  return "dark";
+  return DEFAULT_MODE;
 }
 
 function saveMode(mode) {

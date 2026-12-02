@@ -38,7 +38,7 @@ test.describe("Dashboard", () => {
     }, { timeout: 10000 });
   });
 
-  test("comparativo usa os dias lançados no mês em andamento e totais nos meses encerrados", async ({ page }) => {
+  test("análise de vendas compara o mês em andamento com o mesmo intervalo anterior", async ({ page }) => {
     await page.clock.install({ time: new Date(2026, 9, 19, 12) });
     await page.evaluate(async () => {
       const app = window.dashboard;
@@ -51,27 +51,20 @@ test.describe("Dashboard", () => {
       };
       app.state.periods = Object.keys(app.state.db);
       app.state.currentMonth = "2026-Outubro";
-      app.state.activeTab = "comparison";
+      app.state.activeTab = "analytics";
       app.setActiveScreen("dashboard"); app.renderScreen();
     });
-    const panel = page.locator("#dashboard-panel-comparison");
-    await expect(panel.locator(".comparison-status")).toContainText("dias 1–10");
-    await expect(panel.locator(".comparison-kpi").nth(0)).toContainText("2.000,00");
-    await expect(panel.locator(".comparison-kpi").nth(0)).toContainText("50,00%");
-    await expect(panel.locator(".comparison-kpi").nth(1)).toContainText("0,00%");
-    await expect(panel.locator("tbody tr").first().locator("td").nth(1)).toContainText("2.000");
-    await expect(panel.locator("tfoot")).toContainText("50,00%");
-    await panel.locator('[data-comparison-mode="custom"]').click();
-    await panel.locator("#comparisonBaseline").selectOption("2026-Agosto");
-    await expect(panel.locator(".comparison-kpi").nth(0)).toContainText("200,00%");
-    await panel.locator("#comparisonReference").selectOption("2026-Setembro");
-    await expect(panel.locator(".comparison-status")).toContainText("totais completos");
-    await expect(panel.locator(".comparison-kpi").nth(0)).toContainText("10.000,00");
-    await expect(panel.locator(".comparison-kpi").nth(0)).toContainText("5.000,00");
-    await expect(panel.locator(".comparison-kpi").nth(0)).toContainText("100,00%");
+    const panel = page.locator("#dashboard-panel-analytics");
+    await expect(panel.locator("#analyticsPeriodLabel")).toContainText("01/10/2026");
+    await expect(panel.locator("#analyticsPeriodLabel")).toContainText("19/10/2026");
+    await expect(panel.locator("#analyticsKpis")).toContainText("3.000,00");
+    await expect(panel.locator("#analyticsKpis")).toContainText("50,0%");
+    await panel.locator("#analyticsBaseline").selectOption("2026-Agosto");
+    await expect(panel.locator("#analyticsKpis")).toContainText("200,0%");
+    await expect(panel.locator("#analyticsBreakdownTable")).toContainText("R$ 1.000");
   });
 
-  test("comparativo mensal mostra totais, plataformas e troca dos períodos", async ({ page }) => {
+  test("análise de vendas mostra totais por plataforma e aceita mês de comparação", async ({ page }) => {
     await page.setViewportSize({ width: 1586, height: 1000 });
     await page.evaluate(async () => {
       const app = window.dashboard;
@@ -95,46 +88,34 @@ test.describe("Dashboard", () => {
       };
       app.state.periods = Object.keys(app.state.db);
       app.state.currentMonth = "2026-Setembro";
-      app.state.activeTab = "comparison";
+      app.state.activeTab = "analytics";
       app.setActiveScreen("dashboard");
       app.renderScreen();
     });
-    const panel = page.locator("#dashboard-panel-comparison");
-    await expect(panel.locator("#comparisonBaseline")).toBeDisabled();
-    await expect(panel.locator(".comparison-kpis")).toContainText("128.450,00");
-    await expect(panel.locator(".comparison-kpis")).toContainText("16,77%");
-    await expect(panel.locator(".comparison-kpis")).toContainText("18,75%");
-    const amazon = panel.locator("tbody tr").filter({ hasText: "Amazon" });
-    await expect(amazon.locator(".worsened")).toContainText("12,50%");
-    await expect(panel.locator("tbody tr")).toHaveCount(4);
+    const panel = page.locator("#dashboard-panel-analytics");
+    await expect(panel.locator("#analyticsKpis")).toContainText("128.450,00");
+    await expect(panel.locator("#analyticsKpis")).toContainText("16,8%");
+    await expect(panel.locator("#analyticsPlatformTable tbody tr")).toHaveCount(4);
+    const shareRows = await panel.locator("#analyticsShare .sales-analytics-share-item").evaluateAll((items) =>
+      items.map((item) => {
+        const name = item.querySelector(".marketplace-data span")?.textContent.trim() || "";
+        const text = item.textContent.replace(/\s+/g, " ");
+        return { name, occurrences: name ? text.split(name).length - 1 : 0, icons: item.querySelectorAll(".platform-icon").length };
+      })
+    );
+    expect(shareRows.every((row) => row.name && row.occurrences === 1 && row.icons === 1)).toBe(true);
+    const amazon = panel.locator("#analyticsPlatformTable tbody tr").filter({ hasText: "Amazon" });
+    await expect(amazon).toContainText("18.000,00");
+    await panel.locator("#analyticsPlatform").selectOption("amazon");
+    await expect(panel.locator("#analyticsKpis")).toContainText("18.000,00");
+    await panel.locator("#analyticsBaseline").selectOption("2026-Janeiro");
+    await expect(panel.locator("#analyticsKpis")).toContainText("Sem período anterior");
     await expect(page.locator("#toast")).not.toHaveClass(/show/);
-    await page.screenshot({ path: "output/design/monthly-comparison-desktop.png", fullPage: true, animations: "disabled" });
-    await panel.locator("#comparisonPlatform").selectOption("amazon");
-    await expect(panel.locator("tbody tr")).toHaveCount(1);
-    await expect(panel.locator("tfoot")).toContainText("18.000");
-    await expect(panel.locator(".comparison-kpis")).toContainText("128.450,00");
-    await panel.locator('[data-comparison-mode="custom"]').click();
-    await panel.locator("#comparisonBaseline").selectOption("2026-Janeiro");
-    await expect(panel.locator(".comparison-kpis")).toContainText("Sem base");
-    await panel.locator("#comparisonReference").selectOption("2026-Agosto");
-    await expect(panel.locator("#comparisonReference")).toHaveValue("2026-Agosto");
-    await expect(panel.locator(".comparison-kpis")).toContainText("110.000,00");
-    await expect(page).toHaveURL(/comparison.*2026-Agosto/);
-    await panel.locator('[data-comparison-mode="previous"]').click();
-    await expect(panel.locator(".comparison-status")).toContainText("Sem dados para Julho 2026");
-    await expect(panel.locator(".comparison-kpis")).toContainText("Sem dados para comparar");
-    await panel.locator("#comparisonReference").selectOption("2026-Setembro");
-    await panel.locator("#comparisonPlatform").selectOption("");
     await page.setViewportSize({ width: 390, height: 844 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-    await expect(panel.locator(".comparison-table-wrap")).toBeVisible();
-    await page.screenshot({ path: "output/design/monthly-comparison-mobile.png", fullPage: true, animations: "disabled" });
-    await page.evaluate(async () => { const { setMode } = await import("/scripts/ui/theme.js"); setMode("light"); });
-    await page.setViewportSize({ width: 1586, height: 1000 });
-    await page.screenshot({ path: "output/design/monthly-comparison-light.png", fullPage: true, animations: "disabled" });
   });
 
-  test("média por plataforma considera todas as vendas do período e acompanha os filtros", async ({ page }) => {
+  test("análise de vendas soma todas as plataformas e respeita o filtro", async ({ page }) => {
     await page.setViewportSize({ width: 1586, height: 1000 });
     await page.evaluate(async () => {
       const app = window.dashboard;
@@ -147,36 +128,23 @@ test.describe("Dashboard", () => {
         "2026-Outubro": { days: [{ d: "01/10", "average-0": 800 }], returns: {} }
       };
       app.state.currentMonth = "2026-Setembro";
+      app.state.activeTab = "analytics";
+      app.setActiveScreen("dashboard");
       app.renderScreen();
     });
-    await page.locator('.sidebar-item[data-dashboard-tab="platforms"]').click();
-    await expect(page.locator("#platformAverageValue")).toContainText("262.272,09");
-    await expect(page.locator("#platformAverageTotal")).toContainText("2.098.176,71");
-    await expect(page.locator("#platformAverageCount")).toHaveText("8");
-    const chart = await page.locator(".platform-chart-card").boundingBox();
-    const average = await page.locator(".platform-average-card").boundingBox();
-    const share = await page.locator(".platform-mix-card").boundingBox();
-    expect(average.y).toBeGreaterThan(chart.y + chart.height);
-    expect(average.x).toBeCloseTo(chart.x, 0);
-    expect(average.width).toBeCloseTo(chart.width, 0);
-    expect(share.x).toBeLessThan(chart.x);
-    await page.screenshot({ path: "output/design/platform-average-desktop.png", fullPage: true });
-    await page.selectOption("#platformFilter", "average-0");
-    await page.click('[data-platform-metric="orders"]');
-    await expect(page.locator("#platformAverageValue")).toContainText("262.272,09");
-    await page.selectOption("#platformRange", "custom");
-    await page.fill("#platformDateFrom", "2026-10-01");
-    await page.fill("#platformDateTo", "2026-10-31");
-    await expect(page.locator("#platformAverageValue")).toContainText("100,00");
-    await expect(page.locator("#platformAverageTotal")).toContainText("800,00");
+    const panel = page.locator("#dashboard-panel-analytics");
+    await expect(panel.locator("#analyticsKpis")).toContainText("2.098.176,71");
+    await expect(panel.locator("#analyticsKpis")).toContainText("69.939,22");
+    await expect(panel.locator("#analyticsPlatformTable tbody tr")).toHaveCount(8);
+    await expect(panel.locator("#analyticsPlatformTable tfoot")).toContainText("2.098.176,71");
+    await panel.locator("#analyticsPlatform").selectOption("average-0");
+    await expect(panel.locator("#analyticsKpis")).toContainText("1.268.470,10");
+    await panel.locator("#analyticsRange").selectOption("custom");
+    await panel.locator("#analyticsDateFrom").fill("2026-10-01");
+    await panel.locator("#analyticsDateTo").fill("2026-10-31");
+    await expect(panel.locator("#analyticsKpis")).toContainText("800,00");
     await page.setViewportSize({ width: 390, height: 844 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-    await page.locator(".platform-average-card").screenshot({ path: "output/design/platform-average-mobile.png" });
-    await page.fill("#platformDateTo", "2026-11-30");
-    await page.fill("#platformDateFrom", "2026-11-01");
-    await expect(page.locator("#platformAverageValue")).toContainText("0,00");
-    await expect(page.locator("#platformAverageTotal")).toContainText("0,00");
-    await expect(page.locator("#platformAverageCount")).toHaveText("8");
   });
 
   test("navega pelo menu com teclado em uma tela pequena", async ({ page }) => {
@@ -356,18 +324,20 @@ test.describe("Dashboard", () => {
     await expect(page.locator("#overviewTrendSubtitle")).toContainText("30 dias corridos");
   });
 
-  test("abre tendências e atualiza a métrica selecionada", async ({ page }) => {
+  test("abre a análise de vendas e atualiza métrica e agrupamento", async ({ page }) => {
     await page.click('[data-nav="dashboard"]');
     await expect(page.locator("#dashboardScreen")).toBeVisible();
 
-    await page.click('[data-dashboard-tab="trends"]');
-    await expect(page.locator("#dashboard-panel-trends")).toBeVisible();
-    await expect(page.locator("#trendsTable")).toContainText("Sem dados suficientes");
+    await page.click('[data-dashboard-tab="analytics"]');
+    await expect(page.locator("#dashboard-panel-analytics")).toBeVisible();
+    await expect(page.locator("#analyticsKpis")).not.toBeEmpty();
 
-    await page.locator("#trendsMetric").selectOption("net");
-    await expect(page.locator("#trendsMetric")).toHaveValue("net");
-    await page.locator("#trendsMonths").selectOption("12");
-    await expect(page.locator("#trendsMonths")).toHaveValue("12");
+    await page.locator("#analyticsMetric").selectOption("net");
+    await expect(page.locator("#analyticsMetric")).toHaveValue("net");
+    await page.locator("#analyticsGranularity").selectOption("month");
+    await expect(page.locator("#analyticsGranularity")).toHaveValue("month");
+    await page.locator("#analyticsRange").selectOption("90");
+    await expect(page.locator("#analyticsRange")).toHaveValue("90");
   });
 
   test("salva devoluções para a plataforma no mês selecionado", async ({ page }) => {
@@ -586,20 +556,20 @@ test.describe("Dashboard", () => {
   test("modal mantém o foco e edição por teclado respeita Enter e Escape", async ({ page }) => {
     await page.click('#hubScreen [data-dashboard-tab-target="entries"]');
     await page.fill("#sale_mercado-livre", "100"); await page.click("#registerSaleButton");
-    await page.click('.sidebar-item[data-dashboard-tab="daily"]');
-    await page.click("#openDailyDetailsButton");
+    await page.click('.sidebar-item[data-dashboard-tab="analytics"]');
+    await page.click("#analyticsEditDays");
     const cell = page.locator('#dailyDetailsTable [data-platform-key="mercado-livre"]').first();
     await cell.fill("1.234,56"); await cell.press("Enter");
     await expect.poll(() => page.evaluate(() => window.dashboard.state.db[window.dashboard.state.currentMonth].days[0]["mercado-livre"])).toBe(1234.56);
     await cell.fill("999"); await cell.press("Escape");
-    await expect(cell).toHaveValue("1234.56");
+    await expect(cell).toHaveValue("1.234,56");
     await expect(page.locator("#dailyDetailsModal")).toHaveClass(/open/);
     const buttons = page.locator('#dailyDetailsModal button');
     await buttons.last().focus(); await page.keyboard.press("Tab");
     expect(await page.evaluate(() => document.getElementById("dailyDetailsModal").contains(document.activeElement))).toBe(true);
     await page.keyboard.press("Escape");
     await expect(page.locator("#dailyDetailsModal")).not.toHaveClass(/open/);
-    await expect(page.locator("#openDailyDetailsButton")).toBeFocused();
+    await expect(page.locator("#analyticsEditDays")).toBeFocused();
   });
 
   test("importa CSV em segundo plano com prévia e valores corretos", async ({ page }) => {

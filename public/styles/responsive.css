@@ -28,7 +28,6 @@
   .kpi-group--financial .kpi-group-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .grid2, .grid2b { grid-template-columns: 1fr; }
   .pricing-platform-grid { grid-template-columns: 1fr; }
-  .daily-close-grid { grid-template-columns: 1fr; }
   .hub-hero { grid-template-columns: 1fr; }
   .hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .projection-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -61,7 +60,7 @@
   }
 
   .sidebar.open {
-    transform: translateX(0) !important;
+    transform: translateX(0);
   }
 
   /* ─── Botão hamburger ─── */
@@ -120,8 +119,7 @@
   .pcvals { width: 100px; flex: 0 0 100px; }
   .trends-controls { width: 100%; }
   .trends-control { flex: 1 1 160px; min-width: 0; }
-  .calculator-main, .daily-close-main { padding: var(--space-4); }
-  .daily-close-date { width: 100%; }
+  .calculator-main { padding: var(--space-4); }
   .auth-card, .hub-shell, .modal { border-radius: var(--radius-lg); }
   .card, .kpi-card, .pricing-card { padding: var(--space-4); }
   .card-header, .mheader { gap: var(--space-3); }
@@ -175,7 +173,6 @@
   .dtable, .ptable, .rtable { font-size: var(--text-sm); }
   .month-grid { grid-template-columns: repeat(2, 1fr); }
   .pricing-platform-grid { grid-template-columns: 1fr; }
-  .daily-close-input-grid, .daily-close-totals { grid-template-columns: 1fr; }
   .modal { padding: var(--space-5); max-height: 85vh; }
   .modal-small, .rmodal { max-width: none; }
   .moverlay { padding: var(--space-3); }
@@ -208,7 +205,7 @@
   .dashboard-period-select { min-height: 34px; padding-left: var(--space-2); }
   .dashboard-period-year-field .dashboard-period-select { max-width: 72px; }
   .dashboard-period-add { height: 34px; padding: 0 6px; }
-  .dashboard-main, .calculator-main, .daily-close-main { padding: var(--space-3); }
+  .dashboard-main, .calculator-main { padding: var(--space-3); }
   .overview-trend-controls { gap: 1px; }
   .overview-trend-range { min-height: 34px; padding-inline: 4px; font-size: var(--text-xs); }
   .overview-trend-summary { gap: 4px 8px; }

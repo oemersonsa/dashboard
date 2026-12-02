@@ -5,11 +5,8 @@ const automatic = require("../services/mercado-livre-auto-sync.service");
 const config = require("../config/env");
 const logger = require("../utils/logger");
 const { readJsonBody } = require("../middleware/body-parser");
+const { sendJson } = require("../utils/http");
 const BASE = "/api/integrations/mercado-livre";
-function json(res, status, body) {
-  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
-  res.end(JSON.stringify(body));
-}
 function cookie(value, age) {
   return `ml_oauth=${value}; HttpOnly; SameSite=Lax; Path=${BASE}/callback; Max-Age=${age}${config.ML_REDIRECT_URI.startsWith("https:") ? "; Secure" : ""}`;
 }
@@ -35,39 +32,39 @@ async function callback(req, res, url) {
 async function handle(req, res, user, url) {
   const suffix = url.pathname.slice(BASE.length);
   const sellerId = url.searchParams.get("sellerId") || undefined;
-  if (req.method === "GET" && suffix === "/auto-sync") return json(res, 200, { ...await automatic.status(user, sellerId), enabled: false, schedulerConfigured: false, pending: false, running: false });
+  if (req.method === "GET" && suffix === "/auto-sync") return sendJson(res, 200, { ...await automatic.status(user, sellerId), enabled: false, schedulerConfigured: false, pending: false, running: false });
   if (req.method === "POST" && suffix === "/auto-sync") {
     const input = await readJsonBody(req);
-    if (input.enabled) return json(res, 409, { error: "ml_manual_sync_only" });
-    return json(res, 200, await automatic.configure(user, input));
+    if (input.enabled) return sendJson(res, 409, { error: "ml_manual_sync_only" });
+    return sendJson(res, 200, await automatic.configure(user, input));
   }
   if (req.method === "POST" && suffix === "/auto-sync/run") {
-    return json(res, 409, { error: "ml_manual_sync_only" });
+    return sendJson(res, 409, { error: "ml_manual_sync_only" });
   }
-  if (req.method === "GET" && suffix === "/margins") return json(res, 200, await margins.list(user, Object.fromEntries(url.searchParams)));
+  if (req.method === "GET" && suffix === "/margins") return sendJson(res, 200, await margins.list(user, Object.fromEntries(url.searchParams)));
   const marginMatch = suffix.match(/^\/margins\/(\d+)(?:\/(refresh|costs))?$/);
   if (marginMatch) {
     const [, id, action] = marginMatch;
-    if (req.method === "GET" && !action) return json(res, 200, await margins.detail(user, id, sellerId));
-    if (req.method === "POST" && action === "refresh") return json(res, 200, await margins.refresh(user, id, sellerId));
-    if (req.method === "POST" && action === "costs") return json(res, 200, await margins.saveCosts(user, id, await readJsonBody(req)));
+    if (req.method === "GET" && !action) return sendJson(res, 200, await margins.detail(user, id, sellerId));
+    if (req.method === "POST" && action === "refresh") return sendJson(res, 200, await margins.refresh(user, id, sellerId));
+    if (req.method === "POST" && action === "costs") return sendJson(res, 200, await margins.saveCosts(user, id, await readJsonBody(req)));
   }
-  if (req.method === "GET" && suffix === "") return json(res, 200, await service.status(user));
+  if (req.method === "GET" && suffix === "") return sendJson(res, 200, await service.status(user));
   if (req.method === "POST" && suffix === "/authorize") {
     const result = await service.authorize(user, sellerId);
     res.setHeader("Set-Cookie", cookie(result.state, 600));
-    return json(res, 200, { url: result.url });
+    return sendJson(res, 200, { url: result.url });
   }
   if (req.method === "DELETE" && suffix === "") {
     await service.disconnect(user, sellerId);
-    return json(res, 200, { ok: true });
+    return sendJson(res, 200, { ok: true });
   }
-  if (req.method === "POST" && suffix === "/sync") return json(res, 200, await service.sync(user, await readJsonBody(req)));
-  if (req.method === "POST" && suffix === "/dashboard/preview") return json(res, 200, await dashboard.preview(user, await readJsonBody(req)));
-  if (req.method === "POST" && suffix === "/dashboard/apply") return json(res, 200, await dashboard.apply(user, await readJsonBody(req)));
-  if (req.method === "GET" && suffix === "/records") return json(res, 200, await service.list(user, Object.fromEntries(url.searchParams)));
+  if (req.method === "POST" && suffix === "/sync") return sendJson(res, 200, await service.sync(user, await readJsonBody(req)));
+  if (req.method === "POST" && suffix === "/dashboard/preview") return sendJson(res, 200, await dashboard.preview(user, await readJsonBody(req)));
+  if (req.method === "POST" && suffix === "/dashboard/apply") return sendJson(res, 200, await dashboard.apply(user, await readJsonBody(req)));
+  if (req.method === "GET" && suffix === "/records") return sendJson(res, 200, await service.list(user, Object.fromEntries(url.searchParams)));
   const match = suffix.match(/^\/claims\/(\d+)\/return$/);
-  if (req.method === "GET" && match) return json(res, 200, await service.returnDetails(user, match[1], sellerId));
-  return json(res, 404, { error: "not_found" });
+  if (req.method === "GET" && match) return sendJson(res, 200, await service.returnDetails(user, match[1], sellerId));
+  return sendJson(res, 404, { error: "not_found" });
 }
 module.exports = { BASE, callback, handle };

@@ -1,0 +1,566 @@
+/* ═══════════════════════════════════════════════════════════════
+   features/sales/sales.analytics.ui.js — Análise de vendas unificada
+   Um único painel para métricas diárias, semanais, mensais e por
+   período personalizado:
+   - intervalo + granularidade em um só lugar;
+   - KPIs com comparação ao período anterior equivalente;
+   - gráfico por plataforma com linha de comparação;
+   - participação, desempenho por plataforma e detalhamento.
+   ═══════════════════════════════════════════════════════════════ */
+
+import { state, getAvailablePeriods, getPeriodLabel } from "../../core/state.js";
+import { R, RS, escapeHtml, escapeAttribute, varH } from "../../core/format.js";
+import { platformBadge, platformIcon } from "../../ui/icons.js";
+import { getPlatformVisualColor } from "../../ui/charts.js";
+import { openModal } from "../../ui/modal.js";
+import { renderDailyTable } from "./sales.daily.ui.js";
+import {
+  ANALYTICS_METRICS,
+  ANALYTICS_GRANULARITIES,
+  getAnalyticsData,
+  addDays,
+  isoDate,
+  percentChange
+} from "./sales.analytics.calc.js";
+
+const prefs = {
+  preset: "month",
+  granularity: "auto",
+  metric: "gross",
+  platform: "all",
+  baseline: "",
+  from: "",
+  to: ""
+};
+
+let bound = false;
+let chart = null;
+
+/* ═══ Formatação ═══ */
+const metricLabel = () => ANALYTICS_METRICS[prefs.metric]?.label || "Vendas";
+const comparisonText = () => prefs.baseline ? "vs mês comparado" : "vs período anterior";
+const formatMetric = (value) => {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) return "—";
+  return prefs.metric === "orders"
+    ? Math.round(Number(value)).toLocaleString("pt-BR")
+    : R(value);
+};
+const formatPercent = (value) => `${Math.abs(value).toFixed(1).replace(".", ",")}%`;
+
+function changeNote(current, previous, reverse = false) {
+  if (!Number.isFinite(Number(previous))) return '<small>Sem período anterior</small>';
+  const diff = percentChange(current, previous);
+  if (diff === null) return '<small>Sem base de comparação</small>';
+  if (diff === 0) return '<small>Sem variação</small>';
+  const good = reverse ? diff < 0 : diff > 0;
+  const arrow = diff > 0 ? "↑" : "↓";
+  return `<small class="${good ? "is-positive" : "is-negative"}">${arrow} ${formatPercent(diff)} ${comparisonText()}</small>`;
+}
+
+function granularityLabel(granularity) {
+  return ANALYTICS_GRANULARITIES[granularity]?.label || "Automático";
+}
+
+/* ═══ Render principal ═══ */
+export function renderAnalytics() {
+  const root = document.getElementById("dashboard-panel-analytics");
+  if (!root) return;
+
+  syncControls(root);
+
+  const data = getAnalyticsData({
+    preset: prefs.preset,
+    currentMonth: state.currentMonth,
+    from: prefs.from,
+    to: prefs.to,
+    granularity: prefs.granularity,
+    metric: prefs.metric,
+    platformKey: prefs.platform,
+    baselineMonth: prefs.baseline
+  });
+
+  // Mantém os campos de data preenchidos com o intervalo efetivamente usado.
+  if (prefs.preset === "custom") {
+    const fromInput = document.getElementById("analyticsDateFrom");
+    const toInput = document.getElementById("analyticsDateTo");
+    if (fromInput && !fromInput.value) fromInput.value = isoDate(data.range.from);
+    if (toInput && !toInput.value) toInput.value = isoDate(data.range.to);
+  }
+
+  const periodLabel = document.getElementById("analyticsPeriodLabel");
+  if (periodLabel) {
+    periodLabel.textContent = `${data.range.label} · ${granularityLabel(data.current.granularity)}`;
+  }
+
+  renderKpis(data);
+  renderChart(data);
+  renderShare(data);
+  renderPlatformTable(data);
+  renderBreakdownTable(data);
+  renderSubtitle(data);
+}
+
+function syncControls(root) {
+  const platformSelect = document.getElementById("analyticsPlatform");
+  if (platformSelect) {
+    const previous = prefs.platform;
+    const options = [
+      '<option value="all">Todas as plataformas</option>',
+      ...(state.platforms || []).map((platform) =>
+        `<option value="${escapeAttribute(platform.key)}">${escapeHtml(platform.name)}</option>`
+      )
+    ].join("");
+    if (platformSelect.innerHTML !== options) platformSelect.innerHTML = options;
+    platformSelect.value = [...platformSelect.options].some((option) => option.value === previous)
+      ? previous
+      : "all";
+    prefs.platform = platformSelect.value;
+  }
+
+  const range = document.getElementById("analyticsRange");
+  if (range) range.value = prefs.preset;
+  const granularity = document.getElementById("analyticsGranularity");
+  if (granularity) granularity.value = prefs.granularity;
+  const metric = document.getElementById("analyticsMetric");
+  if (metric) metric.value = prefs.metric;
+
+  const baselineSelect = document.getElementById("analyticsBaseline");
+  if (baselineSelect) {
+    const previous = prefs.baseline;
+    const options = [
+      '<option value="">Período anterior</option>',
+      ...getAvailablePeriods()
+        .filter((period) => period !== state.currentMonth)
+        .map((period) => `<option value="${escapeAttribute(period)}">${escapeHtml(getPeriodLabel(period))}</option>`)
+    ].join("");
+    if (baselineSelect.innerHTML !== options) baselineSelect.innerHTML = options;
+    baselineSelect.value = [...baselineSelect.options].some((option) => option.value === previous)
+      ? previous
+      : "";
+    prefs.baseline = baselineSelect.value;
+  }
+
+  const custom = document.getElementById("analyticsCustomDates");
+  if (custom) custom.hidden = prefs.preset !== "custom";
+  root.dataset.granularity = prefs.granularity;
+}
+
+function renderSubtitle(data) {
+  const subtitle = document.getElementById("analyticsChartSubtitle");
+  if (subtitle) {
+    subtitle.textContent = `${metricLabel()} · ${granularityLabel(data.current.granularity).toLowerCase()} · ${data.range.label}`;
+  }
+  const mixSubtitle = document.getElementById("analyticsMixSubtitle");
+  if (mixSubtitle) mixSubtitle.textContent = `Vendas brutas · ${data.range.label}`;
+  const breakdown = document.getElementById("analyticsBreakdownSubtitle");
+  if (breakdown) {
+    breakdown.textContent = `${metricLabel()} agrupado por ${granularityLabel(data.current.granularity).toLowerCase()}.`;
+  }
+}
+
+/* ═══ KPIs ═══ */
+function renderKpis(data) {
+  const el = document.getElementById("analyticsKpis");
+  if (!el) return;
+  const totals = data.current.totals;
+  const previous = data.previous.totals;
+  const note = (value, before, reverse = false) => data.hasPreviousData
+    ? changeNote(value, before, reverse)
+    : '<small>Sem período anterior</small>';
+
+  const cards = [
+    { label: "Vendas brutas", value: R(totals.gross), note: note(totals.gross, previous.gross) },
+    { label: "Após devoluções", value: R(totals.net), note: note(totals.net, previous.net) },
+    { label: "Devoluções", value: R(totals.returns), note: note(totals.returns, previous.returns, true) },
+    { label: "Pedidos", value: totals.orders.toLocaleString("pt-BR"), note: note(totals.orders, previous.orders) },
+    { label: "Ticket médio", value: R(totals.ticket), note: note(totals.ticket, previous.ticket) },
+    { label: "Média diária", value: R(totals.dailyAverage), note: note(totals.dailyAverage, previous.dailyAverage) }
+  ];
+
+  el.innerHTML = cards.map((card) => `
+    <article class="platform-analytics-kpi">
+      <span>${escapeHtml(card.label)}</span>
+      <strong>${card.value}</strong>
+      ${card.note}
+    </article>
+  `).join("");
+}
+
+/* ═══ Gráfico ═══ */
+function renderChart(data) {
+  const canvas = document.getElementById("analyticsChart");
+  if (!canvas) return;
+  if (typeof Chart === "undefined") return;
+
+  const { current, previousByPosition, hasPreviousData } = data;
+  const metric = prefs.metric;
+  const money = ANALYTICS_METRICS[metric]?.money !== false;
+  const stacked = ["gross", "net", "orders"].includes(metric)
+    && prefs.platform === "all"
+    && current.platformSeries.length > 1;
+
+  const css = getComputedStyle(document.body);
+  const accent = css.getPropertyValue("--accent").trim() || "#e8ff47";
+  const muted = css.getPropertyValue("--muted").trim() || "#86868b";
+  const grid = css.getPropertyValue("--border").trim() || "rgba(128,128,128,.18)";
+  const selectedPlatform = (state.platforms || []).find((platform) => platform.key === prefs.platform);
+  const mainColor = selectedPlatform ? getPlatformVisualColor(selectedPlatform) : accent;
+
+  const datasets = [];
+
+  if (stacked) {
+    current.platformSeries.forEach((platform) => {
+      const color = getPlatformVisualColor(platform);
+      datasets.push({
+        type: "bar",
+        label: platform.name,
+        data: platform.data.map((value) => Number(value || 0)),
+        backgroundColor: color,
+        hoverBackgroundColor: color,
+        borderColor: "transparent",
+        borderRadius: 3,
+        maxBarThickness: 28,
+        stack: "current"
+      });
+    });
+  } else {
+    datasets.push({
+      type: metric === "ticket" ? "line" : "bar",
+      label: selectedPlatform ? selectedPlatform.name : metricLabel(),
+      data: current.buckets.map((bucket) => bucket.value ?? 0),
+      backgroundColor: metric === "ticket" ? "transparent" : mainColor,
+      borderColor: mainColor,
+      borderWidth: metric === "ticket" ? 2.5 : 0,
+      borderRadius: 3,
+      maxBarThickness: 30,
+      tension: 0.3,
+      pointRadius: metric === "ticket" ? 3 : 0,
+      pointHoverRadius: 5,
+      fill: false,
+      stack: "current"
+    });
+  }
+
+  if (hasPreviousData) {
+    datasets.push({
+      type: "line",
+      label: data.comparisonLabel,
+      data: previousByPosition,
+      borderColor: muted,
+      backgroundColor: "transparent",
+      borderDash: [5, 4],
+      borderWidth: 2,
+      pointRadius: 2,
+      pointHoverRadius: 4,
+      tension: 0.25,
+      spanGaps: true,
+      fill: false
+    });
+  }
+
+  const tickFormat = (value) => {
+    const number = Number(value);
+    if (!money) return Math.round(number).toLocaleString("pt-BR");
+    if (Math.abs(number) >= 1000) return `R$ ${(number / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil`;
+    return `R$ ${number.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}`;
+  };
+
+  const config = {
+    type: stacked ? "bar" : (metric === "ticket" ? "line" : "bar"),
+    data: { labels: current.labels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 350 },
+      interaction: { mode: "index", intersect: false },
+      layout: { padding: { top: 8, right: 8, left: 0, bottom: 0 } },
+      plugins: {
+        legend: {
+          display: datasets.length > 1,
+          position: "bottom",
+          labels: { color: muted, usePointStyle: true, boxWidth: 8, boxHeight: 8 }
+        },
+        tooltip: {
+          callbacks: {
+            label: (item) => {
+              const value = item.raw;
+              if (value === null || value === undefined) return "";
+              const text = prefs.metric === "orders"
+                ? `${Math.round(Number(value)).toLocaleString("pt-BR")} pedidos`
+                : R(value);
+              return ` ${item.dataset.label}: ${text}`;
+            },
+            footer: (items) => {
+              if (!items.length) return "";
+              const index = items[0].dataIndex;
+              const bucket = current.buckets[index];
+              if (!bucket) return "";
+              const lines = [`Total: ${formatMetric(bucket.value)}`];
+              const previousBucket = data.previous.buckets[index];
+              if (previousBucket && previousBucket.value !== null) {
+                const diff = percentChange(bucket.value, previousBucket.value);
+                if (diff !== null) {
+                  const sign = diff >= 0 ? "+" : "−";
+                  lines.push(`${data.comparisonLabel}: ${formatMetric(previousBucket.value)} (${sign}${formatPercent(diff)})`);
+                }
+              }
+              return lines;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          stacked,
+          grid: { display: false },
+          border: { display: false },
+          ticks: { color: muted, maxRotation: 0, maxTicksLimit: current.labels.length > 20 ? 10 : 16 }
+        },
+        y: {
+          stacked,
+          beginAtZero: true,
+          grid: { color: grid },
+          border: { display: false },
+          ticks: { color: muted, maxTicksLimit: 5, callback: tickFormat }
+        }
+      }
+    }
+  };
+
+  if (chart) {
+    chart.data = config.data;
+    chart.options = config.options;
+    chart.update("none");
+  } else {
+    chart = new Chart(canvas.getContext("2d"), config);
+  }
+}
+
+/* ═══ Participação por plataforma ═══ */
+function renderShare(data) {
+  const el = document.getElementById("analyticsShare");
+  if (!el) return;
+  const totals = data.current.totals.byPlatform || {};
+  const rows = (data.current.platforms || [])
+    .map((platform) => ({ platform, value: Number(totals[platform.key]?.gross || 0) }))
+    .filter((row) => row.value > 0)
+    .sort((a, b) => b.value - a.value);
+
+  if (!rows.length) {
+    el.innerHTML = '<div class="platform-analytics-empty">Sem vendas registradas neste período.</div>';
+    return;
+  }
+
+  const total = rows.reduce((sum, row) => sum + row.value, 0);
+  el.innerHTML = `<div class="marketplace-list">${rows.map(({ platform, value }) => {
+    const percent = total > 0 ? (value / total) * 100 : 0;
+    return `<button type="button" class="marketplace-item sales-analytics-share-item ${prefs.platform === platform.key ? "is-selected" : ""}" data-analytics-platform="${escapeAttribute(platform.key)}">
+      ${platformIcon(platform)}
+      <div class="marketplace-data">
+        <div><span>${escapeHtml(platform.name)}</span><strong>${R(value)}</strong></div>
+        <div class="marketplace-track">
+          <span><i style="width:${percent.toFixed(1)}%;background:${getPlatformVisualColor(platform)}"></i></span>
+          <small>${percent.toFixed(1).replace(".", ",")}%</small>
+        </div>
+      </div>
+    </button>`;
+  }).join("")}</div>`;
+}
+
+/* ═══ Desempenho por plataforma ═══ */
+function renderPlatformTable(data) {
+  const table = document.getElementById("analyticsPlatformTable");
+  if (!table) return;
+  const totals = data.current.totals;
+  const byPlatform = totals.byPlatform || {};
+  const platforms = data.current.platforms || [];
+  const sumField = (field) => platforms.reduce((total, platform) => total + Number(byPlatform[platform.key]?.[field] || 0), 0);
+  const allGross = sumField("gross");
+  const allReturns = sumField("returns");
+  const allNet = sumField("net");
+  const allOrders = sumField("orders");
+  const allTicket = allOrders > 0 ? allGross / allOrders : 0;
+  const allDailyAverage = allGross / Math.max(1, totals.days);
+
+  const head = `<thead><tr><th>Plataforma</th><th>Vendas</th><th>Devoluções</th><th>Após devoluções</th><th>Pedidos</th><th>Ticket médio</th><th>Média/dia</th><th>Participação</th></tr></thead>`;
+  const body = platforms.map((platform) => {
+    const row = byPlatform[platform.key] || {};
+    const share = allGross > 0 ? (Number(row.gross || 0) / allGross) * 100 : 0;
+    return `<tr data-analytics-platform="${escapeAttribute(platform.key)}" tabindex="0" aria-label="Filtrar por ${escapeAttribute(platform.name)}">
+      <td>${platformBadge(platform)}</td>
+      <td>${R(row.gross || 0)}</td>
+      <td>${Number(row.returns || 0) > 0 ? R(row.returns) : "—"}</td>
+      <td>${R(row.net || 0)}</td>
+      <td>${Math.round(Number(row.orders || 0)).toLocaleString("pt-BR")}</td>
+      <td>${Number(row.orders || 0) > 0 ? R(row.ticket) : "—"}</td>
+      <td>${R(Number(row.gross || 0) / Math.max(1, totals.days))}</td>
+      <td><span class="platform-share-value">${share.toFixed(1).replace(".", ",")}%</span></td>
+    </tr>`;
+  }).join("");
+
+  const foot = `<tfoot><tr>
+    <th>Total</th>
+    <td>${R(allGross)}</td>
+    <td>${R(allReturns)}</td>
+    <td>${R(allNet)}</td>
+    <td>${Math.round(allOrders).toLocaleString("pt-BR")}</td>
+    <td>${allOrders > 0 ? R(allTicket) : "—"}</td>
+    <td>${R(allDailyAverage)}</td>
+    <td>100%</td>
+  </tr></tfoot>`;
+
+  table.innerHTML = `${head}<tbody>${body || `<tr><td colspan="8" class="platform-analytics-empty">Sem vendas registradas neste período.</td></tr>`}</tbody>${platforms.length ? foot : ""}`;
+}
+
+/* ═══ Detalhamento por período ═══ */
+function renderBreakdownTable(data) {
+  const table = document.getElementById("analyticsBreakdownTable");
+  if (!table) return;
+  const current = data.current.buckets;
+  const previous = data.previous.buckets;
+
+  const head = `<thead><tr><th>Período</th><th>Vendas brutas</th><th>Após devoluções</th><th>Pedidos</th><th>Ticket médio</th><th>vs período anterior</th></tr></thead>`;
+  const body = current.map((bucket, index) => {
+    const before = previous[index];
+    return `<tr>
+      <td>${escapeHtml(bucket.label)}</td>
+      <td>${RS(bucket.gross)}</td>
+      <td>${RS(bucket.net)}</td>
+      <td>${Math.round(bucket.orders).toLocaleString("pt-BR")}</td>
+      <td>${bucket.orders > 0 ? RS(bucket.gross / bucket.orders) : "—"}</td>
+      <td>${before ? varH(bucket.gross, before.gross) : '<span style="color:var(--muted)">—</span>'}</td>
+    </tr>`;
+  }).join("");
+
+  const totals = data.current.totals;
+  const foot = `<tfoot><tr>
+    <th>Total</th>
+    <td>${RS(totals.gross)}</td>
+    <td>${RS(totals.net)}</td>
+    <td>${Math.round(totals.orders).toLocaleString("pt-BR")}</td>
+    <td>${totals.orders > 0 ? RS(totals.ticket) : "—"}</td>
+    <td>${data.previous.totals.gross > 0 ? varH(totals.gross, data.previous.totals.gross) : '<span style="color:var(--muted)">—</span>'}</td>
+  </tr></tfoot>`;
+
+  table.innerHTML = `${head}<tbody>${body || `<tr><td colspan="6" class="platform-analytics-empty">Sem períodos no intervalo selecionado.</td></tr>`}</tbody>${current.length ? foot : ""}`;
+}
+
+/* ═══ CSV ═══ */
+function exportCsv() {
+  const data = getAnalyticsData({
+    preset: prefs.preset,
+    currentMonth: state.currentMonth,
+    from: prefs.from,
+    to: prefs.to,
+    granularity: prefs.granularity,
+    metric: prefs.metric,
+    platformKey: prefs.platform,
+    baselineMonth: prefs.baseline
+  });
+  const money = (value) => Number(value || 0).toFixed(2).replace(".", ",");
+  const rows = [[
+    "Período", "Início", "Fim", "Vendas brutas", "Após devoluções",
+    "Pedidos", "Ticket médio", "Vendas período anterior", "Variação vendas (%)"
+  ]];
+  data.current.buckets.forEach((bucket, index) => {
+    const before = data.previous.buckets[index];
+    const diff = before ? percentChange(bucket.gross, before.gross) : null;
+    rows.push([
+      bucket.label,
+      isoDate(bucket.start),
+      isoDate(bucket.end),
+      money(bucket.gross),
+      money(bucket.net),
+      String(Math.round(bucket.orders)),
+      bucket.orders > 0 ? money(bucket.gross / bucket.orders) : "",
+      before ? money(before.gross) : "",
+      diff === null ? "" : `${diff.toFixed(1).replace(".", ",")}%`
+    ]);
+  });
+  const csv = `\uFEFF${rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(";")).join("\r\n")}`;
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `analise-vendas-${isoDate(data.range.from)}-${isoDate(data.range.to)}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ═══ Eventos ═══ */
+function bind() {
+  const root = document.getElementById("dashboard-panel-analytics");
+  if (!root) return;
+
+  document.getElementById("analyticsRange")?.addEventListener("change", (event) => {
+    prefs.preset = event.target.value;
+    if (prefs.preset === "custom") {
+      if (!prefs.from) prefs.from = isoDate(addDays(new Date(), -29));
+      if (!prefs.to) prefs.to = isoDate(new Date());
+      const fromInput = document.getElementById("analyticsDateFrom");
+      const toInput = document.getElementById("analyticsDateTo");
+      if (fromInput) fromInput.value = prefs.from;
+      if (toInput) toInput.value = prefs.to;
+    }
+    renderAnalytics();
+  });
+
+  document.getElementById("analyticsDateFrom")?.addEventListener("change", (event) => {
+    prefs.from = event.target.value;
+    renderAnalytics();
+  });
+  document.getElementById("analyticsDateTo")?.addEventListener("change", (event) => {
+    prefs.to = event.target.value;
+    renderAnalytics();
+  });
+  document.getElementById("analyticsGranularity")?.addEventListener("change", (event) => {
+    prefs.granularity = event.target.value;
+    renderAnalytics();
+  });
+  document.getElementById("analyticsMetric")?.addEventListener("change", (event) => {
+    prefs.metric = event.target.value;
+    renderAnalytics();
+  });
+  document.getElementById("analyticsPlatform")?.addEventListener("change", (event) => {
+    prefs.platform = event.target.value;
+    renderAnalytics();
+  });
+  document.getElementById("analyticsBaseline")?.addEventListener("change", (event) => {
+    prefs.baseline = event.target.value;
+    renderAnalytics();
+  });
+  document.getElementById("analyticsEditDays")?.addEventListener("click", () => {
+    renderDailyTable();
+    openModal("dailyDetailsModal");
+  });
+  document.getElementById("analyticsExportButton")?.addEventListener("click", exportCsv);
+
+  root.addEventListener("click", (event) => {
+    const target = event.target.closest("[data-analytics-platform]");
+    if (!target) return;
+    prefs.platform = target.dataset.analyticsPlatform;
+    const select = document.getElementById("analyticsPlatform");
+    if (select) select.value = prefs.platform;
+    renderAnalytics();
+  });
+  root.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const target = event.target.closest("tr[data-analytics-platform]");
+    if (!target) return;
+    event.preventDefault();
+    target.click();
+  });
+}
+
+export function init() {
+  renderAnalytics();
+  if (!bound) {
+    bind();
+    bound = true;
+    window.addEventListener("dashboard:period-changed", () => {
+      if (state.activeTab === "analytics") renderAnalytics();
+    });
+    window.addEventListener("dashboard:theme-change", () => {
+      if (state.activeTab === "analytics") renderAnalytics();
+    });
+  }
+}

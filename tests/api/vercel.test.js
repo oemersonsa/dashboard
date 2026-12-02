@@ -53,12 +53,15 @@ describe("Vercel handler", () => {
     const { sessionToken } = await login.json();
     expect(sessionToken).toBeTruthy();
     const authenticatedHeaders = { ...headers, Authorization: `Bearer ${sessionToken}` };
-    const saved = await fetch(origin + "/api/platforms", {
+    const saved = await fetch(origin + "/api/state", {
       method: "POST", headers: authenticatedHeaders,
-      body: JSON.stringify({ platforms: [{ key: "v1", name: "Vercel", icon: "VC", color: "#123456", iconText: "#ffffff" }] })
+      body: JSON.stringify({ state: {
+        platforms: [{ key: "v1", name: "Vercel", icon: "VC", color: "#123456", iconText: "#ffffff" }],
+        db: {}, currentMonth: "", currentScreen: "hub", activeTab: "overview"
+      } })
     });
     expect(saved.status).toBe(200);
-    const loaded = await fetch(origin + "/api/platforms", { headers: authenticatedHeaders });
+    const loaded = await fetch(origin + "/api/state", { headers: authenticatedHeaders });
     expect(loaded.status).toBe(200);
     expect(JSON.stringify(await loaded.json())).toContain("Vercel");
     const unauthenticated = await fetch(origin + "/api/state");

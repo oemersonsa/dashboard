@@ -12,7 +12,7 @@ do Playwright usa a porta 37171 e um banco novo a cada execução.
 
 ## Cenários cobertos
 
-- Cálculos de vendas, precificação, metas, tendências e fechamento diário.
+- Cálculos de vendas, precificação, metas e tendências.
 - Formatação, períodos e exportação de relatórios.
 - Cadastro, login, sessão, logout, alteração de senha e perfil.
 - Persistência de plataformas, vendas, devoluções, meses, configurações e metas.

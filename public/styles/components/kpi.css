@@ -182,6 +182,6 @@
   transition: width 0.8s var(--ease-out);
 }
 
-.up { color: var(--green) !important; }
-.down { color: var(--red) !important; }
+.up { color: var(--green); }
+.down { color: var(--red); }
 .neg { color: var(--red); }

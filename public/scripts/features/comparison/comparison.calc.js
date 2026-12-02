@@ -1,6 +1,6 @@
 import { ALL_MONTHS } from "../../core/constants.js";
-import { state, parsePeriodKey, formatPeriodKey } from "../../core/state.js";
-import { calcTotals, getMonthDays } from "../sales/sales.calc.js";
+import { state, parsePeriodKey, formatPeriodKey, getMonthDays } from "../../core/state.js";
+import { calcTotals } from "../sales/sales.calc.js";
 
 export function comparisonWindow(reference, baseline, now = new Date()) {
   const { year, month } = parsePeriodKey(reference);

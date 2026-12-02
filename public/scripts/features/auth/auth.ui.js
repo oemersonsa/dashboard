@@ -1,7 +1,6 @@
-import { state, saveState, normalizeState } from "../../core/state.js";
+import { state, saveState } from "../../core/state.js";
 import { apiRequest, saveSession, clearSession, loadSession } from "../../core/api.js";
-import { MARKETPLACE_PRICING_PRESETS } from "../../core/constants.js";
-import { toast, toastSuccess, toastError } from "../../ui/toast.js";
+import { toastSuccess, toastError } from "../../ui/toast.js";
 
 let authMode = "login";
 let bound = false;

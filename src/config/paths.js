@@ -20,6 +20,7 @@ const DB_FILE = process.env.SQLITE_DATABASE_PATH ||
 const LEGACY_USER_STORE_FILE = path.join(DATA_DIR, "users.json");
 const SESSION_STORE_FILE = path.join(DATA_DIR, "sessions.json");
 const PUBLIC_DIR = path.join(PROJECT_ROOT, "public");
+const DIST_DIR = path.join(PROJECT_ROOT, "dist");
 
 module.exports = {
   IS_ELECTRON,
@@ -28,5 +29,6 @@ module.exports = {
   DB_FILE,
   LEGACY_USER_STORE_FILE,
   SESSION_STORE_FILE,
-  PUBLIC_DIR
+  PUBLIC_DIR,
+  DIST_DIR
 };

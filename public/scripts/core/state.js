@@ -1,10 +1,11 @@
 import {
-  STORAGE_KEY, STORAGE_BACKUP_KEY, AUTH_STORAGE_KEY, LAST_SAVED_KEY,
+  STORAGE_KEY, STORAGE_BACKUP_KEY, AUTH_STORAGE_KEY,
   ALL_MONTHS, BRAND_COLORS, LEGACY_PLATFORM_PRESETS,
   LEGACY_PLATFORM_KEY_ALIASES, PRICING_DEFAULTS
 } from "./constants.js";
-import { slugify, formatSavedAt } from "./format.js";
-import { apiRequest, loadSession, saveSession, clearSession } from "./api.js";
+import { slugify } from "./format.js";
+import { loadSession } from "./api.js";
+import { normalizeTab } from "./navigation.js";
 
 function clone(v) { return JSON.parse(JSON.stringify(v)); }
 
@@ -47,6 +48,24 @@ export function sortPeriodKeys(periods) {
   });
 }
 
+/* Quantidade de dias do mês de um período (ex.: "2026-Fevereiro" → 28/29). */
+export function getMonthDays(month) {
+  const period = parsePeriodKey(month);
+  const index = ALL_MONTHS.indexOf(period.month);
+  if (index < 0) return 30;
+  return new Date(period.year, index + 1, 0).getDate();
+}
+
+/* Chave de período de uma data de calendário (ex.: Date → "2026-Setembro"). */
+export function periodKeyForDate(date = new Date()) {
+  return formatPeriodKey(ALL_MONTHS[date.getMonth()], date.getFullYear());
+}
+
+/* Plataformas visíveis: canais arquivados mantêm o histórico, mas saem da UI. */
+export function activePlatforms(stateData = state) {
+  return (stateData.platforms || []).filter((platform) => !platform.archived);
+}
+
 export function getAvailablePeriods() {
   return sortPeriodKeys([...new Set([...(state.periods || []), ...Object.keys(state.db), state.currentMonth].filter(Boolean))]);
 }
@@ -63,14 +82,12 @@ export function normalizeMonthName(month) {
   return matched || raw || getDefaultMonth();
 }
 
-export function slugifyText(value) { return slugify(value); }
-
 export function canonicalizePlatformKey(value) {
   const n = slugify(value);
   return LEGACY_PLATFORM_KEY_ALIASES[n] || n;
 }
 
-export function getPlatformKeyCandidates(platformOrKey) {
+function getPlatformKeyCandidates(platformOrKey) {
   const rawKey = typeof platformOrKey === "string" ? platformOrKey : platformOrKey?.key;
   const rawName = typeof platformOrKey === "string" ? "" : platformOrKey?.name;
   const canonicalKey = canonicalizePlatformKey(rawKey || rawName);
@@ -118,7 +135,7 @@ function inferPlatformsFromLegacyData(data) {
   });
 }
 
-export function defaultState() {
+function defaultState() {
   return {
     auth: null, platforms: [], db: {},
     goals: {},   
@@ -170,7 +187,7 @@ function safeNonNegative(value) {
   return Number.isFinite(number) ? Math.max(0, number) : 0;
 }
 
-export function normalizePricing(pricing = {}, platforms, presetMap) {
+function normalizePricing(pricing = {}, platforms, presetMap) {
   const rawProducts = Array.isArray(pricing.products) ? pricing.products : [];
   const products = rawProducts.filter((product) => product && typeof product === "object").map((product, index) => ({
     id: String(product.id || `produto-${index + 1}`),
@@ -222,7 +239,7 @@ export function normalizePricing(pricing = {}, platforms, presetMap) {
   return next;
 }
 
-export function normalizeDay(day = {}, platforms) {
+function normalizeDay(day = {}, platforms) {
   const n = { d: day.d || "" };
   const legacyOrders = Math.max(0, Math.round(Number(day.orders ?? day.pedidos ?? 0)));
   const hasAnyPO = platforms.some((p) => getPlatformKeyCandidates(p).some((c) => Number(day[`orders_${c}`] || 0) > 0));
@@ -298,9 +315,10 @@ export function normalizeState(raw, presetMap) {
     }
   }
   next.pricing = normalizePricing(raw?.pricing || base.pricing, next.platforms, presetMap);
-  next.activeTab = ["overview", "daily", "weekly", "platforms", "trends", "comparison", "entries", "projection", "calculator", "roas", "orders", "returnsAnalysis"].includes(raw?.activeTab)
-  ? raw.activeTab
-  : "overview";
+  const normalizedTab = normalizeTab(raw?.activeTab);
+  next.activeTab = ["overview", "analytics", "entries", "projection", "calculator", "roas", "orders", "returnsAnalysis"].includes(normalizedTab)
+    ? normalizedTab
+    : "overview";
   return next;
 }
 
@@ -360,9 +378,6 @@ export function getBusinessSnapshot() {
     pricing: state.pricing
   };
 }
-
-export function loadLastSavedAt() { return localStorage.getItem(LAST_SAVED_KEY) || ""; }
-export { formatSavedAt };
 
 /* ═══ Helpers de meta ═══ */
 export function getGoal(month) {

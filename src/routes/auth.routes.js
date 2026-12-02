@@ -1,14 +1,7 @@
 const { readJsonBody } = require("../middleware/body-parser");
+const { sendJson } = require("../utils/http");
 const auth = require("../services/auth.service");
 const sessions = require("../services/sessions.service");
-
-function sendJson(res, status, payload) {
-  res.writeHead(status, {
-    "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "no-store"
-  });
-  res.end(JSON.stringify(payload));
-}
 
 /* ═══ LOGIN ═══ */
 async function login(req, res) {

@@ -1,14 +1,7 @@
 const { readJsonBody } = require("../middleware/body-parser");
+const { sendJson } = require("../utils/http");
 const stateService = require("../services/state.service");
 const { patchBusinessState } = require("../services/state.patch.service");
-
-function sendJson(res, status, payload) {
-  res.writeHead(status, {
-    "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "no-store"
-  });
-  res.end(JSON.stringify(payload));
-}
 
 async function getState(req, res, user) {
   const url = new URL(req.url, "http://localhost");

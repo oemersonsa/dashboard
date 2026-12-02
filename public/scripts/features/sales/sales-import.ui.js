@@ -3,7 +3,7 @@ import { escapeHtml, escapeAttribute, R } from "../../core/format.js";
 import { toastError, toastSuccess } from "../../ui/toast.js";
 import { openModal, closeModal } from "../../ui/modal.js";
 import { ALL_MONTHS } from "../../core/constants.js";
-import { renderAll } from "./sales.ui.js";
+import { renderAll } from "./sales.dashboard.js";
 import { parseDate } from "./sales-sheet.calc.js";
 
 let sheetWorker;

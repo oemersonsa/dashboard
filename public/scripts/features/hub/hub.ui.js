@@ -1,7 +1,7 @@
-import { state, getPeriodLabel, saveNavigation } from "../../core/state.js";
+import { state, getPeriodLabel, saveNavigation, getMonthDays } from "../../core/state.js";
 import { RS, escapeHtml, escapeAttribute } from "../../core/format.js";
 import { setActiveScreen, renderScreen } from "../../main.js";
-import { calcTotals, getLoggedDays, getMonthDays } from "../sales/sales.calc.js";
+import { calcTotals, getLoggedDays } from "../sales/sales.calc.js";
 import { computeGoalProgress } from "../goals/goals.calc.js";
 import { appIcon } from "../../ui/app-icons.js";
 import { getCachedAccountProfile, loadAccountProfile } from "../account/account.ui.js";
@@ -27,7 +27,6 @@ export function init() {
     <div class="hub-tasks">
       ${card("plus", "Registrar vendas", "Lance as vendas do dia por plataforma de forma rápida.", 'data-dashboard-tab-target="entries"')}
       ${card("upload", "Importar planilha", "Importe suas vendas diárias de uma planilha.", "data-open-sales-import", "teal")}
-      ${card("report", "Fechamento diário", "Some os valores e gere o resumo do dia.", 'data-nav="dailyClose"', "amber")}
     </div>
     <div class="hub-section-title"><h2>Continue de onde parou</h2><button class="link-btn" data-dashboard-tab-target="${escapeAttribute(state.activeTab || "overview")}" type="button">Continuar na última área →</button></div>
     <div class="hub-grid">

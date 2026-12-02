@@ -12,7 +12,7 @@ beforeAll(async () => {
     const response = await fetch(`${server.url}/api/auth/register`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: `ra_${other}_${Date.now()}`, password: "senha-segura-1234" }) });
     const auth = await response.json(); expect(response.status).toBe(200);
     if (other) otherToken = auth.sessionToken; else token = auth.sessionToken;
-    const saved = await req("/api/platforms", { method: "POST", data: { platforms }, auth: auth.sessionToken });
+    const saved = await req("/api/state", { method: "POST", data: { state: { platforms, db: {}, currentMonth: "2026-Outubro", currentScreen: "hub" } }, auth: auth.sessionToken });
     expect(saved.status).toBe(200);
   }
 });
@@ -107,7 +107,10 @@ describe("API de análise de devoluções", () => {
     const state = { ...beforeState, db: { "2026-Outubro": { days: [{ d: "01/10", shopee: 1234, orders_shopee: 3, outro: 0, orders_outro: 0 }], returns: { shopee: 50, outro: 0 } } }, currentMonth: "2026-Outubro" };
     expect((await req("/api/state", { method: "POST", data: { state } })).status).toBe(200);
     expect((await req(query("independente"))).data.groups.completed.cases).toBe(2);
-    expect((await req("/api/sales", { method: "POST", data: { db: state.db } })).status).toBe(200);
+    const version = (await req("/api/state")).data.state.updatedAt;
+    expect((await req("/api/state", { method: "PATCH", data: { expectedUpdatedAt: version, changes: { months: {
+      "2026-Outubro": { days: state.db["2026-Outubro"].days, deletedDays: [], returns: state.db["2026-Outubro"].returns }
+    } } } })).status).toBe(200);
     expect((await req(query("independente"))).data.groups.completed.cases).toBe(2);
     expect((await req("/api/state")).data.state.db).toEqual(state.db);
   });

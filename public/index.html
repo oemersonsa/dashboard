@@ -123,19 +123,14 @@
           <button class="sidebar-item" data-dashboard-tab="overview" type="button"><span data-app-icon="home"></span><span>Visão geral</span></button>
           <button class="sidebar-item" data-dashboard-tab="entries" type="button"><span data-app-icon="clipboard"></span><span>Lançamentos</span></button>
           <div class="sidebar-section-heading" data-sidebar-menu-trigger="analysis">ANÁLISES</div>
-          <button class="sidebar-item" data-dashboard-tab="daily" type="button"><span data-app-icon="bars"></span><span>Vendas diárias</span></button>
-          <button class="sidebar-item" data-dashboard-tab="weekly" type="button"><span data-app-icon="calendar"></span><span>Semanas</span></button>
-          <button class="sidebar-item" data-dashboard-tab="platforms" type="button"><span data-app-icon="store"></span><span>Plataformas</span></button>
+          <button class="sidebar-item" data-dashboard-tab="analytics" type="button"><span data-app-icon="trend"></span><span>Análise de vendas</span></button>
           <button class="sidebar-item" data-dashboard-tab="orders" type="button"><span data-app-icon="report"></span><span>Pedidos e margens</span></button>
           <button class="sidebar-item" data-dashboard-tab="returnsAnalysis" type="button"><span data-app-icon="returns"></span><span>Devoluções</span></button>
-          <button class="sidebar-item" data-dashboard-tab="comparison" type="button"><span data-app-icon="bars"></span><span>Comparativo</span></button>
-          <button class="sidebar-item" data-dashboard-tab="trends" type="button"><span data-app-icon="trend"></span><span>Tendência</span></button>
           <button class="sidebar-item" data-dashboard-tab="projection" type="button"><span data-app-icon="target"></span><span>Metas e projeção</span></button>
           <button class="sidebar-item" id="reportButton" type="button"><span data-app-icon="report"></span><span>Relatórios</span></button>
           <div class="sidebar-section-heading" data-sidebar-menu-trigger="tools">FERRAMENTAS</div>
           <button class="sidebar-item" data-dashboard-tab="calculator" type="button"><span data-app-icon="calculator"></span><span>Calculadora de preço</span></button>
           <button class="sidebar-item" data-dashboard-tab="roas" type="button"><span data-app-icon="roas"></span><span>Calculadora de ROAS</span></button>
-          <button class="sidebar-item" id="sidebarOpenDailyClose" type="button"><span data-app-icon="wallet"></span><span>Fechamento diário</span></button>
         </nav>
         <div class="sidebar-footer">
           <button class="sidebar-item" id="sidebarManagePlatformsButton" type="button"><span data-app-icon="settings"></span><span>Gerenciar plataformas</span></button>
@@ -191,110 +186,88 @@
               <div class="overview-trend-summary" id="overviewTrendSummary" aria-live="polite"></div>
               <div class="chart-box overview-trend-chart-box"><canvas id="overviewTrendChart" aria-label="Gráfico de vendas brutas agrupadas no período selecionado"></canvas></div>
             </div>
-            <section class="card overview-recent-card"><div class="card-header"><div class="card-title"><span data-app-icon="clipboard"></span>Vendas diárias recentes</div><button class="link-btn" data-dashboard-open="daily" type="button">Ver todas →</button></div><div class="concept-table-wrap"><table id="overviewRecentTable" aria-label="Últimos dias com vendas registradas"></table></div></section>
+            <section class="card overview-recent-card"><div class="card-header"><div class="card-title"><span data-app-icon="clipboard"></span>Vendas diárias recentes</div><button class="link-btn" data-dashboard-open="analytics" type="button">Ver análise →</button></div><div class="concept-table-wrap"><table id="overviewRecentTable" aria-label="Últimos dias com vendas registradas"></table></div></section>
           </section>
           <section class="dashboard-panel returns-analysis" id="dashboard-panel-returnsAnalysis" data-dashboard-panel="returnsAnalysis" hidden></section>
-          <section class="dashboard-panel" id="dashboard-panel-daily" data-dashboard-panel="daily" hidden>
-            <div class="grid2">
-              <div class="card daily-card">
-                <div class="daily-card-header">
-                  <div class="daily-card-titles">
-                    <div class="daily-card-eyebrow" id="dailyCardEyebrow">VENDAS DIÁRIAS</div>
-                    <div class="daily-card-total-row">
-                      <div class="daily-card-total" id="dailyCardTotal">R$ 0,00</div>
-                      <div class="daily-card-delta" id="dailyCardDelta"></div>
-                    </div>
-                  </div>
-                  <div class="daily-card-actions">
-                    <label class="daily-compare-picker">
-                      <span class="flabel">Comparar com</span>
-                      <select class="finput" id="dailyCompareMonth">
-                        <option value="">— Nenhum —</option>
-                      </select>
-                    </label>
-                    <button class="btn-ghost" id="openDailyDetailsButton" type="button">
-                      Ver detalhes <span aria-hidden="true">→</span>
-                    </button>
-                  </div>
-                </div>
-                <div class="daily-platform-chips" id="dailyPlatformChips"></div>
-                <div class="daily-compare-legend" id="dailyCompareLegend" hidden></div>
-                <div class="chart-box daily-chart-box"><canvas id="dailyChart"></canvas></div>
-                <div class="daily-chart-legend" id="dailyChartLegend"></div>
-              </div>
-              <div class="card">
-                <div class="card-header"><div><div class="card-title">Melhores Dias</div><div class="card-sub">Maior venda registrada</div></div></div>
-                <div class="bdgrid" id="bestDayGrid"></div>
-              </div>
-            </div>
-            <section class="card"><div class="card-header"><h2 class="card-title">Detalhamento diário</h2><span class="card-sub">Use “Ver detalhes” no gráfico para editar os valores.</span></div><div class="concept-table-wrap"><table id="dailyInlineTable" aria-label="Vendas e pedidos por dia"></table></div></section>
-          </section>
           <section class="dashboard-panel" id="dashboard-panel-orders" data-dashboard-panel="orders" hidden></section>
-          <section class="dashboard-panel" id="dashboard-panel-weekly" data-dashboard-panel="weekly" hidden>
-            <div class="card">
-              <div class="card-header"><div><div class="card-title">Vendas por Semana</div><div class="card-sub">Total geral e detalhamento por plataforma</div></div></div>
-              <div class="wgrid" id="weekBars"></div>
-            </div>
-          </section>
-          <section class="dashboard-panel" id="dashboard-panel-platforms" data-dashboard-panel="platforms" hidden>
-            <div class="platform-analytics">
-              <header class="platform-analytics-heading"><div class="platform-analytics-eyebrow">ANÁLISES / PLATAFORMAS</div><h1>Vendas por plataforma</h1><p>Compare o desempenho e acompanhe pedidos no período.</p></header>
-              <div class="card platform-analytics-filters">
-                <label class="platform-analytics-field"><span class="flabel">Período</span><select class="finput" id="platformRange"><option value="month" selected>Mês selecionado</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="180">Últimos 180 dias</option><option value="365">Últimos 12 meses</option><option value="custom">Personalizado</option></select></label>
-                <label class="platform-analytics-field"><span class="flabel">Plataforma</span><select class="finput" id="platformFilter"><option value="all">Todas as plataformas</option></select></label>
-                <div class="platform-custom-dates" id="platformCustomDates" hidden><label class="platform-analytics-field"><span class="flabel">De</span><input class="finput" type="date" id="platformDateFrom"></label><label class="platform-analytics-field"><span class="flabel">Até</span><input class="finput" type="date" id="platformDateTo"></label></div>
-                <div class="platform-analytics-period" id="platformPeriodLabel" aria-live="polite"></div><button type="button" class="btn btn-secondary platform-export-button" id="platformExportButton">Exportar CSV</button>
+          <section class="dashboard-panel" id="dashboard-panel-analytics" data-dashboard-panel="analytics" hidden>
+            <div class="sales-analytics">
+              <header class="sales-analytics-heading">
+                <div class="platform-analytics-eyebrow">ANÁLISES / VENDAS</div>
+                <h1>Análise de vendas</h1>
+                <p>Vendas, devoluções e pedidos por dia, semana, mês ou período personalizado.</p>
+              </header>
+              <div class="card sales-analytics-controls">
+                <label class="platform-analytics-field"><span class="flabel">Período</span>
+                  <select class="finput" id="analyticsRange" aria-label="Período da análise">
+                    <option value="month" selected>Mês selecionado</option>
+                    <option value="7">Últimos 7 dias</option>
+                    <option value="30">Últimos 30 dias</option>
+                    <option value="90">Últimos 90 dias</option>
+                    <option value="180">Últimos 180 dias</option>
+                    <option value="365">Últimos 12 meses</option>
+                    <option value="custom">Personalizado</option>
+                  </select>
+                </label>
+                <div class="sales-analytics-custom" id="analyticsCustomDates" hidden>
+                  <label class="platform-analytics-field"><span class="flabel">De</span><input class="finput" type="date" id="analyticsDateFrom" aria-label="Data inicial"></label>
+                  <label class="platform-analytics-field"><span class="flabel">Até</span><input class="finput" type="date" id="analyticsDateTo" aria-label="Data final"></label>
+                </div>
+                <label class="platform-analytics-field"><span class="flabel">Agrupar por</span>
+                  <select class="finput" id="analyticsGranularity" aria-label="Agrupamento da análise">
+                    <option value="auto" selected>Automático</option>
+                    <option value="day">Diário</option>
+                    <option value="week">Semanal</option>
+                    <option value="month">Mensal</option>
+                  </select>
+                </label>
+                <label class="platform-analytics-field"><span class="flabel">Métrica</span>
+                  <select class="finput" id="analyticsMetric" aria-label="Métrica exibida">
+                    <option value="gross" selected>Vendas brutas</option>
+                    <option value="net">Após devoluções</option>
+                    <option value="orders">Pedidos</option>
+                    <option value="ticket">Ticket médio</option>
+                  </select>
+                </label>
+                <label class="platform-analytics-field"><span class="flabel">Plataforma</span>
+                  <select class="finput" id="analyticsPlatform" aria-label="Filtrar plataforma">
+                    <option value="all">Todas as plataformas</option>
+                  </select>
+                </label>
+                <label class="platform-analytics-field"><span class="flabel">Comparar com</span>
+                  <select class="finput" id="analyticsBaseline" aria-label="Período de comparação">
+                    <option value="">Período anterior</option>
+                  </select>
+                </label>
+                <div class="sales-analytics-period" id="analyticsPeriodLabel" aria-live="polite"></div>
+                <button class="btn btn-secondary" id="analyticsEditDays" type="button">Editar dias</button>
+                <button class="btn btn-secondary sales-analytics-export" id="analyticsExportButton" type="button">Exportar CSV</button>
               </div>
-              <div class="platform-concept-cards" id="platformConceptCards"></div>
-              <div class="platform-analytics-kpis" id="platformAnalyticsKpis" hidden></div>
-              <div class="platform-analytics-grid">
-                <div class="platform-chart-column">
-                <section class="card platform-chart-card"><div class="platform-section-heading"><div><h2>Evolução das vendas e pedidos</h2><p id="platformChartSubtitle">Valores diários no período selecionado</p></div><div class="platform-metric-toggle" role="group" aria-label="Métrica do gráfico"><button type="button" class="active" data-platform-metric="sales" aria-pressed="true">Vendas</button><button type="button" data-platform-metric="orders" aria-pressed="false">Pedidos</button></div></div><div class="platform-analytics-chart-box"><canvas id="platformAnalyticsChart" aria-label="Gráfico de vendas no período selecionado"></canvas></div></section>
-                <section class="card platform-average-card" aria-labelledby="platformAverageTitle">
-                  <div class="platform-section-heading"><div><h2 id="platformAverageTitle">Média de vendas por plataforma</h2><p>Todas as plataformas • Período selecionado</p></div></div>
-                  <div class="platform-average-summary" aria-live="polite">
-                    <div class="platform-average-main">
-                      <div class="platform-average-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="currentColor"><rect x="6" y="29" width="7" height="13" rx="1"/><rect x="16" y="21" width="7" height="21" rx="1"/><rect x="26" y="7" width="7" height="35" rx="1"/><rect x="36" y="12" width="7" height="30" rx="1" opacity=".65"/></svg></div>
-                      <div class="platform-average-copy"><span>Média por plataforma</span><strong id="platformAverageValue">R$ 0,00</strong><small id="platformAverageFormula">Total de vendas ÷ 0 plataformas</small></div>
-                    </div>
-                    <div class="platform-average-details"><div><span>Total de vendas</span><strong id="platformAverageTotal">R$ 0,00</strong></div><div><span>Plataformas</span><strong id="platformAverageCount">0</strong></div></div>
+              <div class="sales-analytics-kpis" id="analyticsKpis" aria-live="polite"></div>
+              <div class="sales-analytics-grid">
+                <section class="card sales-analytics-chart-card">
+                  <div class="platform-section-heading">
+                    <div><h2>Evolução das vendas</h2><p id="analyticsChartSubtitle">Vendas brutas no período selecionado</p></div>
                   </div>
+                  <div class="sales-analytics-chart-box"><canvas id="analyticsChart" aria-label="Gráfico de vendas no período selecionado"></canvas></div>
                 </section>
-                </div>
-                <section class="card platform-mix-card"><div class="platform-section-heading"><div><h2>Participação por plataforma</h2><p>Vendas brutas no período</p></div></div><div id="platformShare"></div></section>
+                <section class="card sales-analytics-mix-card">
+                  <div class="platform-section-heading"><div><h2>Participação por plataforma</h2><p id="analyticsMixSubtitle">Vendas brutas no período</p></div></div>
+                  <div id="analyticsShare"></div>
+                </section>
               </div>
-              <section class="card platform-performance-card"><div class="platform-section-heading"><div><h2>Desempenho por plataforma</h2><p>Clique em uma linha para filtrar a página por essa plataforma.</p></div></div><div class="platform-performance-wrap" role="region" aria-label="Desempenho por plataforma" tabindex="0"><table class="platform-performance-table" id="platformPerformanceTable"></table></div></section>
-            </div>
-          </section>
-          <section class="dashboard-panel" id="dashboard-panel-comparison" data-dashboard-panel="comparison" hidden aria-label="Comparativo mensal"></section>
-          <section class="dashboard-panel" id="dashboard-panel-trends" data-dashboard-panel="trends" hidden>
-            <div class="card">
-              <div class="card-header trends-header">
-                <div>
-                  <div class="card-title">Tendência por Plataforma</div>
-                  <div class="card-sub">Evolução dos últimos meses</div>
+              <section class="card sales-analytics-table-card">
+                <div class="platform-section-heading"><div><h2>Desempenho por plataforma</h2><p>Clique em uma linha para filtrar o gráfico.</p></div></div>
+                <div class="platform-performance-wrap" role="region" aria-label="Desempenho por plataforma" tabindex="0">
+                  <table class="platform-performance-table" id="analyticsPlatformTable"></table>
                 </div>
-                <div class="trends-controls">
-                  <div class="trends-control">
-                    <label class="flabel" for="trendsMetric">Métrica</label>
-                    <select class="finput" id="trendsMetric">
-                      <option value="gross">Vendas</option>
-                      <option value="net">Após devoluções</option>
-                      <option value="orders">Pedidos</option>
-                      <option value="ticket">Ticket médio</option>
-                    </select>
-                  </div>
-                  <div class="trends-control">
-                    <label class="flabel" for="trendsMonths">Período</label>
-                    <select class="finput" id="trendsMonths">
-                      <option value="6">6 meses</option>
-                      <option value="12">12 meses</option>
-                    </select>
-                  </div>
+              </section>
+              <section class="card sales-analytics-table-card">
+                <div class="platform-section-heading"><div><h2>Detalhamento por período</h2><p id="analyticsBreakdownSubtitle">Valores agrupados conforme o período.</p></div></div>
+                <div class="platform-performance-wrap" role="region" aria-label="Detalhamento por período" tabindex="0">
+                  <table class="platform-performance-table" id="analyticsBreakdownTable"></table>
                 </div>
-              </div>
-              <div class="chart-box trends-chart-box"><canvas id="trendsChart"></canvas></div>
-              <div class="trends-table-wrap" id="trendsTable" tabindex="0" role="region" aria-label="Comparativo mensal por plataforma, role horizontalmente para ver todas as colunas"></div>
+              </section>
             </div>
           </section>
           <section class="dashboard-panel" id="dashboard-panel-entries" data-dashboard-panel="entries" hidden>
@@ -424,43 +397,6 @@
       </main>
     </div>
   </section>
-  <!-- DAILY CLOSE -->
-  <section class="screen daily-close-screen" id="dailyCloseScreen" hidden>
-    <header class="topbar">
-      <div class="header-left">
-        <button class="icon-btn menu-toggle" id="dailyCloseMenuButton" data-workspace-menu type="button" aria-label="Abrir menu" aria-controls="dashboardSidebar" aria-expanded="false">☰</button>
-        <button class="btn btn-secondary" id="dailyCloseBackToHubButton" type="button">Menu</button>
-        <button class="btn btn-secondary" id="dailyCloseOpenDashboardButton" type="button">Dashboard</button>
-      </div>
-      <div class="workspace-heading"><h1 id="dailyCloseTitle">Fechamento diário</h1><p>Some os valores e gere o resumo do dia</p></div>
-      <div class="header-right">
-        <button class="btn btn-secondary" id="dailyCloseManagePlatformsButton" type="button">Plataformas</button>
-        <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Alternar tema" title="Alternar tema">
-          <span data-theme-icon></span>
-        </button>
-      </div>
-    </header>
-    <main class="daily-close-main">
-      <div class="card">
-        <div class="card-header">
-          <div><div class="card-title">Fechamento Diário</div><div class="card-sub">Digite vendas e devoluções por plataforma.</div></div>
-          <div class="daily-close-date"><label class="flabel" for="dailyCloseDate">Data</label><input class="finput" id="dailyCloseDate" type="date"></div>
-        </div>
-        <div class="daily-close-grid" id="dailyClosePlatformGrid"></div>
-      </div>
-      <div class="card">
-        <div class="card-header"><div><div class="card-title">Relatório TXT</div><div class="card-sub">O texto abaixo fica no mesmo formato do envio diário.</div></div></div>
-        <div class="daily-close-totals" id="dailyCloseTotals"></div>
-        <textarea class="daily-close-preview" id="dailyClosePreview" readonly></textarea>
-        <div class="actions-row">
-          <button class="btn btn-primary" id="downloadDailyCloseButton" type="button">Baixar TXT</button>
-          <button class="btn btn-secondary" id="copyDailyCloseButton" type="button">Copiar Texto</button>
-          <button class="btn btn-secondary" id="clearDailyCloseButton" type="button">Limpar</button>
-        </div>
-      </div>
-    </main>
-  </section>
-
   <!-- ACCOUNT SETTINGS -->
   <section class="screen connections-screen" id="connectionsScreen" hidden>
     <header class="topbar account-topbar">
@@ -663,7 +599,7 @@
 <div class="moverlay" id="dailyDetailsModal">
   <div class="modal rmodal">
     <div class="mheader">
-      <div><div class="mtitle">Vendas Diárias</div><div class="card-sub modal-subtitle">Edite vendas e pedidos diretamente na tabela.</div></div>
+      <div><div class="mtitle">Editar dias do mês</div><div class="card-sub modal-subtitle">Edite vendas e pedidos diretamente na tabela.</div></div>
       <button class="mclose" data-close-modal="dailyDetailsModal" type="button">X</button>
     </div>
     <div class="daily-wrap modal-daily-wrap"><table class="dtable" id="dailyDetailsTable"></table></div>

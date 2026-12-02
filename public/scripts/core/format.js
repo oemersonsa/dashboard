@@ -1,3 +1,5 @@
+import { DASH_HTML } from "./constants.js";
+
 export const R = (v) => "R$ " + Number(v || 0).toLocaleString("pt-BR", {
   minimumFractionDigits: 2, maximumFractionDigits: 2
 });
@@ -62,8 +64,19 @@ export function alphaColor(color, alpha) {
   return `rgba(${rgb.r},${rgb.g},${rgb.b},${a})`;
 }
 
-export function formatSavedAt(v) {
-  if (!v) return "";
+/* Varição percentual em relação ao período anterior.
+   `reverse` inverte a leitura de "bom/ruim" (ex.: devoluções menores = melhor). */
+export function varH(current, previous, reverse = false) {
+  if (previous === null || previous === undefined || previous === 0) return DASH_HTML;
+  const diff = ((current - previous) / previous) * 100;
+  const increased = diff >= 0;
+  const good = reverse ? diff < 0 : diff >= 0;
+  const cls = good ? "up" : "down";
+  const arrow = increased ? "↑" : "↓";
+  return `<span class="${cls}">${arrow} ${Math.abs(diff).toFixed(1)}%</span>`;
+}
+
+export function formatSavedAt(v) {  if (!v) return "";
   const d = new Date(v);
   if (Number.isNaN(d.getTime())) return "";
   return d.toLocaleString("pt-BR", {
