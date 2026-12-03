@@ -10,6 +10,34 @@
 <script type="module" src="/scripts/main.js" defer></script>
 </head>
 <body class="dark-theme">
+<script>
+(function () {
+  try {
+    var STORAGE_MODE = "dashboard-vendas-theme-v1";
+    var STORAGE_SKIN = "dashboard-vendas-theme-skin-v1";
+    var skin = localStorage.getItem(STORAGE_SKIN);
+    var mode = localStorage.getItem(STORAGE_MODE) || "dark";
+    if (skin === "liquid-clean" || skin === "liquid-dark") {
+      document.documentElement.dataset.theme = skin;
+      document.body.dataset.themeSkin = skin;
+      mode = skin === "liquid-dark" ? "dark" : "light";
+    }
+    var effective = mode === "auto"
+      ? (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+      : mode;
+    document.body.classList.remove("dark-theme", "light-theme");
+    document.body.classList.add(effective === "dark" ? "dark-theme" : "light-theme");
+    document.body.dataset.themeMode = mode;
+    document.body.dataset.themeEffective = effective;
+  } catch (error) {}
+})();
+</script>
+<div class="global-loader is-visible" id="bootLoader">
+  <div class="kanri-loader" role="status" aria-label="Carregando">
+    <span class="kanri-loader-ring" aria-hidden="true"></span>
+    <img class="kanri-loader-icon" src="/assets/kanri-icon.png" alt="">
+  </div>
+</div>
 <div class="app">
   <!-- AUTH -->
   <section class="screen auth-screen" id="authScreen">
@@ -89,7 +117,7 @@
         <div class="dashboard-page-heading"><h1 id="dashboardPageTitle">Visão geral</h1><p id="dashboardPageSubtitle">Acompanhe suas vendas e o progresso da meta</p></div>
       </div>
       <div class="header-right">
-        <div class="dashboard-period-controls" role="group" aria-label="Período do dashboard"><label class="dashboard-combined-period"><span data-app-icon="calendar"></span><select id="dashboardPeriodSelect" aria-label="Selecionar mês e ano"></select></label>
+        <div class="dashboard-period-controls" role="group" aria-label="Período do dashboard"><div class="dashboard-combined-period"><span data-app-icon="calendar"></span><select id="dashboardPeriodSelect" aria-label="Selecionar mês e ano"></select></div>
           <label class="dashboard-period-field"><select id="dashboardMonthSelect" class="dashboard-period-select" aria-label="Selecionar mês"></select></label>
           <label class="dashboard-period-field dashboard-period-year-field"><select id="dashboardYearSelect" class="dashboard-period-select" aria-label="Selecionar ano"></select></label>
           <button class="dashboard-period-add" id="periodPickerButton" type="button" aria-label="Criar outro mês" title="Criar outro mês">+ Mês</button>
@@ -200,7 +228,7 @@
 		-->
               </header>
               <div class="card sales-analytics-controls">
-                <label class="platform-analytics-field"><span class="flabel">Período</span>
+                <div class="platform-analytics-field"><span class="flabel">Período</span>
                   <select class="finput" id="analyticsRange" aria-label="Período da análise">
                     <optgroup label="Meses" id="analyticsRangeMonths"></optgroup>
                     <optgroup label="Atalhos">
@@ -212,7 +240,7 @@
                       <option value="custom">Personalizado</option>
                     </optgroup>
                   </select>
-                </label>
+                </div>
                 <div class="sales-analytics-custom" id="analyticsCustomDates" hidden>
                   <label class="platform-analytics-field"><span class="flabel">De</span><input class="finput" type="date" id="analyticsDateFrom" aria-label="Data inicial"></label>
                   <label class="platform-analytics-field"><span class="flabel">Até</span><input class="finput" type="date" id="analyticsDateTo" aria-label="Data final"></label>
@@ -238,11 +266,11 @@
                     <option value="all">Todas as plataformas</option>
                   </select>
                 </label>
-                <label class="platform-analytics-field"><span class="flabel">Comparar com</span>
+                <div class="platform-analytics-field"><span class="flabel">Comparar com</span>
                   <select class="finput" id="analyticsBaseline" aria-label="Período de comparação">
                     <option value="">Período anterior</option>
                   </select>
-                </label>
+                </div>
                 <div class="sales-analytics-period" id="analyticsPeriodLabel" aria-live="polite"></div>
                 <div class="sales-analytics-actions">
                   <button class="btn btn-secondary" id="analyticsEditDays" type="button">Editar dias</button>
@@ -496,6 +524,7 @@
         <div class="account-password-footer"><div class="card-sub">A nova senha precisa ter pelo menos 12 caracteres. Uma frase-senha é mais fácil de lembrar.</div><button class="btn btn-primary" id="accountSavePasswordButton" type="button">Alterar senha</button></div>
       </section>
       <section class="card account-appearance"><div><h2 class="card-title"><span data-app-icon="monitor"></span>Aparência</h2><p class="card-sub">Escolha o tema da interface.</p></div><div class="appearance-options" role="group" aria-label="Tema da aplicação"><button type="button" data-theme-choice="dark"><strong>Modo escuro</strong><span>Fundo escuro e destaques em ciano</span></button><button type="button" data-theme-choice="light"><strong>Modo claro</strong><span>Fundo claro e contraste suave</span></button><button type="button" data-theme-choice="auto"><strong>Automático</strong><span>Segue o tema do sistema</span></button></div></section>
+      <section class="card account-skin-appearance"><div><h2 class="card-title"><span data-app-icon="monitor"></span>Estilo visual</h2><p class="card-sub">Aplique um acabamento de vidro. Trocar o modo acima volta ao padrão.</p></div><div class="appearance-skins" role="group" aria-label="Estilo visual"><button type="button" data-skin-choice="default"><strong>Padrão</strong><span>O visual atual do Kanri</span></button><button type="button" data-skin-choice="liquid-clean"><strong>Liquid Glass Clean</strong><span>Vidro claro com fundo suave</span></button><button type="button" data-skin-choice="liquid-dark"><strong>Liquid Glass Dark</strong><span>Vidro escuro com brilho ciano</span></button></div></section>
     </main>
   </section>
 </div>
@@ -558,7 +587,7 @@
     <label class="fg sales-import-file"><span class="flabel">Arquivo de vendas (.csv, .xlsx ou .xls)</span><input class="finput" id="salesSheetFileInput" type="file" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"></label>
     <div id="salesImportSource" class="sales-import-source" hidden>
       <label class="fg"><span class="flabel">Aba da planilha</span><select class="finput" id="salesImportSheet"></select></label>
-      <label class="fg"><span class="flabel">Mês de destino</span><select class="finput" id="salesImportPeriod"></select></label>
+      <div class="fg"><span class="flabel">Mês de destino</span><select class="finput" id="salesImportPeriod"></select></div>
     </div>
     <div id="salesImportMapping" class="sales-import-mapping" hidden></div>
     <div class="sales-import-conflict">

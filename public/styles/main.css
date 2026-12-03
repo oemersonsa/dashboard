@@ -7,12 +7,14 @@
 @import url("./components/forms.css");
 @import url("./components/tables.css");
 @import url("./components/modals.css");
+@import url("./components/month-picker.css");
 @import url("./components/toast.css");
 @import url("./components/kpi.css");
 @import url("./components/save-indicator.css");
 @import url("./components/platform-icons.css");
 @import url("./components/charts.css");
 @import url("./components/skeleton.css");
+@import url("./components/page-transition.css");
 @import url("./components/entries.css");
 
 /* ─── Telas ─── */
@@ -34,3 +36,6 @@
 @import url("./utilities.css");
 @import url("./responsive.css");
 @import url("./layouts/mobile-workspace.css");
+
+/* ─── Temas visuais opcionais (liquid glass) ─── */
+@import url("./themes/liquid-glass.css");

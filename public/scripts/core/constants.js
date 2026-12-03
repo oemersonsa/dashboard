@@ -4,6 +4,7 @@ export const AUTH_STORAGE_KEY = "dashboard-vendas-auth-v2";
 export const LAST_SAVED_KEY = "dashboard-vendas-last-saved-v1";
 export const SESSION_KEY = "dashboard-vendas-session-v1";
 export const THEME_KEY = "dashboard-vendas-theme-v1";
+export const THEME_SKIN_KEY = "dashboard-vendas-theme-skin-v1";
 export const SESSION_DURATION_MS = 365 * 24 * 60 * 60 * 1000;
 
 export const ALL_MONTHS = [

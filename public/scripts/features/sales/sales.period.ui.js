@@ -13,6 +13,7 @@ import { openModal, closeModal } from "../../ui/modal.js";
 import { toastError, toastSuccess } from "../../ui/toast.js";
 import { renderAll } from "./sales.dashboard.js";
 import { syncDateWithMonth } from "./sales.entries.ui.js";
+import { syncMonthPickers } from "../../ui/month-picker.js";
 
 let newMonthSel = null;
 
@@ -54,6 +55,7 @@ export function renderTabs() {
     const previous = el?.value;
     if (el) { el.innerHTML = opts; if (am.includes(previous)) el.value = previous; }
   });
+  syncMonthPickers();
 }
 
 export async function switchMonth(month) {

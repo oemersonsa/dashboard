@@ -11,9 +11,10 @@
 import { state, getAvailablePeriods, getPeriodLabel } from "../../core/state.js";
 import { R, RS, escapeHtml, escapeAttribute, varH } from "../../core/format.js";
 import { platformBadge, platformIcon } from "../../ui/icons.js";
-import { getPlatformVisualColor } from "../../ui/charts.js";
+import { getPlatformVisualColor, glassBarsPlugin } from "../../ui/charts.js";
 import { appIcon } from "../../ui/app-icons.js";
 import { openModal } from "../../ui/modal.js";
+import { syncMonthPickers } from "../../ui/month-picker.js";
 import { renderDailyTable } from "./sales.daily.ui.js";
 import {
   ANALYTICS_METRICS,
@@ -152,6 +153,7 @@ function syncControls(root) {
       ? previous
       : "";
     prefs.baseline = baselineSelect.value;
+    syncMonthPickers();
   }
 
   const custom = document.getElementById("analyticsCustomDates");
@@ -232,7 +234,8 @@ function renderChart(data) {
         backgroundColor: color,
         hoverBackgroundColor: color,
         borderColor: "transparent",
-        borderRadius: 3,
+        borderRadius: 6,
+        borderSkipped: false,
         maxBarThickness: 28,
         stack: "current"
       });
@@ -243,9 +246,11 @@ function renderChart(data) {
       label: selectedPlatform ? selectedPlatform.name : metricLabel(),
       data: current.buckets.map((bucket) => bucket.value ?? 0),
       backgroundColor: metric === "ticket" ? "transparent" : mainColor,
+      hoverBackgroundColor: metric === "ticket" ? "transparent" : mainColor,
       borderColor: mainColor,
       borderWidth: metric === "ticket" ? 2.5 : 0,
-      borderRadius: 3,
+      borderRadius: 999,
+      borderSkipped: false,
       maxBarThickness: 30,
       tension: 0.3,
       pointRadius: metric === "ticket" ? 3 : 0,
@@ -275,12 +280,13 @@ function renderChart(data) {
   const tickFormat = (value) => {
     const number = Number(value);
     if (!money) return Math.round(number).toLocaleString("pt-BR");
-    if (Math.abs(number) >= 1000) return `R$ ${(number / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil`;
+    if (Math.abs(number) >= 1000) return `R$ ${(number / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} K`;
     return `R$ ${number.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}`;
   };
 
   const config = {
     type: stacked ? "bar" : (metric === "ticket" ? "line" : "bar"),
+    plugins: [glassBarsPlugin],
     data: { labels: current.labels, datasets },
     options: {
       responsive: true,
@@ -335,7 +341,12 @@ function renderChart(data) {
           beginAtZero: true,
           grid: { color: grid },
           border: { display: false },
-          ticks: { color: muted, maxTicksLimit: 5, callback: tickFormat }
+          ticks: {
+            color: muted,
+            maxTicksLimit: money ? undefined : 5,
+            stepSize: money ? 2000 : undefined,
+            callback: tickFormat
+          }
         }
       }
     }

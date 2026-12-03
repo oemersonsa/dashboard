@@ -19,6 +19,7 @@
 .ml-auto-sync [role="status"] { margin-top: var(--space-3); }
 .account-main > .ml-integration { grid-column: 1 / -1; order: 1; }
 .account-main > .account-appearance { order: 2; }
+.account-main > .account-skin-appearance { order: 3; }
 .account-page-heading .card-title { font-size: var(--text-2xl); }
 .account-card { padding: var(--space-6); }
 .account-card .card-header { margin-bottom: var(--space-5); }

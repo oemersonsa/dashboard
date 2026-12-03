@@ -97,7 +97,7 @@ export function showGlobalLoader() {
   if (!el) {
     el = document.createElement("div");
     el.className = "global-loader";
-    el.innerHTML = `<div class="global-loader-spinner"></div>`;
+    el.innerHTML = `<div class="kanri-loader" role="status" aria-label="Carregando"><span class="kanri-loader-ring" aria-hidden="true"></span><img class="kanri-loader-icon" src="/assets/kanri-icon.png" alt=""></div>`;
     document.body.appendChild(el);
   }
   requestAnimationFrame(() => el.classList.add("is-visible"));

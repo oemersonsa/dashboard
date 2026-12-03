@@ -267,13 +267,41 @@ body.dark-theme .kpi-card.is-skeleton .kpi-change::after {
   pointer-events: auto;
 }
 
-.global-loader-spinner {
-  width: 32px;
-  height: 32px;
-  border: 3px solid var(--border-2);
+.kanri-loader {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+}
+
+.kanri-loader-ring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--border-2);
   border-top-color: var(--accent);
+  border-right-color: var(--accent);
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: spin 1s linear infinite;
+}
+
+.kanri-loader-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  object-fit: cover;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  animation: kanri-loader-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes kanri-loader-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kanri-loader-ring,
+  .kanri-loader-icon { animation: none; }
 }
 
 @keyframes spin {

@@ -1,4 +1,4 @@
-import { getMode, setMode } from "./theme.js";
+import { getMode, getSkin, setMode, setSkin } from "./theme.js";
 
 export function initWorkspace() {
   const sidebar = document.getElementById("dashboardSidebar");
@@ -7,6 +7,8 @@ export function initWorkspace() {
   document.addEventListener("click", event => {
     const theme = event.target.closest("[data-theme-choice]");
     if (theme) setMode(theme.dataset.themeChoice);
+    const skin = event.target.closest("[data-skin-choice]");
+    if (skin) setSkin(skin.dataset.skinChoice);
   });
   window.addEventListener("dashboard:theme-change", refreshAppearance);
 }
@@ -28,6 +30,11 @@ export function renderWorkspace(screen, visible) {
 function refreshAppearance() {
   document.querySelectorAll("[data-theme-choice]").forEach(button => {
     const active = button.dataset.themeChoice === getMode();
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  document.querySelectorAll("[data-skin-choice]").forEach(button => {
+    const active = button.dataset.skinChoice === getSkin();
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", String(active));
   });

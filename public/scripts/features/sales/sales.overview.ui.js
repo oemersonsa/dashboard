@@ -12,7 +12,7 @@ import { R, RS, escapeHtml, varH } from "../../core/format.js";
 import { DASH_HTML as dash, ALL_MONTHS } from "../../core/constants.js";
 import { appIcon } from "../../ui/app-icons.js";
 import { platformBadge, platformIcon } from "../../ui/icons.js";
-import { getPlatformVisualColor } from "../../ui/charts.js";
+import { getPlatformVisualColor, glassBarsPlugin } from "../../ui/charts.js";
 import { calcTotals, getComparisonPeriod, getLastLoggedDay } from "./sales.calc.js";
 import { computeGoalProgress, GOAL_STATUS, getStatusColorVar } from "../goals/goals.calc.js";
 
@@ -251,15 +251,18 @@ function renderOverviewTrend() {
   const accentColor = css.getPropertyValue("--accent").trim() || "#e8ff47";
   const config = {
     type: "bar",
+    plugins: [glassBarsPlugin],
     data: {
       labels: grouped.map((item) => item.label),
       datasets: [{
         label: "Vendas brutas",
         data: grouped.map((item) => item.value),
         borderColor: accentColor,
-        backgroundColor: `${accentColor}cc`,
+        backgroundColor: accentColor,
+        hoverBackgroundColor: accentColor,
         borderWidth: 0,
-        borderRadius: 3,
+        borderRadius: 999,
+        borderSkipped: false,
         maxBarThickness: 15,
         tension: 0.32,
         fill: true,
@@ -458,6 +461,10 @@ function renderMonthCompare() {
 /* ═══ BIND DE EVENTOS DO OVERVIEW ═══ */
 export function bindOverviewEvents() {
   document.getElementById("overviewTrendGrouping")?.addEventListener("change", event => { overviewTrendBucketDays = Number(event.target.value) || 1; renderOverviewTrend(); });
+  window.addEventListener("dashboard:theme-change", () => {
+    const panel = document.getElementById("dashboard-panel-overview");
+    if (panel && !panel.hidden) renderOverviewTrend();
+  });
   document.getElementById("dashboard-panel-overview")?.addEventListener("click", (event) => {
     const periodButton = event.target.closest("[data-overview-trend-period]");
     if (periodButton) {

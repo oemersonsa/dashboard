@@ -302,9 +302,9 @@
   .account-photo-block > .card-sub { display:none; }
   .account-password-grid { grid-template-columns:1fr; }
   .account-profile-form { max-width:none; }
-  .account-appearance { display:block; }
-  .appearance-options { grid-template-columns:1fr; margin-top:18px; width:100%; }
-  .account-main[data-mobile-section="profile"] > section:not(:has(#accountProfileHeading)),.account-main[data-mobile-section="security"] > section:not(:has(#accountPasswordHeading)),.account-main[data-mobile-section="appearance"] > section:not(.account-appearance) { display:none; }
+  .account-appearance, .account-skin-appearance { display:block; }
+  .appearance-options, .appearance-skins { grid-template-columns:1fr; margin-top:18px; width:100%; }
+  .account-main[data-mobile-section="profile"] > section:not(:has(#accountProfileHeading)),.account-main[data-mobile-section="security"] > section:not(:has(#accountPasswordHeading)),.account-main[data-mobile-section="appearance"] > section:not(.account-appearance):not(.account-skin-appearance) { display:none; }
   .account-main .mobile-logout { display:flex; width:100%; border:1px solid var(--red); color:var(--red); background:none; margin-top:8px; }
   .connections-screen { --accent:var(--mobile-accent); }
   .connections-main { width:100%; padding:0 16px; }

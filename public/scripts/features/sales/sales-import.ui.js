@@ -5,6 +5,7 @@ import { openModal, closeModal } from "../../ui/modal.js";
 import { ALL_MONTHS } from "../../core/constants.js";
 import { renderAll } from "./sales.dashboard.js";
 import { parseDate } from "./sales-sheet.calc.js";
+import { syncMonthPickers } from "../../ui/month-picker.js";
 
 let sheetWorker;
 let fileGeneration = 0;
@@ -154,6 +155,7 @@ async function selectSheet(name, prepared) {
     });
     document.getElementById("salesImportPeriod").innerHTML = [...periods].sort().map(period => `<option value="${escapeAttribute(period)}">${escapeHtml(getPeriodLabel(period))}</option>`).join("");
     document.getElementById("salesImportPeriod").value = pendingPeriod;
+    syncMonthPickers();
     renderMapping();
   } catch (error) {
     document.getElementById("salesImportMapping").hidden = true;

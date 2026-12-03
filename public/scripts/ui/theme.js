@@ -5,13 +5,16 @@
    - Aplica classe no <body> e dispara evento "dashboard:theme-change"
    ═══════════════════════════════════════════════════════════════ */
 
-import { THEME_KEY } from "../core/constants.js";
+import { THEME_KEY, THEME_SKIN_KEY } from "../core/constants.js";
 
 const LEGACY_THEME_KEY = "dashboard-theme-v1";
 const DEFAULT_MODE = "dark";
 const VALID_MODES = ["auto", "light", "dark"];
+const DEFAULT_SKIN = "default";
+const VALID_SKINS = ["default", "liquid-clean", "liquid-dark"];
 
 let currentMode = DEFAULT_MODE;
+let currentSkin = DEFAULT_SKIN;
 let mediaQuery = null;
 let bound = false;
 
@@ -36,8 +39,24 @@ function saveMode(mode) {
   } catch {}
 }
 
+function loadSkin() {
+  try {
+    const saved = localStorage.getItem(THEME_SKIN_KEY);
+    if (VALID_SKINS.includes(saved)) return saved;
+  } catch {}
+  return DEFAULT_SKIN;
+}
+
+function saveSkin(skin) {
+  try {
+    localStorage.setItem(THEME_SKIN_KEY, skin);
+  } catch {}
+}
+
 /* ═══ Tema efetivo ═══ */
 function resolveEffectiveTheme() {
+  if (currentSkin === "liquid-clean") return "light";
+  if (currentSkin === "liquid-dark") return "dark";
   if (currentMode === "light") return "light";
   if (currentMode === "dark") return "dark";
   return mediaQuery?.matches ? "dark" : "light";
@@ -67,6 +86,14 @@ function updateToggleButtons() {
   });
 }
 
+function updateSkinChoices() {
+  document.querySelectorAll("[data-skin-choice]").forEach((button) => {
+    const active = button.dataset.skinChoice === currentSkin;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+}
+
 function applyToDom() {
   const effective = resolveEffectiveTheme();
   const isDark = effective === "dark";
@@ -76,11 +103,16 @@ function applyToDom() {
 
   document.body.dataset.themeMode = currentMode;
   document.body.dataset.themeEffective = effective;
+  document.body.dataset.themeSkin = currentSkin;
+
+  if (currentSkin === DEFAULT_SKIN) delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = currentSkin;
 
   updateToggleButtons();
+  updateSkinChoices();
 
   window.dispatchEvent(new CustomEvent("dashboard:theme-change", {
-    detail: { mode: currentMode, effective }
+    detail: { mode: currentMode, effective, skin: currentSkin }
   }));
 }
 
@@ -95,13 +127,37 @@ function cycleMode() {
 /* ═══ API pública ═══ */
 export function setMode(mode) {
   if (!VALID_MODES.includes(mode)) return;
+  // Escolher claro/escuro/automático volta ao visual padrão.
+  if (currentSkin !== DEFAULT_SKIN) {
+    currentSkin = DEFAULT_SKIN;
+    saveSkin(currentSkin);
+  }
   currentMode = mode;
   saveMode(mode);
   applyToDom();
 }
 
+export function setSkin(skin) {
+  if (!VALID_SKINS.includes(skin)) return;
+  currentSkin = skin;
+  saveSkin(skin);
+  // Cada estilo líquido usa a base clara/escura correspondente.
+  if (skin === "liquid-clean") {
+    currentMode = "light";
+    saveMode(currentMode);
+  } else if (skin === "liquid-dark") {
+    currentMode = "dark";
+    saveMode(currentMode);
+  }
+  applyToDom();
+}
+
 export function getMode() {
   return currentMode;
+}
+
+export function getSkin() {
+  return currentSkin;
 }
 
 export function getEffectiveTheme() {
@@ -131,6 +187,7 @@ export function initTheme() {
   }
 
   currentMode = loadMode();
+  currentSkin = loadSkin();
   applyToDom();
   bindThemeToggle();
 }

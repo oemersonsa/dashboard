@@ -6,6 +6,7 @@ import { renderDailyTable } from "../features/sales/sales.daily.ui.js";
 import { computeGoalProgress } from "../features/goals/goals.calc.js";
 import { getCachedAccountProfile, loadAccountProfile } from "../features/account/account.ui.js";
 import { openModal } from "./modal.js";
+import { syncMonthPickers } from "./month-picker.js";
 
 const media = matchMedia("(max-width: 860px)");
 const utilityScreens = new Set(["more", "backups", "reports"]);
@@ -25,7 +26,7 @@ export function initMobileWorkspace(callbacks) {
   const app = document.querySelector(".app");
   const header = document.createElement("header");
   header.id = "mobileAppHeader"; header.className = "mobile-only mobile-app-header"; header.hidden = true;
-  header.innerHTML = `<div class="mobile-header-line"><button class="mobile-back" data-mobile-action="back" type="button" aria-label="Voltar">${appIcon("chevronLeft")}</button><h1 id="mobilePageTitle" tabindex="-1">Kanri</h1><button class="mobile-finish-setup" type="button" data-mobile-action="finish-setup" hidden>Concluir</button><button class="mobile-avatar" type="button" data-mobile-screen="account" aria-label="Abrir Minha conta"><span>E</span><img alt="" hidden></button></div><div class="mobile-header-context"><h2 id="mobileGreeting"></h2><label class="mobile-period">${appIcon("calendar")}<select id="mobilePeriodSelect" aria-label="Mês e ano"></select></label></div><button type="button" id="mobileSaveStatus" class="mobile-save-status" data-mobile-action="save" aria-live="polite"></button>`;
+  header.innerHTML = `<div class="mobile-header-line"><button class="mobile-back" data-mobile-action="back" type="button" aria-label="Voltar">${appIcon("chevronLeft")}</button><h1 id="mobilePageTitle" tabindex="-1">Kanri</h1><button class="mobile-finish-setup" type="button" data-mobile-action="finish-setup" hidden>Concluir</button><button class="mobile-avatar" type="button" data-mobile-screen="account" aria-label="Abrir Minha conta"><span>E</span><img alt="" hidden></button></div><div class="mobile-header-context"><h2 id="mobileGreeting"></h2><div class="mobile-period">${appIcon("calendar")}<select id="mobilePeriodSelect" aria-label="Mês e ano"></select></div></div><button type="button" id="mobileSaveStatus" class="mobile-save-status" data-mobile-action="save" aria-live="polite"></button>`;
   app.prepend(header);
   const screen = document.createElement("section");
   screen.id = "mobileUtilityScreen"; screen.className = "screen mobile-utility-screen"; screen.hidden = true;
@@ -169,6 +170,7 @@ export function refreshMobileWorkspace() {
   const select = el("mobilePeriodSelect"), options = getAvailablePeriods().map(key => `<option value="${attr(key)}">${esc(getPeriodLabel(key))}</option>`).join("") + '<option value="new">＋ Criar outro mês</option>';
   if (select.innerHTML !== options) select.innerHTML = options;
   select.value = state.currentMonth;
+  syncMonthPickers();
   const selected = screen === "hub" ? "hub" : screen === "connections" ? "connections" : screen === "dashboard" && tab === "entries" && el("dashboard-panel-entries").dataset.mobileEntry === "register" ? "register" : screen === "dashboard" && !["calculator", "roas"].includes(tab) || screen === "reports" ? "panel" : "more";
   document.querySelectorAll("[data-mobile-nav]").forEach(button => {
     const active = button.dataset.mobileNav === selected;

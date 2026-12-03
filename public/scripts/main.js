@@ -28,6 +28,8 @@ import { setupPlatformIconFallbacks } from "./ui/icons.js";
 import { initSaveIndicator, setSaveStatus, refreshSaveIndicator, setLastSavedAt } from "./ui/save-indicator.js";
 import { initTheme } from "./ui/theme.js";
 import { showGlobalLoader, hideGlobalLoader, renderKpiSkeleton } from "./ui/skeleton.js";
+import { animatePageIn } from "./ui/transitions.js";
+import { initMonthPickers } from "./ui/month-picker.js";
 
 // ─── Features ───────────────────────────────────────────────────────────────
 import { init as initAuth, handleLogout } from "./features/auth/auth.ui.js";
@@ -104,6 +106,8 @@ async function openReport() {
 // ─── Roteador ───────────────────────────────────────────────────────────────
 const KNOWN_SCREENS = ["hub", "dashboard", "calculator", "connections", "account", "more", "backups", "reports"];
 let activeScreen = "hub";
+let lastScreenAnimationKey = null;
+let lastAnimatedDashboardTab = null;
 
 /* Mapa único de telas: rota → id do elemento no DOM. */
 const SCREEN_ELEMENT_IDS = {
@@ -127,6 +131,16 @@ function hideAllScreens() {
   const screens = getScreenElements();
   Object.values(screens).forEach((element) => { if (element) element.hidden = true; });
   return screens;
+}
+
+/* Mostra a tela e anima apenas quando ela realmente muda. */
+function revealScreen(element, key) {
+  if (!element) return false;
+  element.hidden = false;
+  if (lastScreenAnimationKey === key) return false;
+  lastScreenAnimationKey = key;
+  animatePageIn(element);
+  return true;
 }
 
 export function getActiveScreen() { return activeScreen; }
@@ -156,13 +170,13 @@ export function renderScreen() {
 
   if (!isLoggedIn) {
     document.querySelectorAll(".moverlay.open").forEach(modal => closeModal(modal.id));
-    screens.auth.hidden = false;
+    revealScreen(screens.auth, "auth");
     initAuth();
     return;
   }
 
   if (!state.platforms.length) {
-    screens.setup.hidden = false;
+    revealScreen(screens.setup, "setup");
     initPlatforms();
     return;
   }
@@ -175,32 +189,33 @@ export function renderScreen() {
 
   if (isMobileScreen(activeScreen)) {
     renderMobileScreen(activeScreen);
+    revealScreen(screens.mobile, `mobile:${activeScreen}`);
     refreshMobileWorkspace();
     return;
   }
 
   if (activeScreen === "dashboard") {
-    screens.dashboard.hidden = false;
+    const entering = revealScreen(screens.dashboard, "dashboard");
     syncDashboardUserProfile();
     void loadAccountProfile().then(syncDashboardUserProfile);
     initSales();
-    switchDashboardTab(state.activeTab || "overview");
+    switchDashboardTab(state.activeTab || "overview", { animate: !entering });
     return;
   }
 
   if (activeScreen === "connections") {
-    screens.connections.hidden = false;
+    revealScreen(screens.connections, "connections");
     initConnections();
     return;
   }
 
   if (activeScreen === "account") {
-    screens.account.hidden = false;
+    revealScreen(screens.account, "account");
     initAccount();
     return;
   }
 
-  screens.hub.hidden = false;
+  revealScreen(screens.hub, "hub");
   initHub();
   refreshSaveIndicator();
 }
@@ -723,10 +738,12 @@ function bindSidebarActions() {
   });
 }
 
-export function switchDashboardTab(name) {
+export function switchDashboardTab(name, { animate = true } = {}) {
   const target = normalizeTab(name);
   const valid = ["overview", "analytics", "orders", "returnsAnalysis", "entries", "projection", "calculator", "roas"];
   const nextTarget = valid.includes(target) ? target : "overview";
+  const tabChanged = nextTarget !== lastAnimatedDashboardTab;
+  lastAnimatedDashboardTab = nextTarget;
 
   state.activeTab = nextTarget;
   saveNavigation();
@@ -751,6 +768,10 @@ export function switchDashboardTab(name) {
     p.classList.toggle("active", active);
     p.hidden = !active;
   });
+  if (tabChanged && animate) {
+    const main = document.querySelector("#dashboardScreen .dashboard-main");
+    if (main) animatePageIn(main, { duration: 380, blur: 6 });
+  }
   const pages = {
     overview: ["Desempenho de vendas", "Acompanhe suas vendas e resultados nos marketplaces"],
     analytics: ["Análise de vendas", "Veja vendas, pedidos e devoluções por dia, semana, mês ou período personalizado"],
@@ -798,6 +819,7 @@ async function init() {
   showGlobalLoader();
   initWorkspace();
   initMobileWorkspace({ setActiveScreen, getActiveScreen, renderScreen, switchMonth, openAddMonth, openSetupScreen, openReport, exportBackup, openImportBackupModal, saveNow, handleLogout });
+  initMonthPickers();
   hydrateAppIcons();
   bindModalDismiss();
   bindSidebarActions();
@@ -828,7 +850,7 @@ async function init() {
   } else {
     document.querySelectorAll(".screen").forEach((screen) => { screen.hidden = true; });
     const errorScreen = document.getElementById("serverLoadErrorScreen");
-    if (errorScreen) errorScreen.hidden = false;
+    if (errorScreen) { errorScreen.hidden = false; animatePageIn(errorScreen); }
   }
 
   window.addEventListener("beforeunload", () => {

@@ -67,7 +67,7 @@ function renderProjectionChart(projection) {
   }
   const closing = new Date(`${projection.closingDate}T12:00:00`);
   const labels = Array.from({ length }, (_, index) => index < monthDays ? String(index + 1) : `${String(index - monthDays + 1).padStart(2, "0")}/${String(closing.getMonth() + 1).padStart(2, "0")}`);
-  const config = { type: "line", data: { labels, datasets }, options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { position: "top", labels: { color: muted, usePointStyle: true, boxWidth: 7, padding: 18 } }, tooltip: { callbacks: { label: item => `${item.dataset.label}: ${R(item.raw)}` } } }, scales: { x: { grid: { display: false }, ticks: { color: muted, maxTicksLimit: 12 } }, y: { beginAtZero: true, grid: { color: style.getPropertyValue("--border").trim() }, ticks: { color: muted, callback: value => value >= 1000 ? `R$ ${Math.round(value / 1000)} mil` : R(value) } } } } };
+  const config = { type: "line", data: { labels, datasets }, options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { position: "top", labels: { color: muted, usePointStyle: true, boxWidth: 7, padding: 18 } }, tooltip: { callbacks: { label: item => `${item.dataset.label}: ${R(item.raw)}` } } }, scales: { x: { grid: { display: false }, ticks: { color: muted, maxTicksLimit: 12 } }, y: { beginAtZero: true, grid: { color: style.getPropertyValue("--border").trim() }, ticks: { color: muted, callback: value => value >= 1000 ? `R$ ${Math.round(value / 1000)} K` : R(value) } } } } };
   if (projectionChart) { projectionChart.data = config.data; projectionChart.options = config.options; projectionChart.update("none"); }
   else projectionChart = new window.Chart(canvas, config);
 }
