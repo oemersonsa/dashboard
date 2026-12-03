@@ -163,7 +163,7 @@ test.describe("Layout Kanri", () => {
     await page.reload();
     await expect(page.locator("body")).toHaveClass(/light-theme/);
     await page.click('[data-theme-choice="dark"]');
-    await page.click("#sidebarManagePlatformsButton");
+    await page.click("#accountManagePlatformsButton");
     await expect(page.locator("#setupScreen")).toBeVisible();
     await expect(page.locator("#accountScreen")).not.toBeVisible();
     await expect(page.locator("#dashboardSidebar")).toBeVisible();

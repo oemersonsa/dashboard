@@ -18,7 +18,7 @@ export function renderWorkspace(screen, visible) {
   document.body.dataset.screen = screen;
   document.getElementById("dashboardSidebar").hidden = !visible;
   document.querySelectorAll(".sidebar-item").forEach(button => {
-    const active = screen === "dashboard" ? false : button.dataset.screenNav === screen || (screen === "setup" && button.id === "sidebarManagePlatformsButton");
+    const active = screen === "dashboard" ? false : button.dataset.screenNav === screen;
     button.classList.toggle("active", active);
     if (active) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");

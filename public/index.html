@@ -204,11 +204,7 @@
           <button class="sidebar-item" data-dashboard-tab="roas" type="button"><span data-app-icon="roas"></span><span>Calculadora de ROAS</span></button>
         </nav>
         <div class="sidebar-footer">
-          <button class="sidebar-item" id="sidebarManagePlatformsButton" type="button"><span data-app-icon="settings"></span><span>Gerenciar plataformas</span></button>
-          <button class="sidebar-item" id="sidebarBackupsButton" type="button"><span data-app-icon="backup"></span><span>Backups</span></button>
-          <button class="sidebar-item sidebar-connections" data-screen-nav="connections" type="button"><span data-app-icon="link"></span><span>Conexões</span></button>
           <button class="sidebar-item sidebar-account" data-screen-nav="account" type="button"><span data-app-icon="user"></span><span>Minha conta</span></button>
-          
         </div>
       </aside>
 
@@ -530,7 +526,7 @@
         <button class="icon-btn menu-toggle" id="accountMenuButton" data-workspace-menu type="button" aria-label="Abrir menu" aria-controls="dashboardSidebar" aria-expanded="false">☰</button>
         <button class="btn btn-secondary" id="accountBackButton" type="button">Voltar ao dashboard</button>
       </div>
-      <div class="workspace-heading"><h1>Minha conta</h1><p>Gerencie seu perfil, segurança e aparência</p></div>
+      <div class="workspace-heading"><h1>Minha conta</h1><p>Gerencie seu perfil, segurança, integrações e aparência</p></div>
       <div class="header-right">
         <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Alternar tema" title="Alternar tema"><span data-theme-icon></span></button>
       </div>
@@ -586,6 +582,23 @@
             <button class="btn btn-secondary" id="accountCopyRecoveryButton" type="button">Copiar código</button>
             <button class="btn btn-primary" id="accountDoneRecoveryButton" type="button">Já guardei</button>
           </div>
+        </div>
+      </section>
+      <section class="card account-card account-settings" aria-labelledby="accountSettingsHeading">
+        <div class="card-header"><div><h2 class="card-title" id="accountSettingsHeading">Configurações</h2><div class="card-sub">Acesse as áreas de plataformas, backups e integrações.</div></div></div>
+        <div class="account-settings-grid">
+          <button class="account-setting-card" id="accountManagePlatformsButton" type="button">
+            <span class="account-setting-icon" data-app-icon="settings"></span>
+            <span class="account-setting-text"><strong>Gerenciar plataformas</strong><span>Adicione, edite e arquive canais de venda.</span></span>
+          </button>
+          <button class="account-setting-card" id="accountBackupsButton" type="button">
+            <span class="account-setting-icon" data-app-icon="backup"></span>
+            <span class="account-setting-text"><strong>Backups</strong><span>Importe, exporte e restaure seus dados.</span></span>
+          </button>
+          <button class="account-setting-card" id="accountConnectionsButton" data-screen-nav="connections" type="button">
+            <span class="account-setting-icon" data-app-icon="link"></span>
+            <span class="account-setting-text"><strong>Conexões</strong><span>Gerencie integrações e contas conectadas.</span></span>
+          </button>
         </div>
       </section>
       <section class="card account-appearance"><div><h2 class="card-title"><span data-app-icon="monitor"></span>Aparência</h2><p class="card-sub">Escolha o tema da interface.</p></div><div class="appearance-options" role="group" aria-label="Tema da aplicação"><button type="button" data-theme-choice="dark"><strong>Modo escuro</strong><span>Fundo escuro e destaques em ciano</span></button><button type="button" data-theme-choice="light"><strong>Modo claro</strong><span>Fundo claro e contraste suave</span></button><button type="button" data-theme-choice="auto"><strong>Automático</strong><span>Segue o tema do sistema</span></button></div></section>

@@ -183,6 +183,7 @@
   /* Lançamentos: same form, separate mobile history, no duplicate save flow. */
   .mobile-entry-tabs,.mobile-account-tabs { display:flex; gap:6px; border:1px solid var(--border); border-radius:10px; background:var(--surface); padding:5px; }
   .mobile-entry-tabs button,.mobile-account-tabs button { flex:1; min-height:40px; padding:8px; border:0; border-radius:7px; background:transparent; color:var(--muted); font-size:14px; }
+  .mobile-account-tabs button { padding:8px 4px; font-size:13px; }
   .mobile-entry-tabs [aria-pressed="true"],.mobile-account-tabs [aria-pressed="true"] { background:var(--mobile-accent); color:#05222b; font-weight:600; }
   body:not(.dark-theme) .mobile-entry-tabs [aria-pressed="true"],body:not(.dark-theme) .mobile-account-tabs [aria-pressed="true"] { color:#fff; }
   [data-mobile-entry="register"] #mobileEntryHistory { display:none; }
@@ -304,7 +305,7 @@
   .account-profile-form { max-width:none; }
   .account-appearance, .account-skin-appearance { display:block; }
   .appearance-options, .appearance-skins { grid-template-columns:1fr; margin-top:18px; width:100%; }
-  .account-main[data-mobile-section="profile"] > section:not(:has(#accountProfileHeading)),.account-main[data-mobile-section="security"] > section:not(:has(#accountPasswordHeading)),.account-main[data-mobile-section="appearance"] > section:not(.account-appearance):not(.account-skin-appearance) { display:none; }
+  .account-main[data-mobile-section="profile"] > section:not(:has(#accountProfileHeading)),.account-main[data-mobile-section="security"] > section:not(:has(#accountPasswordHeading)),.account-main[data-mobile-section="appearance"] > section:not(.account-appearance):not(.account-skin-appearance),.account-main[data-mobile-section="settings"] > section:not(.account-settings) { display:none; }
   .account-main .mobile-logout { display:flex; width:100%; border:1px solid var(--red); color:var(--red); background:none; margin-top:8px; }
   .connections-screen { --accent:var(--mobile-accent); }
   .connections-main { width:100%; padding:0 16px; }

@@ -31,7 +31,7 @@ export function initMobileWorkspace(callbacks) {
   const screen = document.createElement("section");
   screen.id = "mobileUtilityScreen"; screen.className = "screen mobile-utility-screen"; screen.hidden = true;
   screen.innerHTML = `<main class="mobile-utility-main"><div id="mobileMore" hidden>
-    ${row("Minha conta", "user", 'data-mobile-screen="account"', "Perfil, segurança e aparência")}
+    ${row("Minha conta", "user", 'data-mobile-screen="account"', "Perfil, segurança, atalhos e aparência")}
     <h2 class="mobile-menu-heading">Análises</h2><details class="mobile-menu-group" open><summary>${appIcon("bars")}Todas as análises<span aria-hidden="true">⌄</span></summary>${analyses.map(([tab, title, icon]) => row(title, icon, `data-mobile-tab="${tab}"`)).join("")}${row("Relatórios", "report", 'data-mobile-screen="reports"')}</details>
     <h2 class="mobile-menu-heading">Ferramentas</h2><details class="mobile-menu-group"><summary>${appIcon("calculator")}Calculadoras<span aria-hidden="true">⌄</span></summary>${row("Calculadora de preço", "calculator", 'data-mobile-tab="calculator"')}${row("Calculadora de ROAS", "roas", 'data-mobile-tab="roas"')}</details>
     <h2 class="mobile-menu-heading">Configurações</h2><div class="mobile-menu-group">${row("Gerenciar plataformas", "settings", 'data-mobile-action="platforms"')}${row("Backups", "backup", 'data-mobile-screen="backups"')}${row("Minha conta", "user", 'data-mobile-screen="account"')}</div>
@@ -44,7 +44,7 @@ export function initMobileWorkspace(callbacks) {
   app.append(nav);
   const account = document.querySelector(".account-main");
   const accountTabs = document.createElement("div"); accountTabs.className = "mobile-only mobile-account-tabs"; accountTabs.setAttribute("role", "group"); accountTabs.setAttribute("aria-label", "Configurações da conta");
-  accountTabs.innerHTML = [["profile", "Perfil"], ["security", "Segurança"], ["appearance", "Aparência"]].map(([section, label]) => `<button type="button" data-mobile-account="${section}" aria-pressed="${section === "profile"}">${label}</button>`).join("");
+  accountTabs.innerHTML = [["profile", "Perfil"], ["security", "Segurança"], ["appearance", "Aparência"], ["settings", "Ajustes"]].map(([section, label]) => `<button type="button" data-mobile-account="${section}" aria-pressed="${section === "profile"}">${label}</button>`).join("");
   account.prepend(accountTabs); account.dataset.mobileSection = "profile";
   const logout = document.createElement("button"); logout.type = "button"; logout.className = "mobile-only btn mobile-logout"; logout.dataset.mobileAction = "logout"; logout.innerHTML = appIcon("logout") + "Sair da conta"; account.append(logout);
   const entries = el("dashboard-panel-entries"); entries.dataset.mobileEntry = "register";

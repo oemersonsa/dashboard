@@ -43,8 +43,8 @@ test("gerencia duas contas em Conexões com destinos e controles independentes",
   await expect(page.locator(".ml-account-card")).toHaveCount(2);
   await expect(page.locator("#mlAccountCount")).toHaveText("2 contas conectadas");
   await expect(page.locator("#mlManual")).not.toHaveAttribute("open");
-  await expect(page.locator('[data-screen-nav="connections"]')).toHaveAttribute("aria-current", "page");
-  expect(await page.locator('[data-screen-nav="account"]').evaluate(el => el.previousElementSibling.dataset.screenNav)).toBe("connections");
+  await expect(page.locator('#dashboardSidebar [data-screen-nav="connections"]')).toHaveCount(0);
+  await expect(page.locator('#dashboardSidebar [data-screen-nav="account"]')).toHaveCount(1);
   const first = page.locator('.ml-account-card[data-seller-id="123456789"]');
   const second = page.locator('.ml-account-card[data-seller-id="987654321"]');
   await expect(first.locator("select")).toHaveValue("main");
@@ -97,7 +97,7 @@ test("gerencia duas contas em Conexões com destinos e controles independentes",
   await page.locator('[data-screen-nav="account"]').click();
   await expect(page.locator("#accountScreen")).toBeVisible();
   await expect(page.locator("#accountScreen #mlIntegration")).toHaveCount(0);
-  await page.locator('[data-screen-nav="connections"]').click();
+  await page.click("#accountConnectionsButton");
   await expect(first.locator('.ml-account-actions [data-action="disconnect"]')).toBeEnabled();
   await first.locator('.ml-account-actions [data-action="disconnect"]').click();
   await expect(page.locator(".ml-account-card")).toHaveCount(1);

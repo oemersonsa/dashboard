@@ -100,6 +100,8 @@ test("mobile: navegação inferior, telas, lançamentos e retorno ao desktop", a
   await page.locator(".mobile-avatar").click(); await expect(page.locator("#accountScreen")).toBeVisible(); await capture("perfil");
   await page.locator('[data-mobile-account="security"]').click(); await expect(page.locator("#accountCurrentPassword")).toBeVisible(); await capture("seguranca");
   await page.locator('[data-mobile-account="appearance"]').click(); await expect(page.locator(".appearance-options")).toBeVisible(); await capture("aparencia");
+  await page.locator('[data-mobile-account="settings"]').click(); await expect(page.locator("#accountSettingsHeading")).toBeVisible();
+  await expect(page.locator("#accountManagePlatformsButton")).toBeVisible(); await capture("ajustes");
   await nav("hub").click(); await page.locator('#mobileHubSummary [data-open-sales-import]').click();
   await expect(page.locator("#salesSheetImportModal")).toHaveClass(/open/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

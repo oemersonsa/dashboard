@@ -3,6 +3,11 @@ import { readFile } from "node:fs/promises";
 
 const USER = { username: "dash_user", password: "senha-segura-1234" };
 
+async function openBackups(page) {
+  await page.locator('[data-screen-nav="account"]').click();
+  await page.click("#accountBackupsButton");
+}
+
 test.describe("Dashboard", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
@@ -387,7 +392,7 @@ test.describe("Dashboard", () => {
   test("exporta um backup JSON", async ({ page }) => {
     await page.click('[data-nav="dashboard"]');
     await expect(page.locator("#dashboardScreen")).toBeVisible();
-    await page.click("#sidebarBackupsButton");
+    await openBackups(page);
     const downloadPromise = page.waitForEvent("download");
     await page.click("#sidebarExportBackupButton");
     const download = await downloadPromise;
@@ -470,7 +475,7 @@ test.describe("Dashboard", () => {
   test("rejeita backup inválido sem alterar as vendas", async ({ page }) => {
     await page.click('[data-nav="dashboard"]');
     const before = await page.evaluate(() => JSON.stringify(window.dashboard.state.db));
-    await page.click("#sidebarBackupsButton");
+    await openBackups(page);
     await page.click("#sidebarImportBackupButton");
     await page.locator("#backupFileInputModal").setInputFiles({ name: "invalido.json", mimeType: "application/json", buffer: Buffer.from('{"state":{"platforms":[],"db":{}}}') });
     await expect(page.locator("#backupPreviewModal")).not.toHaveClass(/open/);
@@ -481,7 +486,7 @@ test.describe("Dashboard", () => {
     test(`importa backup no modo ${mode} preservando a sessão`, async ({ page }) => {
       await page.click('[data-nav="dashboard"]');
       const username = await page.evaluate(() => window.dashboard.state.auth.username);
-      await page.click("#sidebarBackupsButton");
+      await openBackups(page);
       await page.click("#sidebarImportBackupButton");
       await page.locator(`[data-import-mode="${mode}"]`).click();
       await page.locator("#backupFileInputModal").setInputFiles({
@@ -614,7 +619,7 @@ test.describe("Dashboard", () => {
     await page.selectOption("#dashboardPeriodSelect", "2026-Janeiro");
     await expect.poll(() => page.evaluate(() => window.dashboard.state.currentMonth)).toBe("2026-Janeiro");
     await expect(page.locator("#kpiRow .kpi-card--gross")).toContainText("100");
-    await page.click("#sidebarBackupsButton");
+    await openBackups(page);
     const download = page.waitForEvent("download"); await page.click("#sidebarExportBackupButton");
     const file = await download; const payload = JSON.parse(await readFile(await file.path(), "utf8"));
     expect(Object.keys(payload.state.db)).toHaveLength(12);

@@ -587,8 +587,8 @@ function bindSidebarActions() {
     if (screen) { event.preventDefault(); setActiveScreen(screen.dataset.screenNav); renderScreen(); }
     if (event.target.closest("[data-open-sales-import]")) void openSalesSheetImport();
     if (event.target.closest("#dashboardRegisterSalesButton")) { switchDashboardTab("entries"); document.getElementById("inputDate")?.focus(); }
-    if (event.target.closest("#sidebarManagePlatformsButton")) { closeMobileSidebar(); openSetupScreen(); }
-    if (event.target.closest("#sidebarBackupsButton")) { closeMobileSidebar(); openImportBackupModal(); }
+    if (event.target.closest("#accountManagePlatformsButton")) { closeMobileSidebar(); openSetupScreen(); }
+    if (event.target.closest("#accountBackupsButton")) { closeMobileSidebar(); openImportBackupModal(); }
   });
   // 2. Tabs do dashboard
   document.addEventListener("click", (event) => {
