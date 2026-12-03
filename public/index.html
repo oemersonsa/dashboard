@@ -52,12 +52,55 @@
         <button class="auth-switch-btn" id="authModeCreateButton" type="button">Criar acesso</button>
       </div>
       <div class="auth-form">
-        <div class="auth-local-fields" id="authLocalFields">
-          <div class="fg"><label class="flabel" for="authUsername">Usuario</label><input class="finput" id="authUsername" type="text" autocomplete="username" placeholder="Seu usuário"></div>
-          <div class="fg"><label class="flabel" for="authPassword">Senha</label><input class="finput" id="authPassword" type="password" autocomplete="current-password" placeholder="Sua senha"><small class="auth-password-hint" id="authPasswordHint" hidden>Use pelo menos 12 caracteres. Uma frase-senha é mais fácil de lembrar.</small></div>
+        <div class="auth-normal" id="authNormalPanel">
+          <div class="auth-local-fields" id="authLocalFields">
+            <div class="fg"><label class="flabel" for="authUsername">Usuario</label><input class="finput" id="authUsername" type="text" autocomplete="username" placeholder="Seu usuário"></div>
+            <div class="fg">
+              <label class="flabel" for="authPassword">Senha</label>
+              <div class="auth-password-field">
+                <input class="finput" id="authPassword" type="password" autocomplete="current-password" placeholder="Sua senha">
+                <button class="password-toggle" id="authPasswordToggle" type="button" data-password-toggle="authPassword" aria-label="Mostrar senha" aria-pressed="false" title="Mostrar senha">
+                  <svg class="icon-eye" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <svg class="icon-eye-off" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/><path d="m3 3 18 18"/></svg>
+                </button>
+              </div>
+              <small class="auth-password-hint" id="authPasswordHint" hidden>Use pelo menos 12 caracteres. Uma frase-senha é mais fácil de lembrar.</small>
+            </div>
+          </div>
+          <div class="actions-row"><button class="btn btn-primary" id="authSubmitButton" type="button">Entrar</button></div>
+          <button class="auth-forgot" id="authForgotButton" type="button">Esqueci minha senha</button>
+          <div class="auth-tip" id="authHint">Ao entrar, seus dados ficam salvos no servidor do app.</div>
         </div>
-        <div class="actions-row"><button class="btn btn-primary" id="authSubmitButton" type="button">Entrar</button></div>
-        <div class="auth-tip" id="authHint">Ao entrar, seus dados ficam salvos no servidor do app.</div>
+
+        <div class="auth-recovery" id="authRecoveryPanel" hidden>
+          <div class="fg"><label class="flabel" for="recoveryUsername">Usuario</label><input class="finput" id="recoveryUsername" type="text" autocomplete="username" placeholder="Seu usuário"></div>
+          <div class="fg"><label class="flabel" for="recoveryCode">Código de recuperação</label><input class="finput" id="recoveryCode" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX"></div>
+          <div class="fg">
+            <label class="flabel" for="recoveryPassword">Nova senha</label>
+            <div class="auth-password-field">
+              <input class="finput" id="recoveryPassword" type="password" autocomplete="new-password" minlength="12" placeholder="Mínimo de 12 caracteres">
+              <button class="password-toggle" id="recoveryPasswordToggle" type="button" data-password-toggle="recoveryPassword" aria-label="Mostrar senha" aria-pressed="false" title="Mostrar senha">
+                <svg class="icon-eye" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="icon-eye-off" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/><path d="m3 3 18 18"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="fg"><label class="flabel" for="recoveryPasswordConfirm">Confirmar nova senha</label><input class="finput" id="recoveryPasswordConfirm" type="password" autocomplete="new-password" minlength="12" placeholder="Repita a nova senha"></div>
+          <div class="actions-row auth-recovery-actions">
+            <button class="btn btn-primary" id="recoverySubmitButton" type="button">Redefinir senha</button>
+            <button class="btn btn-secondary" id="recoveryCancelButton" type="button">Voltar</button>
+          </div>
+          <p class="recovery-help">Não tem um código? Entre em Minha conta → Segurança e gere um antes de esquecer a senha. Se já esqueceu, use o script de recuperação no servidor.</p>
+        </div>
+
+        <div class="auth-recovery-result" id="authRecoveryDonePanel" hidden>
+          <p class="recovery-help">Senha redefinida. Guarde o novo código de recuperação em local seguro — ele não será mostrado novamente.</p>
+          <div class="recovery-code" id="recoveryNewCode"></div>
+          <div class="actions-row auth-recovery-actions">
+            <button class="btn btn-secondary" id="recoveryCopyButton" type="button">Copiar código</button>
+            <button class="btn btn-primary" id="recoveryDoneButton" type="button">Voltar ao login</button>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -522,6 +565,28 @@
           <label class="fg"><span class="flabel">Confirmar nova senha</span><input class="finput" id="accountConfirmPassword" type="password" autocomplete="new-password" minlength="12"></label>
         </div>
         <div class="account-password-footer"><div class="card-sub">A nova senha precisa ter pelo menos 12 caracteres. Uma frase-senha é mais fácil de lembrar.</div><button class="btn btn-primary" id="accountSavePasswordButton" type="button">Alterar senha</button></div>
+        <div class="account-recovery">
+          <div class="account-recovery-copy">
+            <h3>Código de recuperação</h3>
+            <p class="card-sub" id="accountRecoveryStatus">Gere um código para redefinir a senha caso esqueça. Ele é mostrado uma única vez.</p>
+          </div>
+          <button class="btn btn-secondary" id="accountGenerateRecoveryButton" type="button">Gerar código</button>
+        </div>
+        <div class="account-recovery-form" id="accountRecoveryForm" hidden>
+          <label class="fg"><span class="flabel">Senha atual</span><input class="finput" id="accountRecoveryPassword" type="password" autocomplete="current-password"></label>
+          <div class="actions-row">
+            <button class="btn btn-primary" id="accountConfirmRecoveryButton" type="button">Gerar código</button>
+            <button class="btn btn-secondary" id="accountCancelRecoveryButton" type="button">Cancelar</button>
+          </div>
+        </div>
+        <div class="account-recovery-result" id="accountRecoveryResult" hidden>
+          <p class="card-sub">Guarde este código em local seguro. Ele não será mostrado novamente e substitui o anterior.</p>
+          <div class="recovery-code" id="accountRecoveryCode"></div>
+          <div class="actions-row">
+            <button class="btn btn-secondary" id="accountCopyRecoveryButton" type="button">Copiar código</button>
+            <button class="btn btn-primary" id="accountDoneRecoveryButton" type="button">Já guardei</button>
+          </div>
+        </div>
       </section>
       <section class="card account-appearance"><div><h2 class="card-title"><span data-app-icon="monitor"></span>Aparência</h2><p class="card-sub">Escolha o tema da interface.</p></div><div class="appearance-options" role="group" aria-label="Tema da aplicação"><button type="button" data-theme-choice="dark"><strong>Modo escuro</strong><span>Fundo escuro e destaques em ciano</span></button><button type="button" data-theme-choice="light"><strong>Modo claro</strong><span>Fundo claro e contraste suave</span></button><button type="button" data-theme-choice="auto"><strong>Automático</strong><span>Segue o tema do sistema</span></button></div></section>
       <section class="card account-skin-appearance"><div><h2 class="card-title"><span data-app-icon="monitor"></span>Estilo visual</h2><p class="card-sub">Aplique um acabamento de vidro. Trocar o modo acima volta ao padrão.</p></div><div class="appearance-skins" role="group" aria-label="Estilo visual"><button type="button" data-skin-choice="default"><strong>Padrão</strong><span>O visual atual do Kanri</span></button><button type="button" data-skin-choice="liquid-clean"><strong>Liquid Glass Clean</strong><span>Vidro claro com fundo suave</span></button><button type="button" data-skin-choice="liquid-dark"><strong>Liquid Glass Dark</strong><span>Vidro escuro com brilho ciano</span></button></div></section>

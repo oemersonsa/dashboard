@@ -19,6 +19,8 @@
   margin-bottom: var(--space-5);
 }
 
+.auth-switch[hidden] { display: none; }
+
 .auth-switch-btn {
   flex: 1;
   padding: var(--space-2) var(--space-3);
@@ -40,3 +42,87 @@
 .auth-form { display: grid; gap: var(--space-4); }
 .auth-local-fields { display: grid; gap: var(--space-4); }
 .auth-tip { font-size: var(--text-sm); color: var(--muted); text-align: center; }
+
+/* Aparência: painel normal x recuperação */
+.auth-normal { display: grid; gap: var(--space-4); }
+.auth-normal[hidden],
+.auth-recovery[hidden],
+.auth-recovery-result[hidden] { display: none; }
+
+/* Campo de senha com botão de mostrar/ocultar */
+.auth-password-field { position: relative; }
+.auth-password-field .finput { width: 100%; padding-right: 48px; }
+
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color var(--duration-base) var(--ease-out),
+              background var(--duration-base) var(--ease-out);
+}
+
+.password-toggle:hover,
+.password-toggle:focus-visible {
+  color: var(--text);
+  background: var(--surface-3);
+}
+
+.password-toggle svg { width: 18px; height: 18px; pointer-events: none; }
+.password-toggle .icon-eye-off { display: none; }
+.password-toggle.is-visible .icon-eye { display: none; }
+.password-toggle.is-visible .icon-eye-off { display: block; }
+
+.auth-forgot {
+  justify-self: center;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.auth-forgot[hidden] { display: none; }
+.auth-forgot:hover { color: var(--text); }
+
+/* Recuperação de senha */
+.auth-recovery { display: grid; gap: var(--space-4); }
+.auth-recovery-result { display: grid; gap: var(--space-4); }
+.auth-recovery-actions { display: flex; gap: var(--space-3); }
+.auth-recovery-actions .btn { flex: 1; }
+
+.recovery-code {
+  padding: var(--space-4);
+  border: 1px dashed var(--border-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: clamp(18px, 4.5vw, 24px);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-align: center;
+  word-break: break-all;
+  user-select: all;
+}
+
+.recovery-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  text-align: center;
+}

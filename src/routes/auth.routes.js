@@ -83,6 +83,71 @@ async function migrateLocal(req, res) {
   sendJson(res, 200, { ok: true, migrated: false });
 }
 
+/* ═══ RECUPERAR SENHA (PÚBLICO) ═══ */
+async function recoverPassword(req, res) {
+  const body = await readJsonBody(req);
+  const username = String(body?.username || "").trim();
+  const recoveryCode = String(body?.recoveryCode || "");
+  const newPassword = String(body?.newPassword || "");
+
+  if (!username || !recoveryCode || !newPassword) {
+    return sendJson(res, 400, { error: "username_recovery_and_new_password_required" });
+  }
+  if (newPassword.length < 12) {
+    return sendJson(res, 400, { error: "password_too_short" });
+  }
+
+  const user = await auth.getUser(username);
+  if (!user || user.provider !== "local" || !user.passwordHash) {
+    return sendJson(res, 401, { error: "invalid_recovery_code" });
+  }
+  if (!user.recoveryHash) {
+    return sendJson(res, 409, { error: "recovery_not_configured" });
+  }
+  if (!await auth.verifyRecoveryCode(recoveryCode, user.recoveryHash)) {
+    return sendJson(res, 401, { error: "invalid_recovery_code" });
+  }
+
+  // O código é de uso único: após a recuperação um novo código é gerado.
+  const nextRecoveryCode = auth.generateRecoveryCode();
+  await auth.saveUser(username, {
+    ...user,
+    passwordHash: await auth.hashPassword(newPassword),
+    recoveryHash: await auth.hashRecoveryCode(nextRecoveryCode),
+    updatedAt: new Date().toISOString()
+  });
+  await sessions.removeAllForUser(username);
+
+  sendJson(res, 200, { ok: true, recoveryCode: nextRecoveryCode });
+}
+
+/* ═══ GERAR/ROTACIONAR CÓDIGO DE RECUPERAÇÃO (AUTENTICADO) ═══ */
+async function createRecoveryCode(req, res, authenticatedUser) {
+  const body = await readJsonBody(req);
+  const password = String(body?.password || "");
+
+  if (!password) {
+    return sendJson(res, 400, { error: "password_required" });
+  }
+
+  const user = await auth.getUser(authenticatedUser);
+  if (!user || user.provider !== "local") {
+    return sendJson(res, 404, { error: "local_user_not_found" });
+  }
+  if (!await auth.verifyPassword(password, user.passwordHash)) {
+    return sendJson(res, 401, { error: "invalid_current_password" });
+  }
+
+  const recoveryCode = auth.generateRecoveryCode();
+  await auth.saveUser(authenticatedUser, {
+    ...user,
+    recoveryHash: await auth.hashRecoveryCode(recoveryCode),
+    updatedAt: new Date().toISOString()
+  });
+
+  sendJson(res, 200, { recoveryCode });
+}
+
 /* ═══ LOGOUT ═══ */
 async function logout(req, res) {
   const { extractToken } = require("../middleware/auth");
@@ -98,7 +163,8 @@ async function getProfile(req, res, authenticatedUser) {
   sendJson(res, 200, {
     profile: {
       displayName: user.displayName || "",
-      avatarData: user.avatarData || ""
+      avatarData: user.avatarData || "",
+      hasRecoveryCode: Boolean(user.recoveryHash)
     }
   });
 }
@@ -135,7 +201,8 @@ async function updateProfile(req, res, authenticatedUser) {
   sendJson(res, 200, {
     profile: {
       displayName: rawName,
-      avatarData: rawAvatar
+      avatarData: rawAvatar,
+      hasRecoveryCode: Boolean(user.recoveryHash)
     }
   });
 }
@@ -186,4 +253,15 @@ async function session(req, res) {
   sendJson(res, 200, { username });
 }
 
-module.exports = { login, register, migrateLocal, logout, getProfile, updateProfile, changePassword, session };
+module.exports = {
+  login,
+  register,
+  migrateLocal,
+  recoverPassword,
+  createRecoveryCode,
+  logout,
+  getProfile,
+  updateProfile,
+  changePassword,
+  session
+};

@@ -25,6 +25,9 @@ O nome do pacote permanece `dashboard-vendas`, atualmente na versão `5.0.0`.
 - Sessões com validade de um ano e token guardado no navegador para manter o acesso.
 - Perfil com nome de exibição e foto em PNG, JPEG ou WebP, redimensionada pela interface.
 - Troca de senha com verificação da senha atual e invalidação das sessões anteriores.
+- Botão de mostrar/ocultar a senha no login e ao definir uma nova senha, para conferir a digitação.
+- Código de recuperação de uso único, gerado em Minha conta → Segurança. A recuperação redefine a senha, emite um novo código e encerra as sessões antigas.
+- Script local `npm run reset-password -- <usuario>` para redefinir a senha quando o código de recuperação não foi configurado.
 - Dados de negócio separados por usuário e rota de compatibilidade para migração de acesso local.
 
 ### Plataformas
@@ -328,6 +331,8 @@ npm run start:electron
 
 Após editar os arquivos da interface, execute `npm run build` antes de iniciar com `NODE_ENV=production`. Em produção o servidor serve `dist/`; no desenvolvimento ele usa os fontes de `public/` diretamente e ignora versões comprimidas que ficaram mais antigas que o arquivo original.
 
+Esqueceu a senha e não tem um código de recuperação? Com o app parado, execute `npm run reset-password -- <usuario>` e informe a nova senha (mínimo de 12 caracteres). O comando usa o mesmo banco configurado em `.env`/`TURSO_DATABASE_URL`, precisa que o banco esteja acessível e encerra as sessões antigas do usuário.
+
 Se aparecer uma mensagem de porta em uso (`EADDRINUSE`), confira se o Kanri já está aberto em `http://localhost:3000`. Para reiniciá-lo, use Ctrl+C no terminal do servidor anterior e execute `npm run dev` novamente. O modo web fecha a conexão com o banco antes de encerrar, inclusive quando a inicialização falha.
 
 O Electron usa a porta já definida no ambiente ou seu padrão `37171`, ajustando a origem para o servidor interno. Não há script `dev:watch` nem empacotamento de instalador desktop no `package.json` atual.
@@ -399,6 +404,7 @@ Content-Type: application/json
 | `POST` | `/api/auth/register` | Cadastro com `username` e `password`; retorna `sessionToken` |
 | `POST` | `/api/auth/login` | Login com `username` e `password`; retorna `sessionToken` |
 | `POST` | `/api/auth/migrate-local` | Compatibilidade de migração de usuário local, com usuário e senha |
+| `POST` | `/api/auth/recover` | Redefine a senha com `username`, `recoveryCode` e `newPassword`; retorna um novo código |
 | `GET` | `/api/auth/session` | Valida o token e retorna o usuário; exige sessão válida |
 | `POST` | `/api/auth/logout` | Remove a sessão identificada pelo token enviado |
 
@@ -406,9 +412,10 @@ Content-Type: application/json
 
 | Método | Rota | Uso |
 |--------|------|-----|
-| `GET` | `/api/auth/profile` | Consulta nome e foto do perfil |
+| `GET` | `/api/auth/profile` | Consulta nome, foto e se o código de recuperação está configurado |
 | `PATCH` | `/api/auth/profile` | Atualiza `displayName` e `avatarData` |
 | `POST` | `/api/auth/change-password` | Altera senha com `username`, `currentPassword` e `newPassword` |
+| `POST` | `/api/auth/recovery-code` | Gera/rotaciona o código de recuperação; exige a senha atual |
 | `GET` | `/api/state` | Retorna o estado de negócio em `{ state }` |
 | `POST` | `/api/state` | Substitui o estado validado; aceita `expectedUpdatedAt` para verificar a versão |
 | `PATCH` | `/api/state` | Aplica apenas as alterações informadas em `changes`; exige `expectedUpdatedAt` e retorna `{ ok, updatedAt }` |

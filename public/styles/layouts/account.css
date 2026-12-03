@@ -59,6 +59,25 @@ body.dark-theme .account-photo-preview { color: #111318; }
 .account-password-footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin-top: var(--space-5); }
 .account-password-footer .card-sub { max-width: 480px; }
 
+/* Código de recuperação */
+.account-recovery {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+}
+.account-recovery-copy { display: grid; gap: 2px; }
+.account-recovery-copy h3 { margin: 0; font-size: var(--text-base); }
+.account-recovery-copy .card-sub { margin: 0; max-width: 520px; }
+.account-recovery-form { display: grid; gap: var(--space-3); margin-top: var(--space-4); }
+.account-recovery-form[hidden],
+.account-recovery-result[hidden] { display: none; }
+.account-recovery-result { display: grid; gap: var(--space-3); margin-top: var(--space-4); }
+.account-recovery-result .recovery-code { max-width: 420px; }
+
 @media (max-width: 760px) {
   .account-main { width: min(100% - 32px, 680px); padding-top: var(--space-6); }
   .account-profile-layout { grid-template-columns: 1fr; gap: var(--space-5); }
@@ -73,5 +92,7 @@ body.dark-theme .account-photo-preview { color: #111318; }
   .account-card { padding: var(--space-4); }
   .account-password-footer { align-items: stretch; flex-direction: column; }
   .account-password-footer .btn { width: 100%; }
+  .account-recovery { align-items: stretch; flex-direction: column; }
+  .account-recovery .btn { width: 100%; }
   .account-page-heading .card-title { font-size: var(--text-xl); }
 }

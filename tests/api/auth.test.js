@@ -190,7 +190,7 @@ describe("API - Auth", () => {
 
     const initial = await request("/api/auth/profile", { headers });
     expect(initial.status).toBe(200);
-    expect(initial.data.profile).toMatchObject({ displayName: "", avatarData: "" });
+    expect(initial.data.profile).toMatchObject({ displayName: "", avatarData: "", hasRecoveryCode: false });
 
     const updated = await request("/api/auth/profile", {
       method: "PATCH",
@@ -221,5 +221,158 @@ describe("API - Auth", () => {
 
     const unauthorized = await request("/api/auth/profile", { auth: false });
     expect(unauthorized.status).toBe(401);
+  });
+
+  it("gera o código de recuperação somente com a senha atual", async () => {
+    const u = uniqueUser();
+    const registered = await request("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ username: u, password: validPassword })
+    });
+    const headers = { Authorization: `Bearer ${registered.data.sessionToken}` };
+
+    const withoutAuth = await request("/api/auth/recovery-code", {
+      method: "POST",
+      body: JSON.stringify({ username: u, password: validPassword })
+    });
+    expect(withoutAuth.status).toBe(401);
+
+    const wrongPassword = await request("/api/auth/recovery-code", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ username: u, password: "senha-incorreta" })
+    });
+    expect(wrongPassword.status).toBe(401);
+    expect(wrongPassword.data.error).toBe("invalid_current_password");
+
+    const created = await request("/api/auth/recovery-code", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ username: u, password: validPassword })
+    });
+    expect(created.status).toBe(200);
+    expect(created.data.recoveryCode).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+
+    const profile = await request("/api/auth/profile", { headers });
+    expect(profile.data.profile.hasRecoveryCode).toBe(true);
+  });
+
+  it("mantém o código de recuperação ao alterar a senha", async () => {
+    const u = uniqueUser();
+    const registered = await request("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ username: u, password: validPassword })
+    });
+    const headers = { Authorization: `Bearer ${registered.data.sessionToken}` };
+    const created = await request("/api/auth/recovery-code", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ username: u, password: validPassword })
+    });
+
+    const changed = await request("/api/auth/change-password", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ username: u, currentPassword: validPassword, newPassword: replacementPassword })
+    });
+    expect(changed.status).toBe(200);
+
+    const recovered = await request("/api/auth/recover", {
+      method: "POST",
+      body: JSON.stringify({
+        username: u,
+        recoveryCode: created.data.recoveryCode,
+        newPassword: "terceira-senha-segura-9999"
+      })
+    });
+    expect(recovered.status).toBe(200);
+    expect(recovered.data.recoveryCode).toBeTruthy();
+  });
+
+  it("recupera a senha com o código e invalida o código usado", async () => {
+    const u = uniqueUser();
+    const registered = await request("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ username: u, password: validPassword })
+    });
+    const headers = { Authorization: `Bearer ${registered.data.sessionToken}` };
+    const created = await request("/api/auth/recovery-code", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ username: u, password: validPassword })
+    });
+    const recoveryCode = created.data.recoveryCode;
+    const nextPassword = "senha-recuperada-9876";
+
+    const recovered = await request("/api/auth/recover", {
+      method: "POST",
+      body: JSON.stringify({ username: u, recoveryCode, newPassword: nextPassword })
+    });
+    expect(recovered.status).toBe(200);
+    expect(recovered.data.recoveryCode).toBeTruthy();
+    expect(recovered.data.recoveryCode).not.toBe(recoveryCode);
+
+    const oldLogin = await request("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ username: u, password: validPassword })
+    });
+    expect(oldLogin.status).toBe(401);
+
+    const newLogin = await request("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ username: u, password: nextPassword })
+    });
+    expect(newLogin.status).toBe(200);
+
+    const reuse = await request("/api/auth/recover", {
+      method: "POST",
+      body: JSON.stringify({ username: u, recoveryCode, newPassword: "outra-senha-segura-0000" })
+    });
+    expect(reuse.status).toBe(401);
+    expect(reuse.data.error).toBe("invalid_recovery_code");
+  });
+
+  it("recuperação exige código configurado e rejeita código inválido", async () => {
+    const u = uniqueUser();
+    await request("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ username: u, password: validPassword })
+    });
+
+    const notConfigured = await request("/api/auth/recover", {
+      method: "POST",
+      body: JSON.stringify({ username: u, recoveryCode: "AAAA-BBBB-CCCC", newPassword: "senha-nova-segura-1234" })
+    });
+    expect(notConfigured.status).toBe(409);
+    expect(notConfigured.data.error).toBe("recovery_not_configured");
+
+    const ghost = await request("/api/auth/recover", {
+      method: "POST",
+      body: JSON.stringify({ username: "ghost_" + Date.now(), recoveryCode: "AAAA-BBBB-CCCC", newPassword: "senha-nova-segura-1234" })
+    });
+    expect(ghost.status).toBe(401);
+    expect(ghost.data.error).toBe("invalid_recovery_code");
+  });
+
+  it("recuperação rejeita senha curta e campos ausentes", async () => {
+    const u = uniqueUser();
+    await request("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ username: u, password: validPassword })
+    });
+
+    const shortPassword = await request("/api/auth/recover", {
+      method: "POST",
+      body: JSON.stringify({ username: u, recoveryCode: "AAAA-BBBB-CCCC", newPassword: "123" })
+    });
+    expect(shortPassword.status).toBe(400);
+    expect(shortPassword.data.error).toBe("password_too_short");
+
+    const missing = await request("/api/auth/recover", {
+      method: "POST",
+      body: JSON.stringify({ username: u })
+    });
+    expect(missing.status).toBe(400);
+    expect(missing.data.error).toBe("username_recovery_and_new_password_required");
   });
 });

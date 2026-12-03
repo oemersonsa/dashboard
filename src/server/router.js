@@ -64,6 +64,9 @@ async function handleRequest(req, res) {
     if (req.method === "POST" && url.pathname === "/api/auth/migrate-local") {
       return await authRoutes.migrateLocal(req, res);
     }
+    if (req.method === "POST" && url.pathname === "/api/auth/recover") {
+      return await authRoutes.recoverPassword(req, res);
+    }
     if (req.method === "GET" && url.pathname === "/api/auth/session") {
       return await authRoutes.session(req, res);
     }
@@ -86,6 +89,11 @@ async function handleRequest(req, res) {
     if (req.method === "POST" && url.pathname === "/api/auth/change-password") {
       if (!authenticatedUser) return sendJson(res, 401, { error: "unauthorized" });
       return await authRoutes.changePassword(req, res, authenticatedUser);
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/auth/recovery-code") {
+      if (!authenticatedUser) return sendJson(res, 401, { error: "unauthorized" });
+      return await authRoutes.createRecoveryCode(req, res, authenticatedUser);
     }
 
     if (url.pathname.startsWith("/api/")) {

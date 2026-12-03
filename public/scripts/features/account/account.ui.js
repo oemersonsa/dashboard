@@ -17,7 +17,8 @@ function currentUsername() {
 function normalizeProfile(profile = {}) {
   return {
     displayName: String(profile.displayName || ""),
-    avatarData: String(profile.avatarData || "")
+    avatarData: String(profile.avatarData || ""),
+    hasRecoveryCode: Boolean(profile.hasRecoveryCode)
   };
 }
 
@@ -74,12 +75,25 @@ function renderPhoto(profile) {
   preview.setAttribute("aria-label", hasImage ? "Prévia da foto do perfil" : "Prévia das iniciais do perfil");
 }
 
+function renderRecoveryStatus(profile) {
+  const status = document.getElementById("accountRecoveryStatus");
+  const button = document.getElementById("accountGenerateRecoveryButton");
+  const hasCode = Boolean(profile?.hasRecoveryCode);
+  if (status) {
+    status.textContent = hasCode
+      ? "Código de recuperação ativo. Gere um novo para substituir o anterior."
+      : "Gere um código para redefinir a senha caso esqueça. Ele é mostrado uma única vez.";
+  }
+  if (button) button.textContent = hasCode ? "Gerar novo código" : "Gerar código";
+}
+
 function renderForm(profile) {
   document.getElementById("accountUsernameInput").value = currentUsername();
   const displayName = document.getElementById("accountDisplayNameInput");
   if (displayName) displayName.value = profile.displayName;
   draftAvatar = profile.avatarData;
   renderPhoto(profile);
+  renderRecoveryStatus(profile);
 }
 
 function readOptimizedAvatar(file) {
@@ -174,6 +188,89 @@ async function changePassword() {
   }
 }
 
+function openRecoveryForm() {
+  const form = document.getElementById("accountRecoveryForm");
+  const result = document.getElementById("accountRecoveryResult");
+  const password = document.getElementById("accountRecoveryPassword");
+  if (result) result.hidden = true;
+  if (form) form.hidden = false;
+  if (password) { password.value = ""; password.focus(); }
+}
+
+function closeRecoveryForm() {
+  const form = document.getElementById("accountRecoveryForm");
+  if (form) form.hidden = true;
+  const password = document.getElementById("accountRecoveryPassword");
+  if (password) password.value = "";
+}
+
+async function copyRecoveryCode() {
+  const code = document.getElementById("accountRecoveryCode")?.textContent || "";
+  if (!code) return;
+  try {
+    await navigator.clipboard.writeText(code);
+    toastSuccess("Código copiado");
+  } catch {
+    const field = document.createElement("textarea");
+    field.value = code;
+    field.setAttribute("readonly", "");
+    field.style.position = "fixed";
+    field.style.opacity = "0";
+    document.body.appendChild(field);
+    field.select();
+    try {
+      document.execCommand("copy");
+      toastSuccess("Código copiado");
+    } catch {
+      toastError("Não foi possível copiar o código");
+    } finally {
+      document.body.removeChild(field);
+    }
+  }
+}
+
+async function generateRecoveryCode() {
+  const password = document.getElementById("accountRecoveryPassword")?.value || "";
+  const button = document.getElementById("accountConfirmRecoveryButton");
+  if (!password) return toastError("Informe sua senha atual para gerar o código.");
+  if (button) button.disabled = true;
+
+  try {
+    const result = await apiRequest("/api/auth/recovery-code", {
+      method: "POST",
+      body: JSON.stringify({ username: currentUsername(), password })
+    });
+    const code = result?.recoveryCode;
+    if (!code) return toastError("Não foi possível gerar o código.");
+
+    const codeEl = document.getElementById("accountRecoveryCode");
+    if (codeEl) codeEl.textContent = code;
+    closeRecoveryForm();
+    const panel = document.getElementById("accountRecoveryResult");
+    if (panel) panel.hidden = false;
+
+    const cached = getCachedAccountProfile();
+    publishProfile(currentUsername(), { ...cached, hasRecoveryCode: true });
+    renderRecoveryStatus({ ...cached, hasRecoveryCode: true });
+    toastSuccess("Código de recuperação gerado");
+  } catch (error) {
+    const message = error?.message === "invalid_current_password"
+      ? "A senha atual está incorreta."
+      : "Não foi possível gerar o código de recuperação.";
+    toastError(message);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+function finishRecovery() {
+  const panel = document.getElementById("accountRecoveryResult");
+  if (panel) panel.hidden = true;
+  const codeEl = document.getElementById("accountRecoveryCode");
+  if (codeEl) codeEl.textContent = "";
+  renderRecoveryStatus({ ...getCachedAccountProfile(), hasRecoveryCode: true });
+}
+
 function bindEvents() {
   document.getElementById("accountChoosePhotoButton")?.addEventListener("click", () => {
     document.getElementById("accountPhotoInput")?.click();
@@ -205,6 +302,14 @@ function bindEvents() {
   });
   document.getElementById("accountSaveProfileButton")?.addEventListener("click", saveProfile);
   document.getElementById("accountSavePasswordButton")?.addEventListener("click", changePassword);
+  document.getElementById("accountGenerateRecoveryButton")?.addEventListener("click", openRecoveryForm);
+  document.getElementById("accountConfirmRecoveryButton")?.addEventListener("click", generateRecoveryCode);
+  document.getElementById("accountCancelRecoveryButton")?.addEventListener("click", closeRecoveryForm);
+  document.getElementById("accountCopyRecoveryButton")?.addEventListener("click", copyRecoveryCode);
+  document.getElementById("accountDoneRecoveryButton")?.addEventListener("click", finishRecovery);
+  document.getElementById("accountRecoveryPassword")?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") { event.preventDefault(); generateRecoveryCode(); }
+  });
   document.getElementById("accountBackButton")?.addEventListener("click", () => {
     window.dashboard?.setActiveScreen?.("dashboard");
     window.dashboard?.renderScreen?.();
