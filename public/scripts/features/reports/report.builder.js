@@ -1,10 +1,9 @@
 import { state, getPeriodLabel } from "../../core/state.js";
-import { R, RS, slugify, varH } from "../../core/format.js";
-import { DASH_HTML as dash } from "../../core/constants.js";
-import { platformBadge } from "../../ui/icons.js";
-import { getPlatformVisualColor } from "../../ui/charts.js";
+import { slugify } from "../../core/format.js";
 import { openModal } from "../../ui/modal.js";
 import { getComparisonPeriod } from "../sales/sales.calc.js";
+import { getCachedAccountProfile } from "../account/account.ui.js";
+import { buildReportDocument } from "./report.document.js";
 import { exportReportCsv, exportReportXlsx } from "./report.export.js";
 import { toastSuccess, toastError } from "../../ui/toast.js";
 import { loadImageExporter } from "../../core/libraries.js";
@@ -17,100 +16,84 @@ export function init() {
 
 export function openReport() {
   const month = state.currentMonth;
-  const c = getComparisonPeriod(month);
-  const t = c.currentTotals;
-  const pn = c.previousName;
-  const pt = c.previousTotals;
-  const pl = pt && c.cutoffDay ? `${getPeriodLabel(pn)} até dia ${c.cutoffDay}` : (pn ? getPeriodLabel(pn) : "");
+  const monthLabel = getPeriodLabel(month);
+  const comparison = getComparisonPeriod(month);
+  const brandName = getCachedAccountProfile()?.displayName || "";
 
-  const active = state.platforms.filter((p) => t.sales[p.key] > 0 || t.ret[p.key] > 0);
-  const mn = pt ? Math.max(t.net, pt.net, 1) : Math.max(t.net, 1);
+  const documentHtml = buildReportDocument({
+    monthLabel,
+    comparison,
+    platforms: state.platforms,
+    brandName
+  });
 
-  const tt = document.getElementById("reportTitle");
-  if (tt) tt.textContent = `Relatório - ${getPeriodLabel(month)}`;
+  const content = document.getElementById("reportContent");
+  if (!content) return;
+  content.innerHTML = documentHtml;
 
-  const rows = active.map((p) => {
-    const v = t.sales[p.key] || 0;
-    const r = t.ret[p.key] || 0;
-    const net = Math.max(0, v - r);
-    const pv = pt ? Math.max(0, (pt.sales[p.key] || 0) - (pt.ret[p.key] || 0)) : null;
-    return `<tr><td>${platformBadge(p)}</td><td>${R(v)}</td><td class="neg">${r > 0 ? R(r) : "-"}</td><td style="font-size:12px;color:var(--muted)">${v > 0 ? ((r / v) * 100).toFixed(1) : 0}%</td><td style="font-weight:700">${R(net)}</td><td>${pv !== null ? varH(net, pv) : dash}</td></tr>`;
-  }).join("");
-
-  const compareRows = pt ? active.map((p) => {
-    const cn = Math.max(0, (t.sales[p.key] || 0) - (t.ret[p.key] || 0));
-    const pn2 = Math.max(0, (pt.sales[p.key] || 0) - (pt.ret[p.key] || 0));
-    const mv = Math.max(cn, pn2, 1);
-    return `<div class="pcrow"><div class="pcname">${platformBadge(p, true)}</div><div class="pcbars"><div class="pcbar-cur" style="width:${((cn / mv) * 100).toFixed(0)}%;background:${getPlatformVisualColor(p)}"></div><div class="pcbar-prev" style="width:${((pn2 / mv) * 100).toFixed(0)}%;background:${getPlatformVisualColor(p)}"></div></div><div class="pcvals"><div class="pcval-cur">${RS(cn)}</div><div class="pcval-var">${varH(cn, pn2)}</div></div></div>`;
-  }).join("") : '<div style="color:var(--muted);font-size:12px;padding:10px 0">Sem mês anterior.</div>';
-
-  const cc = document.getElementById("reportContent");
-  if (!cc) return;
-
-  cc.innerHTML = `
-    <div class="rkpis">
-      <div class="rkpi"><div class="rkpi-label">Vendas</div><div class="rkpi-val">${R(t.gross)}</div><div class="rkpi-sub">${pt ? varH(t.gross, pt.gross) : ""}</div></div>
-      <div class="rkpi"><div class="rkpi-label">Pedidos</div><div class="rkpi-val">${t.orders}</div><div class="rkpi-sub">${t.orders > 0 ? `${RS(t.gross / t.orders)} por pedido` : "Sem pedidos"}</div></div>
-      <div class="rkpi"><div class="rkpi-label">Devoluções</div><div class="rkpi-val neg">${R(t.totalRet)}</div><div class="rkpi-sub" style="color:var(--muted)">${t.gross > 0 ? ((t.totalRet / t.gross) * 100).toFixed(1) : 0}% do bruto</div></div>
-      <div class="rkpi"><div class="rkpi-label">Vendas após devoluções</div><div class="rkpi-val">${R(t.net)}</div><div class="rkpi-sub">${pt ? varH(t.net, pt.net) : ""}</div></div>
-    </div>
-    <div class="msection">
-      <div class="msec-title">Detalhamento por Plataforma</div>
-      <div class="report-table-wrap" role="region" aria-label="Detalhamento do relatório por plataforma" tabindex="0"><table class="rtable"><thead><tr><th>Plataforma</th><th>Vendas</th><th>Devoluções</th><th>% Dev.</th><th>Após devoluções</th><th>vs. Mês Ant.</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td style="color:var(--accent)">Total</td><td>${R(t.gross)}</td><td class="neg">${R(t.totalRet)}</td><td style="color:var(--muted)">${t.gross > 0 ? ((t.totalRet / t.gross) * 100).toFixed(1) : 0}%</td><td style="color:var(--accent)">${R(t.net)}</td><td>${pt ? varH(t.net, pt.net) : "-"}</td></tr></tfoot></table></div>
-    </div>
-    ${pt ? `<div class="msection">
-      <div class="msec-title">Comparativo Visual - ${getPeriodLabel(month)} vs ${pl}</div>
-      <div class="cvis">
-        <div class="cvis-item"><div class="cvis-month">${getPeriodLabel(month)}</div><div class="cvis-val" style="color:var(--accent)">${R(t.net)}</div><div style="font-size:11px;color:var(--muted);margin-bottom:6px">Bruto: ${R(t.gross)} · Dev: ${R(t.totalRet)}</div><div class="cvis-bar"><div class="cvis-fill" style="width:${((t.net / mn) * 100).toFixed(1)}%;background:var(--accent)"></div></div></div>
-        <div class="cvis-item"><div class="cvis-month">${pl}</div><div class="cvis-val">${R(pt.net)}</div><div style="font-size:11px;color:var(--muted);margin-bottom:6px">Bruto: ${R(pt.gross)} · Dev: ${R(pt.totalRet)}</div><div class="cvis-bar"><div class="cvis-fill" style="width:${((pt.net / mn) * 100).toFixed(1)}%;background:var(--accent2)"></div></div></div>
-      </div>
-      <div class="msec-title">Por Plataforma - barra sólida = atual · transparente = anterior</div>
-      ${compareRows}
-    </div>` : ""}`;
+  const title = document.getElementById("reportTitle");
+  if (title) title.textContent = "Relatório de Vendas";
+  const subtitle = document.getElementById("reportSubtitle");
+  if (subtitle) subtitle.textContent = `${monthLabel} · Desempenho completo de vendas`;
 
   openModal("reportModal");
+  const modal = document.querySelector("#reportModal .rmodal");
+  if (modal) modal.scrollTop = 0;
 }
 
+/* ═══ EXPORTAR PNG ═══
+   O documento é clonado com largura fixa (1080px) e capturado em
+   escala 2× → 2160px de largura. A altura acompanha todo o conteúdo,
+   sem cortes, paginação ou rolagem horizontal. */
 export async function exportReportPNG() {
-  const b = document.getElementById("exportReportButton");
-  const t = document.getElementById("reportTitle")?.textContent || "Relatório";
-  const preview = document.querySelector("#reportModal .rmodal");
-  if (!preview) {
-    return window.dashboard?.toastError("Não foi possível exportar");
+  const button = document.getElementById("exportReportButton");
+  const documentElement = document.getElementById("reportDocument");
+  if (!documentElement) {
+    window.dashboard?.toastError("Não foi possível exportar");
+    return;
   }
 
-  const oldLabel = b?.textContent || "";
-  if (b) { b.disabled = true; b.textContent = "Exportando..."; }
+  const oldLabel = button?.textContent || "";
+  if (button) { button.disabled = true; button.textContent = "Exportando..."; }
 
-  const er = document.createElement("div");
-  er.className = "pdf-export-root";
-  Object.assign(er.style, {
-    position: "fixed", left: "0", top: "0", zIndex: "-1", opacity: "0",
-    pointerEvents: "none", width: "1100px"
+  const exportRoot = document.createElement("div");
+  exportRoot.className = "report-export-root";
+  Object.assign(exportRoot.style, {
+    position: "fixed",
+    left: "0",
+    top: "0",
+    zIndex: "-1",
+    opacity: "0",
+    pointerEvents: "none",
+    width: "1080px",
+    background: "#07111B"
   });
-  const exportPreview = preview.cloneNode(true);
-  exportPreview.classList.add("pdf-export-modal");
-  exportPreview.removeAttribute("id");
-  exportPreview.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
-  exportPreview.querySelector(".header-actions")?.remove();
-  Object.assign(exportPreview.style, {
-    width: "1100px", maxWidth: "none", maxHeight: "none", height: "auto",
-    overflow: "visible", animation: "none", opacity: "1", transform: "none",
-    backdropFilter: "none", boxShadow: "none"
+
+  const clone = documentElement.cloneNode(true);
+  clone.removeAttribute("id");
+  clone.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
+  clone.classList.add("report-doc--export");
+  Object.assign(clone.style, {
+    width: "1080px",
+    maxWidth: "none",
+    margin: "0",
+    animation: "none",
+    transform: "none"
   });
-  er.appendChild(exportPreview);
-  document.body.appendChild(er);
+
+  exportRoot.appendChild(clone);
+  document.body.appendChild(exportRoot);
 
   try {
     await loadImageExporter();
     await document.fonts?.ready;
-    const images = [...exportPreview.querySelectorAll(".platform-icon-img")];
+
+    const images = [...clone.querySelectorAll(".platform-icon-img")];
     images.forEach((image) => {
       image.loading = "eager";
       image.crossOrigin = "anonymous";
       const src = image.getAttribute("src");
       if (src) { image.removeAttribute("src"); image.setAttribute("src", src); }
-      image.onerror = () => image.remove();
     });
     await Promise.race([
       Promise.allSettled(images.map((image) => image.decode?.())),
@@ -121,79 +104,82 @@ export async function exportReportPNG() {
       if (!image.complete || image.naturalWidth === 0) image.remove();
     });
 
-    const canvas = await window.html2canvas(exportPreview, {
-      backgroundColor: getComputedStyle(preview).backgroundColor || null,
+    const canvas = await window.html2canvas(clone, {
+      backgroundColor: "#07111B",
       scale: 2,
       useCORS: true,
       allowTaint: false,
+      logging: false,
       scrollX: 0,
       scrollY: 0,
       onclone: (clonedDocument) => {
-        const root = clonedDocument.querySelector(".pdf-export-root");
-        const modal = clonedDocument.querySelector(".pdf-export-modal");
+        const root = clonedDocument.querySelector(".report-export-root");
         if (root) root.style.opacity = "1";
-        if (modal) {
-          modal.style.animation = "none";
-          modal.style.opacity = "1";
-          modal.style.transform = "none";
+        const exported = clonedDocument.querySelector(".report-doc--export");
+        if (exported) {
+          exported.style.width = "1080px";
+          exported.style.maxWidth = "none";
+          exported.style.animation = "none";
+          exported.style.transform = "none";
         }
       }
     });
-    const u = canvas.toDataURL("image/png");
-    const l = document.createElement("a");
-    l.href = u;
-    l.download = `${slugify(t)}.png`;
-    l.click();
+
+    const url = canvas.toDataURL("image/png");
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `relatorio-de-vendas-${slugify(getPeriodLabel(state.currentMonth))}.png`;
+    link.click();
     window.dashboard?.toastSuccess("PNG exportado");
-  } catch (e) {
-    console.error(e);
+  } catch (error) {
+    console.error(error);
     window.dashboard?.toastError("Erro ao exportar PNG");
   } finally {
-    er.remove();
-    if (b) { b.disabled = false; b.textContent = oldLabel; }
+    exportRoot.remove();
+    if (button) { button.disabled = false; button.textContent = oldLabel; }
   }
 }
 
 /* ═══ EXPORTAR CSV ═══ */
 async function handleExportCsv() {
-  const b = document.getElementById("exportReportCsvButton");
-  const oldLabel = b?.textContent || "";
-  if (b) { b.disabled = true; b.textContent = "Exportando..."; }
+  const button = document.getElementById("exportReportCsvButton");
+  const oldLabel = button?.textContent || "";
+  if (button) { button.disabled = true; button.textContent = "Exportando..."; }
 
   try {
     await exportReportCsv(state.currentMonth, state);
     toastSuccess("CSV exportado com sucesso");
-  } catch (e) {
-    console.error("Falha ao exportar CSV:", e);
+  } catch (error) {
+    console.error("Falha ao exportar CSV:", error);
     toastError("Não foi possível exportar o CSV");
   } finally {
-    if (b) { b.disabled = false; b.textContent = oldLabel; }
+    if (button) { button.disabled = false; button.textContent = oldLabel; }
   }
 }
 
 /* ═══ EXPORTAR EXCEL ═══ */
 async function handleExportXlsx() {
-  const b = document.getElementById("exportReportXlsxButton");
-  const oldLabel = b?.textContent || "";
-  if (b) { b.disabled = true; b.textContent = "Exportando..."; }
+  const button = document.getElementById("exportReportXlsxButton");
+  const oldLabel = button?.textContent || "";
+  if (button) { button.disabled = true; button.textContent = "Exportando..."; }
 
   try {
     await exportReportXlsx(state.currentMonth, state);
     toastSuccess("Excel exportado com sucesso");
-  } catch (e) {
-    console.error("Falha ao exportar Excel:", e);
+  } catch (error) {
+    console.error("Falha ao exportar Excel:", error);
 
     // Fallback para CSV + aviso
     toastError("Não foi possível exportar em Excel. Gerando CSV...");
     try {
       await exportReportCsv(state.currentMonth, state);
       toastSuccess("CSV exportado (fallback)");
-    } catch (e2) {
-      console.error("Falha no fallback de CSV:", e2);
+    } catch (fallbackError) {
+      console.error("Falha no fallback de CSV:", fallbackError);
       toastError("Não foi possível exportar o relatório");
     }
   } finally {
-    if (b) { b.disabled = false; b.textContent = oldLabel; }
+    if (button) { button.disabled = false; button.textContent = oldLabel; }
   }
 }
 

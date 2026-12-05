@@ -5,11 +5,14 @@ import { openModal, closeModal } from "../../ui/modal.js";
 import { ALL_MONTHS } from "../../core/constants.js";
 import { renderAll } from "./sales.dashboard.js";
 import { parseDate } from "./sales-sheet.calc.js";
+import { guessImportColumn } from "./sales-import.mapping.js";
+import { isShopeeSalesExport } from "./shopee-import.calc.js";
 import { syncMonthPickers } from "../../ui/month-picker.js";
 
 let sheetWorker;
 let fileGeneration = 0;
 let selectionGeneration = 0;
+let previewGeneration = 0;
 let workerSequence = 0;
 window.addEventListener("dashboard:modal-closed", event => {
   if (event.detail.id === "salesSheetImportModal") { ++fileGeneration; ++selectionGeneration; stopWorker(); }
@@ -61,6 +64,7 @@ export function init() {
   });
   document.getElementById("salesImportMapping")?.addEventListener("change", (event) => {
     if (!event.target.matches("select")) return;
+    ++previewGeneration;
     pendingRows = [];
     document.getElementById("salesSheetImportButton").disabled = true;
     const preview = document.getElementById("salesSheetPreview");
@@ -130,6 +134,7 @@ async function handleFile(event) {
 
 async function selectSheet(name, prepared) {
   const selection = ++selectionGeneration;
+  ++previewGeneration;
   pendingRows = [];
   document.getElementById("salesSheetImportButton").disabled = true;
   try {
@@ -143,9 +148,11 @@ async function selectSheet(name, prepared) {
     sourceHeaders = parsed.headers;
     headerIndex = parsed.headerIndex;
     if (sourceMarketplace && sourceMatrix.length > 1) {
-      const date = parseDate(sourceMatrix[sourceMatrix.length - 1][0]);
-      pendingPeriod = `${date.year}-${ALL_MONTHS[date.month - 1]}`;
-      document.getElementById("salesSheetPeriod").textContent = getPeriodLabel(pendingPeriod);
+      const date = sourceMatrix.map(row => parseDate(row[0])).filter(Boolean).pop();
+      if (date) {
+        pendingPeriod = `${date.year}-${ALL_MONTHS[date.month - 1]}`;
+        document.getElementById("salesSheetPeriod").textContent = getPeriodLabel(pendingPeriod);
+      }
     }
     const periods = new Set([pendingPeriod, ...Object.keys(state.db)]);
     const dateColumn = sourceHeaders.findIndex(header => /^(data|date|dia)(\s|$)/.test(normalize(header)));
@@ -169,17 +176,7 @@ function renderMapping() {
   const options = (selected, includeBlank = false) => `${includeBlank ? '<option value="">Não importar</option>' : ""}${sourceHeaders.map((header, index) => `<option value="${index}" ${Number(selected) === index ? "selected" : ""}>${escapeHtml(header)}</option>`).join("")}`;
   const guessedDate = sourceHeaders.findIndex((header) => /data|date/i.test(header));
   const rows = state.platforms.filter((platform) => !platform.archived).map((platform) => {
-    const platformMatch = normalize(platform.name);
-    const guess = (kind) => sourceHeaders.findIndex((header) => {
-      const h = normalize(header);
-      if (sourceMarketplace && platform.key !== sourcePlatformKey) return false;
-      if (sourceImportDetails?.missingRefunds > 0 && (kind === "returns" || kind === "cancelled")) return false;
-      const shopeePlatforms = state.platforms.filter(item => !item.archived && normalize(item.name).includes("shopee"));
-      if (shopeePlatforms.length === 1 && platform === shopeePlatforms[0] && /pedido feito|produto pago/i.test(sourceSheet)) {
-        return kind === "sales" ? /^vendas\s*\(brl\)$/.test(h) : kind === "orders" ? h === "pedidos" : kind === "cancelled" ? /^(vendas|valor).*cancel/.test(h) : /^(vendas|valor).*devolv|^(vendas|valor).*reembols/.test(h);
-      }
-      return h.includes(platformMatch) && (kind === "cancelled" ? /cancel/.test(h) && !/pedido|order|quantidade/.test(h) : kind === "returns" ? /devol|reembols|refund/.test(h) && !/pedido|order|quantidade/.test(h) : kind === "sales" ? /venda|valor|faturamento|total|sales|amount/.test(h) && !/devol|reembols|cancel|refund/.test(h) : /pedido|order|quantidade/.test(h) && !/devol|reembols|cancel|refund/.test(h));
-    });
+    const guess = (kind) => guessImportColumn({ headers: sourceHeaders, platform, kind, sourceMarketplace, sourcePlatformKey, sourceSheet });
     return `<div class="sales-import-map-row"><strong>${escapeHtml(platform.name)}</strong><label class="fg"><span class="flabel">Vendas</span><select class="finput" data-map-platform="${escapeAttribute(platform.key)}" data-map-kind="sales"><option value="">Não importar</option>${sourceHeaders.map((header, index) => `<option value="${index}" ${index === guess("sales") ? "selected" : ""}>${escapeHtml(header)}</option>`).join("")}</select></label><label class="fg"><span class="flabel">Pedidos</span><select class="finput" data-map-platform="${escapeAttribute(platform.key)}" data-map-kind="orders">${options(guess("orders"), true)}</select></label><label class="fg"><span class="flabel">Devoluções (R$)</span><select class="finput" data-map-platform="${escapeAttribute(platform.key)}" data-map-kind="returns">${options(guess("returns"), true)}</select></label><label class="fg"><span class="flabel">Cancelamentos (R$)</span><select class="finput" data-map-platform="${escapeAttribute(platform.key)}" data-map-kind="cancelled">${options(guess("cancelled"), true)}</select></label></div>`;
   }).join("");
   el.hidden = false;
@@ -193,18 +190,30 @@ function renderMapping() {
     });
   }
   if (sourceImportDetails?.missingRefunds > 0) {
-    el.insertAdjacentHTML("afterbegin", `<p class="card-sub" role="alert">O relatório tem ${sourceImportDetails.missingRefunds} linha(s) com status de cancelamento/devolução sem valor de reembolso. Devoluções e cancelamentos ficaram em “Não importar” para preservar seus totais atuais. Se mapear essas colunas, somente os valores preenchidos serão somados; o total estará incompleto.</p>`);
+    el.insertAdjacentHTML("afterbegin", `<p class="card-sub" role="alert">O relatório tem ${sourceImportDetails.missingRefunds} linha(s) com status de cancelamento/devolução sem valor de reembolso. As colunas de devoluções e cancelamentos foram preenchidas automaticamente; somente os valores informados na planilha serão somados e os ausentes não serão estimados.</p>`);
   }
   document.getElementById("salesImportPreviewButton")?.addEventListener("click", () => {
-    void buildPreview().catch(error => showImportError(error.message));
+    requestPreview();
   });
   document.getElementById("salesSheetImportButton").disabled = true;
   const preview = document.getElementById("salesSheetPreview");
   if (preview) preview.innerHTML = '<p class="card-sub">Associe as colunas e selecione “Conferir dados”.</p>';
+  // Exportações reconhecidas (Mercado Livre, Shein, TikTok e o painel de vendas
+  // da Shopee) já vêm com o mapeamento preenchido; montamos a prévia
+  // automaticamente ao subir o arquivo.
+  if (sourceMarketplace || isShopeeSalesExport(sourceHeaders, sourceSheet)) requestPreview();
 }
 
-async function buildPreview() {
+function requestPreview() {
+  const generation = ++previewGeneration;
+  void buildPreview(generation).catch(error => {
+    if (generation === previewGeneration) showImportError(error.message);
+  });
+}
+
+async function buildPreview(generation) {
   await window.dashboard.ensureHistory([pendingPeriod]);
+  if (generation !== previewGeneration) return;
   const dateColumn = Number(document.getElementById("salesImportDateColumn")?.value);
   const platformColumns = [];
   document.querySelectorAll("[data-map-platform]").forEach((select) => {
@@ -298,7 +307,13 @@ function renderPreview() {
     }).join("")}</tbody></table>${pendingRows.length > 8 ? `<div class="card-sub">Prévia das primeiras 8 datas.</div>` : ""}</div>`;
   if (button) button.disabled = false;
   if (sourceMarketplace === "shein") el.insertAdjacentHTML("afterbegin", '<p class="card-sub">Shein: somente pedidos do mês selecionado. Vendas brutas = preço do produto × quantidade, antes de cupons, descontos, comissões e taxas. Pedidos contados uma vez por número; devoluções e cancelamentos identificados pelo status do item.</p>');
-  if (sourceMarketplace === "mercado livre") el.insertAdjacentHTML("afterbegin", `<p class="card-sub">Mercado Livre: somente vendas do mês selecionado. Vendas brutas usam “Receita por produtos (BRL)” ou, quando ausente, preço unitário × unidades (${sourceImportDetails.estimatedSales} linha(s) no arquivo). Resumos de pacotes e linhas sem produto foram ignorados (${sourceImportDetails.skippedRows}). Reembolsos usam somente “Cancelamentos e reembolsos (BRL)”, em valor absoluto. Valores ausentes não foram estimados.</p>`);
+  if (sourceMarketplace === "mercado livre") el.insertAdjacentHTML("afterbegin", `<p class="card-sub">Mercado Livre: somente vendas do mês selecionado. Vendas brutas usam “Receita por produtos (BRL)” ou, quando ausente, preço unitário × unidades (${sourceImportDetails.estimatedSales} linha(s) no arquivo). Resumos de pacotes foram conciliados com os itens e não somados em dobro (${sourceImportDetails.packageRows ?? sourceImportDetails.skippedRows}); linhas sem produto foram ignoradas (${sourceImportDetails.emptyRows ?? 0}). Devoluções e cancelamentos usam “Cancelamentos e reembolsos (BRL)”, em valor absoluto, inclusive o reembolso informado no resumo do pacote. Valores ausentes não foram estimados.</p>`);
+  if (sourceMarketplace === "tiktok") el.insertAdjacentHTML("afterbegin", `<p class="card-sub">TikTok: somente pedidos do mês selecionado, pela data de criação. Vendas brutas = “SKU Subtotal After Discount” dos itens; pedidos contados uma vez por “Order ID”${sourceImportDetails.multiSkuOrders ? ` (${sourceImportDetails.multiSkuOrders} pedido(s) com vários itens consolidados)` : ""}. Devoluções e cancelamentos usam “Order Refund Amount”${sourceImportDetails.returnedOrders ? `, com ${sourceImportDetails.returnedOrders} pedido(s) devolvido(s)/reembolsado(s)` : ""}${sourceImportDetails.cancelledOrders ? ` e ${sourceImportDetails.cancelledOrders} cancelado(s)` : ""}. Valores ausentes não foram estimados.</p>`);
+  if (sourceMarketplace === "nuvemshop") el.insertAdjacentHTML("afterbegin", `<p class="card-sub">Nuvemshop: somente pedidos do mês selecionado, pela data do pedido. Vendas brutas = Subtotal dos produtos menos o Desconto do pedido, sem frete; pedidos contados uma vez por “Número do Pedido”${sourceImportDetails.multiItemOrders ? ` (${sourceImportDetails.multiItemOrders} pedido(s) com vários itens consolidados)` : ""}. Devoluções e cancelamentos usam “Estorno”${sourceImportDetails.returnedOrders ? `, com ${sourceImportDetails.returnedOrders} pedido(s) devolvido(s)/reembolsado(s)` : ""}${sourceImportDetails.cancelledOrders ? ` e ${sourceImportDetails.cancelledOrders} cancelado(s)` : ""}. Valores ausentes não foram estimados.</p>`);
+  if (isShopeeSalesExport(sourceHeaders, sourceSheet)) {
+    const metric = /produto pago/i.test(sourceSheet) ? "Produto Pago (somente pedidos pagos)" : "Pedido Feito (pedidos realizados)";
+    el.insertAdjacentHTML("afterbegin", `<p class="card-sub">Shopee — ${metric}: vendas de “Vendas (BRL)”, pedidos de “Pedidos”, cancelamentos de “Vendas Canceladas” e devoluções/reembolsos de “Vendas Devolvidas / Reembolsadas”. A linha de resumo mensal é ignorada; importe apenas uma das abas (Pedido Feito ou Produto Pago) por mês para não duplicar.</p>`);
+  }
 }
 
 async function applyImport() {

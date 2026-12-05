@@ -45,4 +45,42 @@ describe("importação Mercado Livre", () => {
     expect(() => groupMercadoLivreOrders(headers, [["a", date, "Entregue", 1, "", "inválido", ""]], 8)).toThrow("Linha 8");
     expect(() => groupMercadoLivreOrders(headers, [["a", "31 de fevereiro de 2026", "Entregue", 1, 100, 100, ""]])).toThrow("Linha 8");
   });
+
+  it("concilia o reembolso do resumo do pacote com os itens do mesmo horário", () => {
+    const result = groupMercadoLivreOrders(headers, [
+      ["pkg", date, "Pacote de 2 produtos", "", 200, "", -150],
+      ["a", date, "Devolução finalizada", 1, "", 100, ""],
+      ["b", date, "Devolução finalizada", 1, "", 100, ""]
+    ]);
+    expect(result.rows).toEqual([["2026-09-30", 200, 2, 150, 0]]);
+    expect(result.missingRefunds).toBe(0);
+    expect(result.packageRows).toBe(1);
+  });
+
+  it("classifica o reembolso do pacote como cancelamento quando os itens foram cancelados", () => {
+    const result = groupMercadoLivreOrders(headers, [
+      ["pkg", date, "Pacote de 2 produtos", "", 200, "", -150],
+      ["a", date, "Cancelada pelo comprador", 1, "", 100, ""],
+      ["b", date, "Cancelada pelo comprador", 1, "", 100, ""]
+    ]);
+    expect(result.rows).toEqual([["2026-09-30", 200, 2, 0, 150]]);
+  });
+
+  it("usa o resumo do pacote quando o relatório não traz as linhas de item", () => {
+    const result = groupMercadoLivreOrders(headers, [
+      ["pkg", date, "Pacote de 2 produtos", "", 200, "", -150]
+    ]);
+    expect(result.rows).toEqual([["2026-09-30", 200, 1, 150, 0]]);
+  });
+
+  it("não perde o reembolso de uma venda avulsa no mesmo horário do pacote", () => {
+    const result = groupMercadoLivreOrders([...headers, "Pacote de diversos produtos"], [
+      ["pkg", date, "Pacote de 2 produtos", "", 200, "", -150, ""],
+      ["a", date, "Devolução finalizada", 1, "", 100, "", "Sim"],
+      ["b", date, "Devolução finalizada", 1, "", 100, "", "Sim"],
+      ["c", date, "Cancelada pelo comprador", 1, "", 50, -40, "Não"]
+    ]);
+    expect(result.rows).toEqual([["2026-09-30", 250, 3, 150, 40]]);
+    expect(result.missingRefunds).toBe(0);
+  });
 });

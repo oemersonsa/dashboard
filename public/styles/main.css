@@ -28,6 +28,7 @@
 @import url("./layouts/order-margins.css");
 @import url("./layouts/connections.css");
 @import url("./layouts/returns-analysis.css");
+@import url("./layouts/report-document.css");
 
 /* ─── Tema do dashboard (dashboard + design aprovado + Kanri) ─── */
 @import url("./layouts/dashboard.css");
