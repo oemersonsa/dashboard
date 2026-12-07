@@ -6,15 +6,16 @@
    calculados por getComparisonPeriod()/calcTotals() e devolve o
    HTML do documento. Nenhum valor, filtro ou critério de cálculo
    é recalculado aqui além de percentuais derivados dos próprios
-   totais exibidos (participação, taxa de devolução e variação).
+   totais exibidos (comissão, taxa de devolução e variação).
    ═══════════════════════════════════════════════════════════════ */
 
-import { R, escapeHtml, escapeAttribute, hexToRgb } from "../../core/format.js";
+import { R, escapeHtml, hexToRgb } from "../../core/format.js";
 import { getPeriodLabel } from "../../core/state.js";
 import { getPlatformBrandColor } from "../../core/constants.js";
 import { platformIcon } from "../../ui/icons.js";
 
 const BRAND_FALLBACK = "Glamoor Festa";
+const COMMISSION_RATE = 1;
 
 const ICONS = {
   cart: '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.6 3.6h2.1l2.2 11.1a1.6 1.6 0 0 0 1.6 1.3h8.8a1.6 1.6 0 0 0 1.6-1.3l1.4-7.1H6.1"/>',
@@ -25,6 +26,7 @@ const ICONS = {
   chart: '<path d="M4 20V11M9.4 20V5M14.8 20v-6M20.2 20V8"/><path d="M2.6 20h18.8"/>',
   pie: '<path d="M12 3.2a8.8 8.8 0 1 0 8.8 8.8H12V3.2Z"/><path d="M15.2 2.7a8.8 8.8 0 0 1 6.1 6.1h-6.1V2.7Z"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 10.7V17"/><path d="M12 7.4h.01"/>',
+  percent: '<path d="M19 5 5 19"/><circle cx="7.6" cy="7.6" r="2.4"/><circle cx="16.4" cy="16.4" r="2.4"/>',
   trendUp: '<path d="M3 17l6-6 4 4 8-9"/><path d="M15 6h6v6"/>',
   trendDown: '<path d="M3 7l6 6 4-4 8 9"/><path d="M15 18h6v-6"/>'
 };
@@ -37,11 +39,6 @@ function icon(name, className = "") {
 function pct(value, digits = 1) {
   const n = Number(value || 0);
   return `${n.toFixed(digits).replace(".", ",")}%`;
-}
-
-function sharePct(value) {
-  const n = Number(value || 0);
-  return pct(n, n > 0 && n < 0.1 ? 2 : 1);
 }
 
 /* Variação idêntica à de varH(): (atual - anterior) / anterior. */
@@ -145,6 +142,7 @@ export function buildReportDocument({ monthLabel, comparison, platforms = [], br
   const net = Number(current.net || 0);
   const orders = Number(current.orders || 0);
   const returnRate = gross > 0 ? (totalReturns / gross) * 100 : 0;
+  const commission = net * (COMMISSION_RATE / 100);
 
   const grossDelta = previous ? variation(gross, previous.gross) : null;
   const netDelta = previous ? variation(net, previous.net) : null;
@@ -178,6 +176,14 @@ export function buildReportDocument({ monthLabel, comparison, platforms = [], br
         <strong class="rd-kpi-value">${R(net)}</strong>
         <span class="rd-kpi-sub">${delta(netDelta)}</span>
       </article>
+    </section>`;
+
+  /* ═══ B2. Comissão sobre as vendas líquidas ═══ */
+  const commissionPanel = `
+    <section class="rd-commission" aria-label="Comissão de ${COMMISSION_RATE}% sobre as vendas líquidas">
+      <span class="rd-commission-icon">${icon("percent")}</span>
+      <span class="rd-commission-label">Comissão de ${COMMISSION_RATE}% <small>sobre vendas líquidas</small></span>
+      <strong class="rd-commission-value">${R(commission)}</strong>
     </section>`;
 
   /* ═══ C. Desempenho por plataforma ═══ */
@@ -253,29 +259,6 @@ export function buildReportDocument({ monthLabel, comparison, platforms = [], br
       </div>
     </section>`;
 
-  /* ═══ E. Participação nas vendas líquidas ═══ */
-  const shareRows = active.map((p) => {
-    const value = netOf(current, p.key);
-    const share = net > 0 ? (value / net) * 100 : 0;
-    const width = Math.max(0, Math.min(100, share));
-    return `
-      <div class="rd-share-row">
-        <span class="rd-share-name">${escapeHtml(p.name)}</span>
-        <div class="rd-share-track"><span class="rd-share-fill" style="width:${width.toFixed(2)}%;background:${escapeAttribute(reportPlatformColor(p))};min-width:${value > 0 ? 3 : 0}px"></span></div>
-        <span class="rd-share-pct">${sharePct(share)}</span>
-      </div>`;
-  }).join("");
-
-  const shareSection = `
-    <section class="rd-panel" aria-labelledby="rdShareTitle">
-      <header class="rd-panel-head">
-        <span class="rd-panel-icon">${icon("pie")}</span>
-        <h2 class="rd-panel-title" id="rdShareTitle">Participação nas Vendas Líquidas</h2>
-        <span class="rd-panel-line"></span>
-      </header>
-      ${shareRows ? `<div class="rd-share-list">${shareRows}</div>` : emptyState("Sem vendas líquidas para distribuir neste período.")}
-    </section>`;
-
   /* ═══ Rodapé / observações ═══ */
   const footer = `
     <footer class="rd-footer">
@@ -302,9 +285,9 @@ export function buildReportDocument({ monthLabel, comparison, platforms = [], br
           </div>
         </header>
         ${kpis}
+        ${commissionPanel}
         ${platformsSection}
         ${compareSection}
-        ${shareSection}
         ${footer}
       </div>
     </article>`;

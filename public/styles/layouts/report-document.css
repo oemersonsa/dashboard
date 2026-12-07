@@ -196,7 +196,7 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
-  margin-bottom: 26px;
+  margin-bottom: 14px;
 }
 
 .report-doc .rkpi {
@@ -313,6 +313,60 @@
 .report-doc .rd-delta-arrow {
   font-size: 15px;
   line-height: 1;
+}
+
+/* ─── B2. Comissão ─── */
+.report-doc .rd-commission {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 26px;
+  padding: 13px 18px;
+  background: linear-gradient(90deg, rgba(22, 217, 235, 0.12) 0%, rgba(22, 217, 235, 0.03) 100%);
+  border: 1px solid rgba(22, 217, 235, 0.34);
+  border-radius: 14px;
+}
+
+.report-doc .rd-commission-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  color: var(--rd-cyan);
+  background: rgba(22, 217, 235, 0.16);
+  border-radius: 10px;
+}
+
+.report-doc .rd-commission-icon .rd-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.report-doc .rd-commission-label {
+  color: #d7e2ee;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.report-doc .rd-commission-label small {
+  display: block;
+  color: var(--rd-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.report-doc .rd-commission-value {
+  margin-left: auto;
+  color: var(--rd-cyan);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ─── Painéis e cabeçalhos de seção ─── */
@@ -593,48 +647,6 @@
   color: var(--rd-red);
 }
 
-/* ─── E. Participação ─── */
-.report-doc .rd-share-list {
-  display: flex;
-  flex-direction: column;
-}
-
-.report-doc .rd-share-row {
-  display: grid;
-  grid-template-columns: 210px minmax(0, 1fr) 68px;
-  align-items: center;
-  gap: 16px;
-  min-height: 38px;
-}
-
-.report-doc .rd-share-name {
-  color: #dce6f1;
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-
-.report-doc .rd-share-track {
-  height: 10px;
-  overflow: hidden;
-  background: #263646;
-  border-radius: 999px;
-}
-
-.report-doc .rd-share-fill {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-}
-
-.report-doc .rd-share-pct {
-  color: #e6eef7;
-  font-size: 13px;
-  font-weight: 600;
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
 /* ─── Rodapé ─── */
 .report-doc .rd-footer {
   display: block;
@@ -715,87 +727,316 @@
   .report-doc .rd-compare-bars {
     padding: 18px 0 0;
   }
-
-  .report-doc .rd-share-row {
-    grid-template-columns: 160px minmax(0, 1fr) 62px;
-    gap: 12px;
-  }
 }
 
 @container report (max-width: 640px) {
   .report-doc .rd-page {
-    padding: 20px;
+    padding: 16px;
   }
 
-  .report-doc .rd-title {
-    font-size: 34px;
+  .report-doc .rd-header {
+    margin-bottom: 18px;
   }
 
   .report-doc .rd-header-top {
     flex-direction: column;
-    gap: 16px;
+    gap: 12px;
+  }
+
+  .report-doc .rd-title {
+    font-size: clamp(26px, 8cqw, 32px);
+    letter-spacing: -0.03em;
   }
 
   .report-doc .rd-brand {
     max-width: 100%;
+    padding-top: 0;
     text-align: left;
   }
 
   .report-doc .rd-brand-name {
-    font-size: 30px;
+    font-size: clamp(21px, 7cqw, 28px);
+  }
+
+  .report-doc .rd-brand-rule {
+    margin-top: 5px;
+  }
+
+  .report-doc .rd-brand-date {
+    margin-top: 5px;
+    font-size: 11.5px;
+  }
+
+  .report-doc .rd-header-period {
+    gap: 12px;
+    margin-top: 10px;
   }
 
   .report-doc .rd-period {
-    font-size: 19px;
+    font-size: 16px;
   }
 
-  .report-doc .rd-kpis,
-  .report-doc .rd-platform-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .report-doc .rd-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 10px;
   }
 
   .report-doc .rd-kpi {
-    min-height: 158px;
+    gap: 4px;
+    min-height: 0;
+    padding: 12px 10px 11px;
+    border-radius: 12px;
+  }
+
+  .report-doc .rd-kpi-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+
+  .report-doc .rd-kpi-icon .rd-icon {
+    width: 19px;
+    height: 19px;
+  }
+
+  .report-doc .rd-kpi-label {
+    font-size: 11.5px;
+  }
+
+  .report-doc .rd-kpi-value {
+    font-size: clamp(15px, 5.2cqw, 21px);
+  }
+
+  .report-doc .rd-kpi-sub {
+    min-height: 16px;
+    font-size: 11px;
+  }
+
+  .report-doc .rd-delta {
+    gap: 4px;
+    font-size: 11px;
+  }
+
+  .report-doc .rd-delta-arrow {
+    font-size: 13px;
+  }
+
+  .report-doc .rd-commission {
+    gap: 10px;
+    margin-bottom: 18px;
+    padding: 11px 12px;
+    border-radius: 12px;
+  }
+
+  .report-doc .rd-commission-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+  }
+
+  .report-doc .rd-commission-icon .rd-icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  .report-doc .rd-commission-label {
+    font-size: 12px;
+  }
+
+  .report-doc .rd-commission-label small {
+    font-size: 10.5px;
+  }
+
+  .report-doc .rd-commission-value {
+    font-size: clamp(16px, 5.6cqw, 21px);
   }
 
   .report-doc .rd-panel {
-    padding: 18px;
+    margin-bottom: 18px;
+    padding: 14px;
+    border-radius: 14px;
   }
 
   .report-doc .rd-panel-head {
     flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 13px;
+  }
+
+  .report-doc .rd-panel-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+  }
+
+  .report-doc .rd-panel-icon .rd-icon {
+    width: 17px;
+    height: 17px;
   }
 
   .report-doc .rd-panel-title {
-    font-size: 17px;
+    font-size: 15px;
     white-space: normal;
+  }
+
+  .report-doc .rd-platform-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .report-doc .rd-platform-card {
+    gap: 5px;
+    min-height: 0;
+    padding: 11px 10px 10px;
+    border-radius: 10px;
+  }
+
+  .report-doc .rd-platform-head {
+    gap: 7px;
+    min-height: 32px;
+  }
+
+  .report-doc .rd-picon {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+  }
+
+  .report-doc .rd-picon .platform-icon {
+    border-radius: 9px;
+  }
+
+  .report-doc .rd-platform-name {
+    font-size: 11px;
+  }
+
+  .report-doc .rd-platform-value {
+    font-size: clamp(14px, 5cqw, 20px);
+  }
+
+  .report-doc .rd-platform-card .rd-delta {
+    font-size: 11px;
   }
 
   .report-doc .rd-legend {
     width: 100%;
     justify-content: flex-start;
+    gap: 6px 12px;
     margin-left: 0;
   }
 
+  .report-doc .rd-legend-item {
+    font-size: 11px;
+  }
+
+  .report-doc .rd-compare-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .report-doc .rd-compare-summary {
-    flex-direction: column;
-    gap: 14px;
+    flex-direction: row;
+    gap: 18px;
+    padding: 0 0 13px;
+    border-right: 0;
+    border-bottom: 1px solid rgba(140, 175, 210, 0.2);
+  }
+
+  .report-doc .rd-compare-item span {
+    font-size: 11px;
+  }
+
+  .report-doc .rd-compare-item strong {
+    font-size: clamp(17px, 6cqw, 23px);
+  }
+
+  .report-doc .rd-compare-bars {
+    gap: 12px;
+    padding: 13px 0 0;
   }
 
   .report-doc .rd-compare-row {
-    grid-template-columns: minmax(0, 1fr) 96px;
-  }
-
-  .report-doc .rd-compare-value {
-    font-size: 13px;
-  }
-
-  .report-doc .rd-share-row {
-    grid-template-columns: minmax(90px, 1fr) minmax(0, 1.4fr) 54px;
+    grid-template-columns: minmax(0, 1fr) 88px;
     gap: 10px;
   }
 
-  .report-doc .rd-share-name {
-    font-size: 12.5px;
+  .report-doc .rd-compare-track {
+    height: 16px;
+  }
+
+  .report-doc .rd-compare-value {
+    font-size: 12px;
+  }
+
+  .report-doc .rd-compare-growth {
+    gap: 8px;
+    font-size: 12px;
+  }
+
+  .report-doc .rd-compare-growth .rd-icon {
+    width: 21px;
+    height: 21px;
+  }
+
+  .report-doc .rd-compare-growth strong {
+    font-size: clamp(22px, 7cqw, 28px);
+  }
+
+  .report-doc .rd-note {
+    gap: 10px;
+    padding: 12px;
+    border-radius: 12px;
+  }
+
+  .report-doc .rd-note-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .report-doc .rd-note-icon .rd-icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  .report-doc .rd-note strong {
+    margin-bottom: 2px;
+    font-size: 13px;
+  }
+
+  .report-doc .rd-note p {
+    font-size: 11.5px;
+    line-height: 1.45;
+  }
+}
+
+/* ─── Cabeçalho do modal no celular ─── */
+@media (max-width: 640px) {
+  #reportModal .mheader {
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  #reportModal .mtitle {
+    font-size: 16px;
+  }
+
+  #reportModal .modal-subtitle {
+    font-size: 11.5px;
+  }
+
+  #reportModal .header-actions {
+    gap: 6px;
+  }
+
+  #reportModal .header-actions .btn {
+    flex: 1 1 84px;
+    min-height: 42px;
+    padding: 8px 6px;
+    font-size: 11.5px;
+  }
+
+  #reportModal .mclose {
+    min-width: 42px;
+    min-height: 42px;
   }
 }

@@ -60,6 +60,8 @@ describe("report.document.js", () => {
     expect(html).toContain("658");
     expect(html).toContain("Glamoor Festa");
     expect(html).toContain("Exportado em 07/12/2026");
+    expect(html).toContain("Comissão de 1%");
+    expect(html).toContain("R$ 1.667,12");
     expect(html).toContain("Outubro 2026 até dia 30");
     expect(html).toContain("124,1%");
     expect(html).toContain("48,0%");
@@ -67,10 +69,10 @@ describe("report.document.js", () => {
     expect(html).not.toContain("undefined");
     expect(html).not.toContain("NaN");
     expect(html).not.toContain("Análise de Devoluções");
+    expect(html).not.toContain("Participação nas Vendas Líquidas");
 
     expect((html.match(/class="rkpi rd-kpi/g) || []).length).toBe(4);
     expect((html.match(/class="rd-platform-card"/g) || []).length).toBe(8);
-    expect((html.match(/class="rd-share-row"/g) || []).length).toBe(8);
     expect((html.match(/Glamoor Festa/g) || []).length).toBe(1);
   });
 
@@ -89,11 +91,8 @@ describe("report.document.js", () => {
     expect(html).toContain("Glamoor Festa");
   });
 
-  it("mantém percentuais de participação e devolução coerentes", () => {
+  it("mantém percentuais de devolução coerentes", () => {
     const html = buildReportDocument({ monthLabel: "Novembro 2026", comparison, platforms });
-    expect(html).toContain("56,7%");
-    expect(html).toContain("19,1%");
-    expect(html).toContain("17,5%");
     expect(html).toContain("21,5%");
   });
 
