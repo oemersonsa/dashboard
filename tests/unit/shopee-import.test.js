@@ -44,16 +44,23 @@ describe("importação do painel de vendas da Shopee", () => {
     expect(guess("cancelled", second, "Produto Pago")).toBe(6);
   });
 
-  it("reconhece o painel no fluxo de planilhas, ignora o resumo e prefere Pedido Feito", () => {
+  it("reconhece o painel no fluxo de planilhas, ignora o resumo e prefere Produto Pago", () => {
     const summary = ["01/11/2026-30/11/2026", "68.016,25", "65.599,96", "213", "319,33", "77", "26.781,39", "28", "9.456,35"];
     const daily = ["01/11/2026", "2.056,21", "2.022,50", "7", "293,74", "1", "391,02", "0", "0,00"];
     const sheet = [headers, summary, [], headers, daily];
-    const result = findTable({ "Produto Pago": sheet, "Pedido Feito": sheet }, [{ key: "sh", name: "Shopee" }]);
-    expect(result.name).toBe("Pedido Feito");
+    const result = findTable({ "Pedido Feito": sheet, "Produto Pago": sheet }, [{ key: "sh", name: "Shopee" }]);
+    expect(result.name).toBe("Produto Pago");
     expect(result.marketplace).toBe("shopee");
     expect(result.platformKey).toBe("sh");
     expect(result.headerIndex).toBe(3);
     expect(result.headers).toEqual(headers);
     expect(result.matrix[result.headerIndex + 1]).toEqual(daily);
+  });
+
+  it("usa Pedido Feito quando é a única aba do arquivo", () => {
+    const daily = ["01/11/2026", "2.056,21", "2.022,50", "7", "293,74", "1", "391,02", "0", "0,00"];
+    const result = findTable({ "Pedido Feito": [headers, daily] }, [{ key: "sh", name: "Shopee" }]);
+    expect(result.name).toBe("Pedido Feito");
+    expect(result.marketplace).toBe("shopee");
   });
 });
