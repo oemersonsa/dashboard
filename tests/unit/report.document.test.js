@@ -50,7 +50,8 @@ describe("report.document.js", () => {
       monthLabel: "Novembro 2026",
       comparison,
       platforms,
-      brandName: "Glamoor Festa"
+      brandName: "Glamoor Festa",
+      exportedAt: new Date(2026, 11, 7)
     });
 
     expect(html).toContain("R$ 212.273,90");
@@ -58,20 +59,22 @@ describe("report.document.js", () => {
     expect(html).toContain("R$ 166.712,30");
     expect(html).toContain("658");
     expect(html).toContain("Glamoor Festa");
+    expect(html).toContain("Exportado em 07/12/2026");
     expect(html).toContain("Outubro 2026 até dia 30");
     expect(html).toContain("124,1%");
     expect(html).toContain("48,0%");
     expect(html).toContain("+73,5%");
     expect(html).not.toContain("undefined");
     expect(html).not.toContain("NaN");
+    expect(html).not.toContain("Análise de Devoluções");
 
     expect((html.match(/class="rkpi rd-kpi/g) || []).length).toBe(4);
     expect((html.match(/class="rd-platform-card"/g) || []).length).toBe(8);
     expect((html.match(/class="rd-share-row"/g) || []).length).toBe(8);
-    expect((html.match(/class="rd-return-row"/g) || []).length).toBe(8);
+    expect((html.match(/Glamoor Festa/g) || []).length).toBe(1);
   });
 
-  it("não agrupa Paraíso e ordena o ranking de devoluções pelo índice", () => {
+  it("não agrupa Paraíso e usa a identidade padrão sem marca informada", () => {
     const html = buildReportDocument({
       monthLabel: "Novembro 2026",
       comparison,
@@ -82,10 +85,6 @@ describe("report.document.js", () => {
     expect(html).toContain("Mercado Livre (Paraíso)");
     expect(html).toContain("Shopee (Paraíso)");
     expect(html).toContain("Mercado Livre</span>");
-    const firstReturn = html.slice(html.indexOf('class="rd-return-list"'));
-    expect(firstReturn.indexOf("TikTok")).toBeLessThan(firstReturn.indexOf("Magalu"));
-    expect(html).toContain("Maior índice de devolução");
-    expect(html).toContain("TikTok · 40,6%");
     // Sem marca informada, usa a identidade padrão.
     expect(html).toContain("Glamoor Festa");
   });
@@ -96,7 +95,6 @@ describe("report.document.js", () => {
     expect(html).toContain("19,1%");
     expect(html).toContain("17,5%");
     expect(html).toContain("21,5%");
-    expect(html).toContain("40,6%");
   });
 
   it("clareia cores escuras para permanecerem visíveis no fundo do documento", () => {

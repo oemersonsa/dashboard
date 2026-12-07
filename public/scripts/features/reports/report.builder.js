@@ -3,7 +3,7 @@ import { slugify } from "../../core/format.js";
 import { openModal } from "../../ui/modal.js";
 import { getComparisonPeriod } from "../sales/sales.calc.js";
 import { getCachedAccountProfile } from "../account/account.ui.js";
-import { buildReportDocument } from "./report.document.js";
+import { buildReportDocument, formatExportDate } from "./report.document.js";
 import { exportReportCsv, exportReportXlsx } from "./report.export.js";
 import { toastSuccess, toastError } from "../../ui/toast.js";
 import { loadImageExporter } from "../../core/libraries.js";
@@ -18,7 +18,8 @@ export function openReport() {
   const month = state.currentMonth;
   const monthLabel = getPeriodLabel(month);
   const comparison = getComparisonPeriod(month);
-  const brandName = getCachedAccountProfile()?.displayName || "";
+  const profile = getCachedAccountProfile();
+  const brandName = profile?.displayName || state.auth?.username || "";
 
   const documentHtml = buildReportDocument({
     monthLabel,
@@ -73,6 +74,9 @@ export async function exportReportPNG() {
   clone.removeAttribute("id");
   clone.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
   clone.classList.add("report-doc--export");
+
+  const exportDate = clone.querySelector("[data-report-export-date]");
+  if (exportDate) exportDate.textContent = `Exportado em ${formatExportDate(new Date())}`;
   Object.assign(clone.style, {
     width: "1080px",
     maxWidth: "none",

@@ -157,6 +157,18 @@
   opacity: 0.85;
 }
 
+.report-doc .rd-brand-date {
+  display: block;
+  margin-top: 8px;
+  color: var(--rd-muted);
+  font-family: "Segoe UI Variable Display", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
 .report-doc .rd-header-period {
   display: flex;
   align-items: center;
@@ -623,147 +635,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ─── F. Devoluções ─── */
-.report-doc .rd-panel-icon--danger {
-  color: #ff8099;
-  background: rgba(255, 91, 120, 0.14);
-}
-
-.report-doc .rd-return-summary {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 13px;
-  margin-bottom: 16px;
-}
-
-.report-doc .rd-return-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 13px 16px;
-  background: #1b2a39;
-  border: 1px solid rgba(126, 163, 199, 0.14);
-  border-radius: 12px;
-}
-
-.report-doc .rd-return-tile span {
-  color: var(--rd-muted);
-  font-size: 12px;
-  line-height: 1.3;
-}
-
-.report-doc .rd-return-tile strong {
-  color: #ffffff;
-  font-size: 23px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.2;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.report-doc .rd-return-tile.is-negative strong {
-  color: var(--rd-red);
-}
-
-.report-doc .rd-return-tile.is-top strong {
-  font-size: 17px;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.report-doc .rd-return-list {
-  display: flex;
-  flex-direction: column;
-}
-
-.report-doc .rd-return-row {
-  display: grid;
-  grid-template-columns: 26px 190px minmax(0, 1fr) 112px 56px;
-  align-items: center;
-  gap: 12px;
-  min-height: 38px;
-  border-top: 1px solid rgba(140, 175, 210, 0.1);
-}
-
-.report-doc .rd-return-row:first-child {
-  border-top: none;
-}
-
-.report-doc .rd-rank {
-  color: #73869b;
-  font-size: 11px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.report-doc .rd-return-platform {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.report-doc .rd-picon--sm {
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
-}
-
-.report-doc .rd-picon--sm .platform-icon {
-  border-radius: 7px;
-}
-
-.report-doc .rd-return-name {
-  color: #dce6f1;
-  font-size: 13px;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-
-.report-doc .rd-return-track {
-  height: 8px;
-  overflow: hidden;
-  background: #2A3544;
-  border-radius: 999px;
-}
-
-.report-doc .rd-return-fill {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, #f04763 0%, #ff5b78 100%);
-  border-radius: 999px;
-}
-
-.report-doc .rd-return-value {
-  color: #ff8aa0;
-  font-size: 13px;
-  font-weight: 600;
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.report-doc .rd-return-value.is-empty {
-  color: #74879d;
-  font-weight: 500;
-}
-
-.report-doc .rd-return-rate {
-  color: #aebfd1;
-  font-size: 12px;
-  font-weight: 600;
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
 /* ─── Rodapé ─── */
 .report-doc .rd-footer {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  align-items: center;
-  gap: 24px;
+  display: block;
 }
 
 .report-doc .rd-note {
@@ -807,18 +681,6 @@
   line-height: 1.5;
 }
 
-.report-doc .rd-brand--footer {
-  padding: 0;
-}
-
-.report-doc .rd-brand--footer .rd-brand-name {
-  font-size: 34px;
-}
-
-.report-doc .rd-brand--footer .rd-brand-rule {
-  opacity: 0.75;
-}
-
 /* ─── Estado vazio ─── */
 .report-doc .rd-empty {
   padding: 18px;
@@ -858,19 +720,6 @@
     grid-template-columns: 160px minmax(0, 1fr) 62px;
     gap: 12px;
   }
-
-  .report-doc .rd-return-row {
-    grid-template-columns: 24px minmax(120px, 165px) minmax(0, 1fr) 104px 52px;
-    gap: 10px;
-  }
-
-  .report-doc .rd-footer {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .report-doc .rd-brand--footer {
-    text-align: left;
-  }
 }
 
 @container report (max-width: 640px) {
@@ -901,8 +750,7 @@
   }
 
   .report-doc .rd-kpis,
-  .report-doc .rd-platform-grid,
-  .report-doc .rd-return-summary {
+  .report-doc .rd-platform-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -949,22 +797,5 @@
 
   .report-doc .rd-share-name {
     font-size: 12.5px;
-  }
-
-  .report-doc .rd-return-row {
-    grid-template-columns: 22px minmax(0, 1fr) 84px 46px;
-    gap: 8px;
-  }
-
-  .report-doc .rd-return-track {
-    display: none;
-  }
-
-  .report-doc .rd-return-value {
-    font-size: 12px;
-  }
-
-  .report-doc .rd-footer {
-    gap: 18px;
   }
 }

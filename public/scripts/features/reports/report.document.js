@@ -88,8 +88,19 @@ function platformTile(platform, extraClass = "") {
   return `<span class="rd-picon ${free ? "rd-picon--free" : ""} ${extraClass}">${platformIcon(platform)}</span>`;
 }
 
-function brandMark(brandName, modifier = "") {
-  return `<div class="rd-brand ${modifier}"><span class="rd-brand-name">${escapeHtml(brandName)}</span><span class="rd-brand-rule"></span></div>`;
+export function formatExportDate(date = new Date()) {
+  const value = date instanceof Date ? date : new Date(date);
+  if (!Number.isFinite(value.getTime())) return "";
+  return value.toLocaleDateString("pt-BR");
+}
+
+function headerIdentity(brandName, exportedAt) {
+  return `
+    <div class="rd-brand rd-brand--header">
+      <span class="rd-brand-name">${escapeHtml(brandName)}</span>
+      <span class="rd-brand-rule"></span>
+      <span class="rd-brand-date" data-report-export-date>Exportado em ${escapeHtml(formatExportDate(exportedAt))}</span>
+    </div>`;
 }
 
 function emptyState(message) {
@@ -103,8 +114,9 @@ function emptyState(message) {
  * @param {object} input.comparison  Retorno de getComparisonPeriod().
  * @param {Array}  input.platforms   state.platforms (todas as operações).
  * @param {string} input.brandName   Nome de exibição da conta.
+ * @param {Date}   [input.exportedAt] Data de exportação exibida no cabeçalho.
  */
-export function buildReportDocument({ monthLabel, comparison, platforms = [], brandName = "" }) {
+export function buildReportDocument({ monthLabel, comparison, platforms = [], brandName = "", exportedAt = new Date() }) {
   const current = comparison?.currentTotals || {
     sales: {}, ret: {}, ordersByPlatform: {}, gross: 0, totalRet: 0, net: 0, orders: 0
   };
@@ -264,70 +276,16 @@ export function buildReportDocument({ monthLabel, comparison, platforms = [], br
       ${shareRows ? `<div class="rd-share-list">${shareRows}</div>` : emptyState("Sem vendas líquidas para distribuir neste período.")}
     </section>`;
 
-  /* ═══ F. Análise de devoluções ═══ */
-  const returnRowsData = active.map((p) => {
-    const sales = salesOf(current, p.key);
-    const refund = returnsOf(current, p.key);
-    const rate = sales > 0 ? (refund / sales) * 100 : 0;
-    return { platform: p, sales, refund, rate };
-  }).sort((a, b) => b.rate - a.rate || b.refund - a.refund);
-
-  const maxRate = returnRowsData.reduce((max, row) => Math.max(max, row.rate), 0);
-  const topReturn = returnRowsData.find((row) => row.refund > 0) || null;
-
-  const returnRows = returnRowsData.map((row, index) => {
-    const width = maxRate > 0 ? (row.rate / maxRate) * 100 : 0;
-    return `
-      <div class="rd-return-row">
-        <span class="rd-rank">${String(index + 1).padStart(2, "0")}</span>
-        <span class="rd-return-platform">
-          ${platformTile(row.platform, "rd-picon--sm")}
-          <span class="rd-return-name">${escapeHtml(row.platform.name)}</span>
-        </span>
-        <div class="rd-return-track"><span class="rd-return-fill" style="width:${width.toFixed(2)}%"></span></div>
-        <span class="rd-return-value ${row.refund > 0 ? "" : "is-empty"}">${row.refund > 0 ? R(row.refund) : "-"}</span>
-        <span class="rd-return-rate">${row.sales > 0 ? pct(row.rate) : "-"}</span>
-      </div>`;
-  }).join("");
-
-  const returnsSection = `
-    <section class="rd-panel" aria-labelledby="rdReturnsTitle">
-      <header class="rd-panel-head">
-        <span class="rd-panel-icon rd-panel-icon--danger">${icon("returns")}</span>
-        <h2 class="rd-panel-title" id="rdReturnsTitle">Análise de Devoluções</h2>
-        <span class="rd-panel-line"></span>
-      </header>
-      <div class="rd-return-summary">
-        <div class="rd-return-tile is-negative">
-          <span>Total devolvido</span>
-          <strong>${R(totalReturns)}</strong>
-        </div>
-        <div class="rd-return-tile">
-          <span>Devoluções sobre vendas brutas</span>
-          <strong>${pct(returnRate)}</strong>
-        </div>
-        <div class="rd-return-tile is-top">
-          <span>Maior índice de devolução</span>
-          <strong>${topReturn ? `${escapeHtml(topReturn.platform.name)} · ${pct(topReturn.rate)}` : "-"}</strong>
-        </div>
-      </div>
-      ${returnRows ? `<div class="rd-return-list">${returnRows}</div>` : emptyState("Sem devoluções registradas neste período.")}
-    </section>`;
-
   /* ═══ Rodapé / observações ═══ */
-  const compareNote = previous
-    ? ` O comparativo usa ${escapeHtml(previousPeriodLabel)}.`
-    : "";
   const footer = `
     <footer class="rd-footer">
       <div class="rd-note">
         <span class="rd-note-icon">${icon("info")}</span>
         <div>
           <strong>Observações</strong>
-          <p>Os dados apresentados referem-se ao período de ${escapeHtml(label)} e consideram as vendas após devoluções.${compareNote} Percentuais de devolução são calculados sobre as vendas brutas.</p>
+          <p>Os dados apresentados referem-se ao período de ${escapeHtml(label)} e consideram as vendas após devoluções.</p>
         </div>
       </div>
-      ${brandMark(brand, "rd-brand--footer")}
     </footer>`;
 
   return `
@@ -336,7 +294,7 @@ export function buildReportDocument({ monthLabel, comparison, platforms = [], br
         <header class="rd-header">
           <div class="rd-header-top">
             <h1 class="rd-title">Relatório de Vendas</h1>
-            ${brandMark(brand, "rd-brand--header")}
+            ${headerIdentity(brand, exportedAt)}
           </div>
           <div class="rd-header-period">
             <span class="rd-period">${escapeHtml(label)}</span>
@@ -347,7 +305,6 @@ export function buildReportDocument({ monthLabel, comparison, platforms = [], br
         ${platformsSection}
         ${compareSection}
         ${shareSection}
-        ${returnsSection}
         ${footer}
       </div>
     </article>`;
