@@ -2134,7 +2134,7 @@ body.dark-theme .sidebar-kanri-icon,body.dark-theme .kanri-app-icon { filter:hue
 .kpi-row .kpi-card { max-width:none; min-height:0; padding:18px; background:var(--surface); border:1px solid var(--border); border-radius:12px; box-shadow:none; gap:13px; display:flex; flex-direction:row; align-items:center; text-align:left; animation:none; }
 .kpi-row .kpi-body { width:100%; }
 .kpi-card:hover { transform:none; }
-.kpi-row .kpi-card--net { grid-column:1; grid-row:1 / span 3; flex-direction:column; align-items:flex-start; justify-content:center; }
+.kpi-row .kpi-card--net { grid-column:1; grid-row:1 / span 3; flex-direction:column; align-items:center; text-align:center; justify-content:center; }
 .kpi-card--volume { grid-column:2; grid-row:1; }
 .kpi-card--returns { grid-column:2; grid-row:2; }
 .kpi-card--ticket { grid-column:2; grid-row:3; }
@@ -2143,7 +2143,7 @@ body.dark-theme .sidebar-kanri-icon,body.dark-theme .kanri-app-icon { filter:hue
 .kpi-card--net > .metric-icon { display:none; }
 .kpi-row .kpi-label { font-size:13px; margin-bottom:6px; color:var(--muted-2); }
 .kpi-row .kpi-value { font-size:23px; letter-spacing:-.65px; font-weight:700; color:var(--text); }
-.kpi-row .kpi-card--net .kpi-label { font-size:clamp(19px,1.5vw,23px); line-height:1.35; margin-bottom:14px; }
+.kpi-row .kpi-card--net .kpi-label { font-size:clamp(19px,1.5vw,23px); line-height:1.35; margin-bottom:14px; justify-content:center; text-align:center; }
 .kpi-row .kpi-card--net .kpi-value { font-size:clamp(40px,4.4vw,64px); letter-spacing:-1.5px; line-height:1.05; }
 .kpi-row .kpi-change,.kpi-row .kpi-change span { font-size:12px; margin-top:8px; }
 .kpi-row .kpi-card--net .kpi-change,
