@@ -120,8 +120,7 @@
   .kpi-group-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
   .kpi-row .kpi-card { min-height:118px; padding:16px; gap:10px; }
   .kpi-row .kpi-card--net { grid-column:1/-1; grid-row:1; min-height:140px; }
-  .kpi-card--gross { grid-column:1; grid-row:2; }
-  .kpi-card--returns { grid-column:2; grid-row:2; }
+  .kpi-card--returns { grid-column:1/-1; grid-row:2; }
   .kpi-card--volume { grid-column:1; grid-row:3; }
   .kpi-card--ticket { grid-column:2; grid-row:3; }
   .kpi-card--net .kpi-value { font-size:34px; letter-spacing:-1px; }

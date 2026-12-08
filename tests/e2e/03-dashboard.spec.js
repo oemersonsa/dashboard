@@ -75,6 +75,35 @@ test.describe("Dashboard", () => {
     await expect(panel.locator("#analyticsKpis")).toContainText("5.000,00");
   });
 
+  test("análise de vendas oferece período por ano e soma todos os dias do ano", async ({ page }) => {
+    await page.clock.install({ time: new Date(2026, 11, 31, 12) });
+    await page.evaluate(async () => {
+      const app = window.dashboard;
+      await app.ensureHistory();
+      app.state.platforms = [{ key: "ml", name: "Mercado Livre", icon: "ML", color: "#ffe500" }];
+      app.state.db = {
+        "2026-Janeiro": { days: [{ d: "01/01", ml: 1000, orders_ml: 10 }], returns: {} },
+        "2026-Junho": { days: [{ d: "01/06", ml: 2000, orders_ml: 20 }], returns: {} },
+        "2025-Janeiro": { days: [{ d: "01/01", ml: 500, orders_ml: 5 }], returns: {} }
+      };
+      app.state.periods = Object.keys(app.state.db);
+      app.state.currentMonth = "2026-Janeiro";
+      app.state.activeTab = "analytics";
+      app.setActiveScreen("dashboard");
+      app.renderScreen();
+    });
+    const panel = page.locator("#dashboard-panel-analytics");
+    await expect(panel.locator("#analyticsRangeYears option")).toHaveCount(2);
+    await panel.locator("#analyticsRangePicker").click();
+    await page.locator(".mp-popover .mp-extra").filter({ hasText: "Ano 2026" }).click();
+    await expect(panel.locator("#analyticsRange")).toHaveValue("year-2026");
+    await expect(panel.locator("#analyticsPeriodLabel")).toContainText("01/01/2026");
+    await expect(panel.locator("#analyticsPeriodLabel")).toContainText("31/12/2026");
+    await expect(panel.locator("#analyticsKpis")).toContainText("3.000,00");
+    await expect(panel.locator("#analyticsKpis")).toContainText("500,0%");
+    await expect(panel.locator("#analyticsBreakdownTable tbody tr")).toHaveCount(12);
+  });
+
   test("análise de vendas mostra totais por plataforma e aceita mês de comparação", async ({ page }) => {
     await page.setViewportSize({ width: 1586, height: 1000 });
     await page.evaluate(async () => {
@@ -164,6 +193,45 @@ test.describe("Dashboard", () => {
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 
+  test("análise de vendas alterna o desempenho entre lista e grade", async ({ page }) => {
+    await page.setViewportSize({ width: 1586, height: 1000 });
+    await page.evaluate(async () => {
+      const app = window.dashboard;
+      await app.ensureHistory();
+      app.state.platforms = [
+        { key: "ml", name: "Mercado Livre", icon: "ML", color: "#ffe500" },
+        { key: "sh", name: "Shopee", icon: "SH", color: "#ff5722" }
+      ];
+      app.state.db = {
+        "2026-Setembro": { days: [{ d: "01/09", ml: 1000, sh: 500, orders_ml: 10, orders_sh: 5 }], returns: {} },
+        "2026-Outubro": { days: [{ d: "01/10", ml: 1500, sh: 250, orders_ml: 15, orders_sh: 3 }], returns: {} }
+      };
+      app.state.currentMonth = "2026-Outubro";
+      app.state.activeTab = "analytics";
+      app.setActiveScreen("dashboard");
+      app.renderScreen();
+    });
+    const panel = page.locator("#dashboard-panel-analytics");
+    await expect(panel.locator("#analyticsPlatformTableWrap")).toBeVisible();
+    await expect(panel.locator("#analyticsPlatformGridWrap")).toBeHidden();
+    await panel.locator('[data-analytics-platform-view="grid"]').click();
+    await expect(panel.locator("#analyticsPlatformGridWrap")).toBeVisible();
+    await expect(panel.locator("#analyticsPlatformTableWrap")).toBeHidden();
+    await expect(panel.locator("#analyticsPlatformGrid .sales-analytics-grid-platform")).toHaveCount(2);
+    await expect(panel.locator("#analyticsPlatformGrid")).toContainText("Mercado Livre");
+    await expect(panel.locator("#analyticsPlatformGrid")).toContainText("R$ 1.500,00");
+    await expect(panel.locator("#analyticsPlatformGrid")).toContainText("↑ 50,0%");
+    await expect(panel.locator("#analyticsPlatformGrid")).toContainText("↓ 50,0%");
+    await panel.locator('#analyticsPlatformGrid [data-analytics-platform="sh"]').click();
+    await expect(panel.locator("#analyticsPlatform")).toHaveValue("sh");
+    await expect(panel.locator("#analyticsPlatformGrid .sales-analytics-grid-platform.is-selected")).toContainText("Shopee");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await panel.locator('[data-analytics-platform-view="list"]').click();
+    await expect(panel.locator("#analyticsPlatformTableWrap")).toBeVisible();
+    await expect(panel.locator("#analyticsPlatformGridWrap")).toBeHidden();
+  });
+
   test("navega pelo menu com teclado em uma tela pequena", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.locator("#dashboardSidebar")).toBeHidden();
@@ -182,7 +250,31 @@ test.describe("Dashboard", () => {
   test("navegação hub → dashboard", async ({ page }) => {
     await page.click('[data-nav="dashboard"]');
     await page.waitForFunction(() => !document.getElementById("dashboardScreen").hidden);
-    await expect(page.locator("#kpiRow .kpi-card")).toHaveCount(5);
+    await expect(page.locator("#kpiRow .kpi-card")).toHaveCount(4);
+  });
+
+  test("página inicial permite escolher o mês do resumo", async ({ page }) => {
+    await page.evaluate(async () => {
+      const app = window.dashboard;
+      app.state.platforms = [{ key: "ml", name: "Mercado Livre", icon: "ML", color: "#ffe500" }];
+      app.state.db = {
+        "2026-Outubro": { days: [{ d: "01/10", ml: 1000, orders_ml: 10 }], returns: {} },
+        "2026-Setembro": { days: [{ d: "01/09", ml: 2500, orders_ml: 25 }], returns: {} }
+      };
+      app.state.periods = Object.keys(app.state.db);
+      app.state.currentMonth = "2026-Outubro";
+      await app.saveNow();
+      app.setActiveScreen("hub");
+      app.renderScreen();
+    });
+    const hub = page.locator("#hubScreen");
+    await expect(hub.locator("#hubPeriodSelectPicker")).toContainText("Outubro 2026");
+    await expect(hub.locator(".hub-month-metric").first()).toContainText("R$ 1.000");
+    await hub.locator("#hubPeriodSelectPicker").click();
+    await page.locator('.mp-popover button[data-mp-month="Setembro"]').click();
+    await expect(hub.locator("#hubPeriodSelectPicker")).toContainText("Setembro 2026");
+    await expect(hub.locator(".hub-month-metric").first()).toContainText("R$ 2.500");
+    expect(await page.evaluate(() => window.dashboard.state.currentMonth)).toBe("2026-Setembro");
   });
 
   test("lançar venda atualiza KPI", async ({ page }) => {
@@ -197,7 +289,7 @@ test.describe("Dashboard", () => {
     await page.click("#registerSaleButton");
 
     await page.click('[data-dashboard-tab="overview"]');
-    const kpi = page.locator("#kpiRow .kpi-card--gross");
+    const kpi = page.locator("#kpiRow .kpi-card--net");
     await expect(kpi).toContainText("1.000", { timeout: 10000 });
   });
 
@@ -215,6 +307,53 @@ test.describe("Dashboard", () => {
     await expect(progress).toHaveAttribute("aria-valuenow", "0.0");
     await expect(page.locator("#goalAlertBanner")).toContainText("Realizado");
     await expect(page.locator("#goalAlertBanner")).toContainText("Projeção");
+  });
+
+  test("visão geral contextualiza a comparação e resume vendas, devoluções e projeção", async ({ page }) => {
+    await page.setViewportSize({ width: 1586, height: 1000 });
+    await page.evaluate(async () => {
+      const app = window.dashboard;
+      await app.ensureHistory();
+      app.state.platforms = [
+        { key: "ml", name: "Mercado Livre", icon: "ML", color: "#ffe500" },
+        { key: "sh", name: "Shopee", icon: "SH", color: "#ff5722" }
+      ];
+      app.state.db = {
+        "2026-Novembro": { days: [{ d: "01/11", ml: 1000, sh: 500, orders_ml: 10, orders_sh: 5 }], returns: { ml: 100 } },
+        "2026-Dezembro": { days: [{ d: "01/12", ml: 1500, sh: 750, orders_ml: 15, orders_sh: 8 }], returns: {} }
+      };
+      app.state.periods = ["2026-Novembro", "2026-Dezembro"];
+      app.state.currentMonth = "2026-Dezembro";
+      app.state.goals = { "2026-Dezembro": { target: 100000 } };
+      app.state.activeTab = "overview";
+      app.setActiveScreen("dashboard");
+      app.renderScreen();
+    });
+
+    const kpi = page.locator("#kpiRow");
+    await expect(kpi.locator(".kpi-card--net .kpi-change")).toContainText("vs. nov/26");
+    await expect(kpi.locator(".kpi-card--volume .kpi-change")).toContainText("vs. nov/26");
+    await expect(kpi.locator(".kpi-card--ticket .kpi-change")).toContainText("vs. nov/26");
+    await expect(kpi.locator(".kpi-card--returns .kpi-change")).toContainText("✓ Nenhuma no período");
+    await expect(kpi.locator(".kpi-card--returns .kpi-change .up")).toHaveCount(1);
+    await expect(kpi.locator(".kpi-card--gross")).toHaveCount(0);
+    await expect(kpi.locator(".kpi-card--net .kpi-support")).toContainText("Vendas brutas R$ 2.250,00");
+    await expect(kpi.locator(".kpi-card--net .kpi-support")).toContainText("devoluções R$ 0,00");
+
+    const goal = page.locator("#goalAlertBanner .goal-projection");
+    await expect(goal).toBeVisible();
+    await expect(goal).toContainText("Projeção: R$");
+    await expect(goal.locator(".goal-projection-label .app-icon")).toHaveCount(1);
+
+    await page.evaluate(() => {
+      const app = window.dashboard;
+      app.state.db["2025-Dezembro"] = { days: [{ d: "01/12", ml: 800, orders_ml: 8 }], returns: {} };
+      app.state.db["2026-Janeiro"] = { days: [{ d: "01/01", ml: 100, orders_ml: 1 }], returns: {} };
+      app.state.periods = ["2025-Dezembro", "2026-Janeiro", ...app.state.periods];
+      app.state.currentMonth = "2026-Janeiro";
+      app.renderAll();
+    });
+    await expect(kpi.locator(".kpi-card--net .kpi-change")).toContainText("vs. dez/25");
   });
 
   test("projeção usa histórico por plataforma e mantém devoluções abertas até o dia 9 seguinte", async ({ page }) => {
@@ -262,7 +401,7 @@ test.describe("Dashboard", () => {
     expect(expected.labels.at(-1)).toBe("09/11");
     await page.screenshot({ path: "output/design/projection-history-desktop.png", fullPage: true, animations: "disabled" });
     await page.click('.sidebar-item[data-dashboard-tab="overview"]');
-    await expect(page.locator("#goalAlertBanner .goal-status-chip")).toContainText(expected.net);
+    await expect(page.locator("#goalAlertBanner .goal-projection")).toContainText(expected.net);
     await page.click('.sidebar-item[data-dashboard-tab="projection"]');
     await page.setViewportSize({ width: 390, height: 844 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -322,7 +461,7 @@ test.describe("Dashboard", () => {
     await page.click('.sidebar-item[data-dashboard-tab="overview"]');
     await page.evaluate(() => window.dashboard.saveNow());
     await page.reload();
-    await expect(page.locator("#goalAlertBanner .goal-status-chip")).toContainText(forecast);
+    await expect(page.locator("#goalAlertBanner .goal-projection")).toContainText(forecast);
     await expect.poll(() => page.evaluate(() => Object.keys(window.dashboard.state.db).length)).toBe(7);
   });
 
@@ -618,7 +757,7 @@ test.describe("Dashboard", () => {
     expect(await page.evaluate(() => Object.keys(window.dashboard.state.db).length)).toBeLessThan(5);
     await page.selectOption("#dashboardPeriodSelect", "2026-Janeiro");
     await expect.poll(() => page.evaluate(() => window.dashboard.state.currentMonth)).toBe("2026-Janeiro");
-    await expect(page.locator("#kpiRow .kpi-card--gross")).toContainText("100");
+    await expect(page.locator("#kpiRow .kpi-card--net")).toContainText("100");
     await openBackups(page);
     const download = page.waitForEvent("download"); await page.click("#sidebarExportBackupButton");
     const file = await download; const payload = JSON.parse(await readFile(await file.path(), "utf8"));

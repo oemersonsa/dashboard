@@ -44,7 +44,10 @@ export function renderTrackingAlerts() {
       <div class="goal-progress-track" role="progressbar" aria-label="Progresso da meta de vendas após devoluções" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, Math.max(0, p.percent)).toFixed(1)}"><div class="goal-progress-fill" style="width:${progressWidth}%"></div></div>
       <div class="goal-progress-stat"><span>Realizado</span><strong>${R(p.realized)}</strong></div>
       <div class="goal-progress-stat"><span>Faltam</span><strong>${R(p.remaining)}</strong></div>
-      <span class="goal-status-chip" style="color:${colorVar}"><i></i>${statusCopy}<small>Projeção: ${R(p.projected)}</small></span>
+      <div class="goal-projection" style="--goal-projection-color:${colorVar}">
+        <span class="goal-projection-label">${appIcon("trend")}${statusCopy}</span>
+        <strong>Projeção: ${R(p.projected)}</strong>
+      </div>
     </div>`);
   } else {
     alerts.push(`<div class="goal-progress-alert"><div class="goal-progress-heading"><strong>${appIcon("target")}Meta mensal de vendas</strong></div><p class="goal-empty">Defina uma meta de vendas após devoluções para acompanhar seu progresso.</p><button class="btn btn-secondary" data-dashboard-open="projection" type="button">Definir meta</button></div>`);
@@ -112,6 +115,8 @@ function renderKPIs() {
       : `Mês completo · comparação com ${getPeriodLabel(pn)}`
     : `Período selecionado · ${getPeriodLabel(state.currentMonth)}`;
   const selected = parsePeriodKey(state.currentMonth);
+  const previousMonthDate = new Date(selected.year, ALL_MONTHS.indexOf(selected.month) - 1, 1);
+  const comparisonLabel = `${ALL_MONTHS[previousMonthDate.getMonth()].slice(0, 3).toLowerCase()}/${String(previousMonthDate.getFullYear()).slice(-2)}`;
   const today = new Date();
   const isCurrentPeriod = selected.year === today.getFullYear() && ALL_MONTHS.indexOf(selected.month) === today.getMonth();
   const elapsedDays = selected.year < today.getFullYear() || (selected.year === today.getFullYear() && ALL_MONTHS.indexOf(selected.month) < today.getMonth())
@@ -137,9 +142,12 @@ function renderKPIs() {
   const el = document.getElementById("kpiRow");
   if (!el) return;
 
-  const metric = (name, current, previous, icon, color, cls, context = "", reverse = false, count = false) => {
+  const metric = (name, current, previous, icon, color, cls, options = {}) => {
+    const { context = "", reverse = false, count = false, customChange = "", support = "" } = options;
     const detailFormat = count ? value => Number(value).toLocaleString("pt-BR") : R;
-    const change = pt ? varH(current, previous, reverse) : "Sem mês anterior";
+    const change = customChange || (pt
+      ? `${varH(current, previous, reverse)} <span class="kpi-change-context">vs. ${comparisonLabel}</span>`
+      : "Sem mês anterior");
     const id = `${cls}-comparison`;
     const difference = current - previous;
     const windowLabel = pt && c.cutoffDay ? `Dias 1–${c.cutoffDay} de cada mês` : "Mês completo";
@@ -157,14 +165,25 @@ function renderKPIs() {
       ${context ? `<p>${escapeHtml(context)}</p>` : ""}
       ${allocatedReturns ? "<p>Ajustes manuais mensais proporcionais às vendas; devoluções e cancelamentos da API pela data original da venda.</p>" : ""}
     </div>`;
-    return `<article class="kpi-card ${cls}" tabindex="0" aria-describedby="${id}"><span class="metric-icon ${color}">${appIcon(icon)}</span><div class="kpi-body"><div class="kpi-label">${name}</div><strong class="kpi-value">${count ? detailFormat(current) : R(current)}</strong><div class="kpi-change">${change}</div></div>${tooltip}</article>`;
+    return `<article class="kpi-card ${cls}" tabindex="0" aria-describedby="${id}"><span class="metric-icon ${color}">${appIcon(icon)}</span><div class="kpi-body"><div class="kpi-label">${name}</div><strong class="kpi-value">${count ? detailFormat(current) : R(current)}</strong><div class="kpi-change">${change}</div>${support ? `<div class="kpi-support">${support}</div>` : ""}</div>${tooltip}</article>`;
   };
+  const returnsChange = t.totalRet === 0
+    ? '<span class="up kpi-returns-none">✓ Nenhuma no período</span>'
+    : "";
   el.innerHTML = [
-    metric("Pedidos", t.orders, pt?.orders, "orders", "blue", "kpi-card--volume", "", false, true),
-    metric("Vendas brutas", t.gross, pt?.gross, "money", "green", "kpi-card--gross", "Soma das vendas antes das devoluções"),
-    metric("Devoluções e cancelamentos", t.totalRet, pt?.totalRet, "returns", "red", "kpi-card--returns", "Valores importados por dia mais os ajustes manuais do mês", true),
-    metric("Vendas após devoluções e cancelamentos", t.net, pt?.net, "report", "blue", "kpi-card--net", "Bruto menos devoluções e cancelamentos. Não desconta taxas ou custos"),
-    metric("Ticket médio", t.orders > 0 ? t.gross / t.orders : 0, pt?.orders > 0 ? pt.gross / pt.orders : 0, "ticket", "purple", "kpi-card--ticket", "Vendas brutas divididas pelo número de pedidos")
+    metric("Pedidos", t.orders, pt?.orders, "orders", "blue", "kpi-card--volume", { count: true }),
+    metric("Devoluções e cancelamentos", t.totalRet, pt?.totalRet, "returns", "red", "kpi-card--returns", {
+      context: "Valores importados por dia mais os ajustes manuais do mês",
+      reverse: true,
+      customChange: returnsChange
+    }),
+    metric("Vendas após devoluções e cancelamentos", t.net, pt?.net, "report", "blue", "kpi-card--net", {
+      context: "Bruto menos devoluções e cancelamentos. Não desconta taxas ou custos",
+      support: `Vendas brutas ${R(t.gross)} - devoluções ${R(t.totalRet)}`
+    }),
+    metric("Ticket médio", t.orders > 0 ? t.gross / t.orders : 0, pt?.orders > 0 ? pt.gross / pt.orders : 0, "ticket", "purple", "kpi-card--ticket", {
+      context: "Vendas brutas divididas pelo número de pedidos"
+    })
   ].join("");
 }
 

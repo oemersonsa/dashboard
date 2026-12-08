@@ -6,12 +6,14 @@ import {
   daysBetween,
   formatDate,
   getAnalyticsData,
+  isYearPreset,
   isoDate,
   parseDateInput,
   percentChange,
   rangeForMonth,
   rangeForPreset,
-  resolveGranularity
+  resolveGranularity,
+  yearPresetValue
 } from "../../public/scripts/features/sales/sales.analytics.calc.js";
 import { state } from "../../public/scripts/core/state.js";
 
@@ -99,6 +101,30 @@ describe("sales.analytics.calc.js", () => {
       const range = rangeForPreset("custom", { now: new Date(2026, 4, 20) });
       expect(range.days).toBe(30);
       expect(range.preset).toBe("custom");
+    });
+
+    it("usa o ano inteiro e limita o ano em andamento até hoje", () => {
+      const full = rangeForPreset("year-2025", { now: NOW });
+      expect(isoDate(full.from)).toBe("2025-01-01");
+      expect(isoDate(full.to)).toBe("2025-12-31");
+      expect(full.days).toBe(365);
+      expect(full.preset).toBe("year-2025");
+
+      const leap = rangeForPreset("year-2024", { now: NOW });
+      expect(leap.days).toBe(366);
+      expect(isoDate(leap.to)).toBe("2024-12-31");
+
+      const current = rangeForPreset("year-2026", { now: new Date(2026, 4, 20) });
+      expect(isoDate(current.from)).toBe("2026-01-01");
+      expect(isoDate(current.to)).toBe("2026-05-20");
+      expect(current.days).toBe(140);
+    });
+
+    it("identifica presets de ano", () => {
+      expect(isYearPreset("year-2026")).toBe(true);
+      expect(isYearPreset("2026")).toBe(false);
+      expect(isYearPreset("month")).toBe(false);
+      expect(yearPresetValue(2026)).toBe("year-2026");
     });
   });
 
@@ -222,6 +248,22 @@ describe("sales.analytics.calc.js", () => {
       expect(isoDate(range.from)).toBe("2026-01-01");
       expect(isoDate(range.to)).toBe("2026-01-10");
       expect(range.days).toBe(10);
+    });
+
+    it("soma todos os dias do ano e compara com o mesmo ano anterior", () => {
+      state.db["2025-Janeiro"] = {
+        days: [{ d: "01/01", ml: 40, orders_ml: 1 }],
+        returns: {}
+      };
+      const data = analytics({ preset: "year-2026", currentMonth: "2026-Janeiro" });
+      expect(isoDate(data.range.from)).toBe("2026-01-01");
+      expect(isoDate(data.range.to)).toBe("2026-12-31");
+      expect(data.current.buckets.length).toBe(12);
+      expect(data.current.totals.gross).toBe(750);
+      expect(isoDate(data.previousRange.from)).toBe("2025-01-01");
+      expect(isoDate(data.previousRange.to)).toBe("2025-12-31");
+      expect(data.previous.totals.gross).toBe(40);
+      expect(data.hasPreviousData).toBe(true);
     });
   });
 

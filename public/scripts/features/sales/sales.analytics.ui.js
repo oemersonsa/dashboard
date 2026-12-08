@@ -8,7 +8,7 @@
    - participação, desempenho por plataforma e detalhamento.
    ═══════════════════════════════════════════════════════════════ */
 
-import { state, getAvailablePeriods, getPeriodLabel } from "../../core/state.js";
+import { state, getAvailablePeriods, getPeriodLabel, getPeriodYear } from "../../core/state.js";
 import { R, RS, escapeHtml, escapeAttribute, varH } from "../../core/format.js";
 import { platformBadge, platformIcon } from "../../ui/icons.js";
 import { getPlatformVisualColor, glassBarsPlugin } from "../../ui/charts.js";
@@ -23,7 +23,8 @@ import {
   formatShortDate,
   addDays,
   isoDate,
-  percentChange
+  percentChange,
+  yearPresetValue
 } from "./sales.analytics.calc.js";
 
 const prefs = {
@@ -33,7 +34,8 @@ const prefs = {
   platform: "all",
   baseline: "",
   from: "",
-  to: ""
+  to: "",
+  platformView: "list"
 };
 
 let bound = false;
@@ -129,6 +131,18 @@ function syncControls(root) {
         .map((period) => `<option value="${escapeAttribute(period)}">${escapeHtml(getPeriodLabel(period))}</option>`)
         .join("");
       if (monthsGroup.innerHTML !== options) monthsGroup.innerHTML = options;
+    }
+    const yearsGroup = document.getElementById("analyticsRangeYears");
+    if (yearsGroup) {
+      const currentYear = new Date().getFullYear();
+      const years = [...new Set([
+        ...months.map((period) => getPeriodYear(period)).filter((year) => Number.isFinite(year) && year > 1900),
+        currentYear
+      ])].sort((a, b) => b - a);
+      const options = years
+        .map((year) => `<option value="${escapeAttribute(yearPresetValue(year))}">Ano ${year}</option>`)
+        .join("");
+      if (yearsGroup.innerHTML !== options) yearsGroup.innerHTML = options;
     }
     const wanted = prefs.preset === "month" ? state.currentMonth : prefs.preset;
     const values = [...range.options].map((option) => option.value);
@@ -447,6 +461,85 @@ function renderPlatformTable(data) {
   </tr></tfoot>`;
 
   table.innerHTML = `${head}<tbody>${body || `<tr><td colspan="8" class="platform-analytics-empty">Sem vendas registradas neste período.</td></tr>`}</tbody>${platforms.length ? foot : ""}`;
+
+  renderPlatformGrid(data);
+  applyPlatformView();
+}
+
+/* ═══ Desempenho por plataforma — grade ═══ */
+function renderPlatformGrid(data) {
+  const el = document.getElementById("analyticsPlatformGrid");
+  if (!el) return;
+  const byPlatform = data.current.totals.byPlatform || {};
+  const previousByPlatform = data.previous?.totals?.byPlatform || {};
+  const platforms = data.current.platforms || [];
+
+  if (!platforms.length) {
+    el.style.gridTemplateColumns = "";
+    el.innerHTML = '<div class="platform-analytics-empty">Sem vendas registradas neste período.</div>';
+    return;
+  }
+
+  const rows = [
+    { key: "gross", label: "Vendas", icon: "orders", className: "is-gross" },
+    { key: "returns", label: "Devoluções", icon: "returns", className: "is-returns", reverse: true },
+    { key: "net", label: "Vendas após devoluções", icon: "wallet", className: "is-net" }
+  ];
+
+  const delta = (current, previous, reverse) => {
+    const diff = percentChange(current, previous);
+    if (diff === null) return '<span class="sales-analytics-delta is-muted">Sem base</span>';
+    if (Math.abs(diff) < 0.05) return '<span class="sales-analytics-delta is-muted">Sem variação</span>';
+    const good = reverse ? diff < 0 : diff > 0;
+    const arrow = diff > 0 ? "↑" : "↓";
+    return `<span class="sales-analytics-delta ${good ? "is-positive" : "is-negative"}">${arrow} ${formatPercent(diff)}</span>`;
+  };
+
+  const top = platforms.reduce((best, platform) => {
+    const gross = Number(byPlatform[platform.key]?.gross || 0);
+    return gross > (best?.gross || 0) ? { key: platform.key, gross } : best;
+  }, null);
+
+  const header = platforms.map((platform) => `
+    <button type="button" class="sales-analytics-grid-platform${prefs.platform === platform.key ? " is-selected" : ""}" data-analytics-platform="${escapeAttribute(platform.key)}" aria-label="Filtrar por ${escapeAttribute(platform.name)}" aria-pressed="${prefs.platform === platform.key}">
+      ${platformIcon(platform)}
+      <span class="sales-analytics-grid-platform-name">${escapeHtml(platform.name)}</span>
+      ${top && top.key === platform.key && top.gross > 0 ? `<span class="sales-analytics-top-badge">${appIcon("award")}Mais vendeu</span>` : ""}
+    </button>`).join("");
+
+  const body = rows.map((row) => {
+    const cells = platforms.map((platform) => {
+      const current = Number(byPlatform[platform.key]?.[row.key] || 0);
+      const previous = Number(previousByPlatform[platform.key]?.[row.key] || 0);
+      return `<div class="sales-analytics-grid-cell">
+        <strong>${R(current)}</strong>
+        ${delta(current, previous, row.reverse)}
+      </div>`;
+    }).join("");
+    return `<div class="sales-analytics-grid-label ${row.className}">${appIcon(row.icon)}<span>${row.label}</span></div>${cells}`;
+  }).join("");
+
+  el.style.gridTemplateColumns = `minmax(150px, 220px) repeat(${platforms.length}, minmax(180px, 1fr))`;
+  el.innerHTML = `<div class="sales-analytics-grid-corner" aria-hidden="true"></div>${header}${body}`;
+}
+
+function applyPlatformView() {
+  const grid = prefs.platformView === "grid";
+  const listWrap = document.getElementById("analyticsPlatformTableWrap");
+  const gridWrap = document.getElementById("analyticsPlatformGridWrap");
+  if (listWrap) listWrap.hidden = grid;
+  if (gridWrap) gridWrap.hidden = !grid;
+  document.querySelectorAll("[data-analytics-platform-view]").forEach((button) => {
+    const active = button.dataset.analyticsPlatformView === prefs.platformView;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+  const hint = document.getElementById("analyticsPlatformHint");
+  if (hint) {
+    hint.textContent = grid
+      ? "Clique em uma plataforma para filtrar o gráfico."
+      : "Clique em uma linha para filtrar o gráfico.";
+  }
 }
 
 /* ═══ Detalhamento por período ═══ */
@@ -595,6 +688,12 @@ function bind() {
   document.getElementById("analyticsExportButton")?.addEventListener("click", exportCsv);
 
   root.addEventListener("click", (event) => {
+    const viewButton = event.target.closest("[data-analytics-platform-view]");
+    if (viewButton) {
+      prefs.platformView = viewButton.dataset.analyticsPlatformView === "grid" ? "grid" : "list";
+      applyPlatformView();
+      return;
+    }
     const target = event.target.closest("[data-analytics-platform]");
     if (!target) return;
     prefs.platform = target.dataset.analyticsPlatform;

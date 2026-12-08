@@ -86,13 +86,38 @@ function monthLabel(date) {
 }
 
 /* ═══ Intervalo ═══ */
+const YEAR_PRESET = /^year-(\d{4})$/;
+
+/** Preset de ano inteiro, ex.: "year-2025". */
+export function isYearPreset(preset) {
+  return YEAR_PRESET.test(String(preset || ""));
+}
+
+export function yearPresetValue(year) {
+  return `year-${year}`;
+}
+
 /**
  * Resolve o intervalo selecionado.
- * preset: "month" | "custom" | "7" | "30" | "90" | "180" | "365"
+ * preset: "month" | "custom" | "year-YYYY" | "7" | "30" | "90" | "180" | "365"
  */
 export function rangeForPreset(preset, options = {}) {
   const now = options.now instanceof Date ? options.now : new Date();
   const today = startOfDay(now);
+
+  if (isYearPreset(preset)) {
+    const year = Number(preset.match(YEAR_PRESET)[1]);
+    const from = new Date(year, 0, 1);
+    // Ano em andamento: mostra de 1º de janeiro até hoje, como o mês atual.
+    const to = year === today.getFullYear() ? today : new Date(year, 11, 31);
+    return {
+      preset: yearPresetValue(year),
+      from,
+      to,
+      days: daysBetween(from, to),
+      label: `${formatDate(from)} — ${formatDate(to)}`
+    };
+  }
 
   if (preset === "month" || !preset) {
     const parsed = parsePeriodKey(options.currentMonth || state.currentMonth);
@@ -146,6 +171,16 @@ export function previousRange(range, options = {}) {
   }
   const to = addDays(range.from, -1);
   return { from: addDays(to, -(range.days - 1)), to, days: range.days };
+}
+
+/**
+ * Mesmo intervalo deslocado um ano para trás, usado na comparação
+ * quando o período atual é um ano inteiro.
+ */
+export function previousYearRange(range) {
+  const from = new Date(range.from.getFullYear() - 1, range.from.getMonth(), range.from.getDate());
+  const to = new Date(range.to.getFullYear() - 1, range.to.getMonth(), range.to.getDate());
+  return { from, to, days: daysBetween(from, to) };
 }
 
 /**
@@ -450,7 +485,10 @@ export function getAnalyticsData(options = {}) {
   const baseline = baselineMonth && stateData.db?.[baselineMonth]
     ? rangeForMonth(baselineMonth, range.preset === "month" ? range.days : null)
     : null;
-  const previous = baseline || previousRange(range, { calendarMonth: range.preset === "month" });
+  const previous = baseline
+    || (isYearPreset(range.preset)
+      ? previousYearRange(range)
+      : previousRange(range, { calendarMonth: range.preset === "month" }));
   const rows = buildDailyRows(stateData);
   const resolved = resolveGranularity(granularity, range.days);
 

@@ -1,4 +1,4 @@
-import { state, getPeriodLabel, saveNavigation, getMonthDays } from "../../core/state.js";
+import { state, getAvailablePeriods, getPeriodLabel, saveNavigation, getMonthDays } from "../../core/state.js";
 import { RS, escapeHtml, escapeAttribute } from "../../core/format.js";
 import { setActiveScreen, renderScreen } from "../../main.js";
 import { calcTotals, getLoggedDays } from "../sales/sales.calc.js";
@@ -6,6 +6,7 @@ import { computeGoalProgress } from "../goals/goals.calc.js";
 import { appIcon } from "../../ui/app-icons.js";
 import { getCachedAccountProfile, loadAccountProfile } from "../account/account.ui.js";
 import { initSaveIndicator } from "../../ui/save-indicator.js";
+import { enhanceMonthSelect } from "../../ui/month-picker.js";
 
 let bound = false;
 export function init() {
@@ -13,11 +14,14 @@ export function init() {
   const t = calcTotals(state.currentMonth);
   const goal = computeGoalProgress(state.currentMonth, state.goals?.[state.currentMonth]?.target || 0, state);
   const name = getCachedAccountProfile(state.auth.username).displayName || state.auth.username;
+  const periodOptions = getAvailablePeriods()
+    .map((period) => `<option value="${escapeAttribute(period)}">${escapeHtml(getPeriodLabel(period))}</option>`)
+    .join("");
   const card = (icon, title, text, attribute, color = "cyan") => `<button class="hub-task-card ${color}" ${attribute} type="button"><span class="hub-task-icon">${appIcon(icon)}</span><span><strong>${title}</strong><small>${text}</small></span><span class="task-arrow" aria-hidden="true">›</span></button>`;
   shell.innerHTML = `
     <header class="topbar hub-topbar">
       <div class="header-left"><button class="icon-btn menu-toggle" id="hubMenuButton" data-workspace-menu type="button" aria-label="Abrir menu" aria-controls="dashboardSidebar" aria-expanded="false">☰</button><div class="workspace-heading"><h1>Olá, ${escapeHtml(name.split(" ")[0])}</h1><p>Aqui está um resumo do seu mês. Continue registrando suas vendas e acompanhando seus resultados.</p></div></div>
-      <div class="header-right"><span class="hub-period">${appIcon("calendar")}${escapeHtml(getPeriodLabel(state.currentMonth))}</span><button class="btn btn-primary" data-dashboard-tab-target="entries" type="button">${appIcon("plus")}Registrar vendas</button><button class="icon-btn" id="hubLogoutButton" type="button" aria-label="Sair da conta" title="Sair da conta">${appIcon("logout")}</button></div>
+      <div class="header-right"><div class="hub-period">${appIcon("calendar")}<select id="hubPeriodSelect" aria-label="Mês do resumo">${periodOptions}</select></div><button class="btn btn-primary" data-dashboard-tab-target="entries" type="button">${appIcon("plus")}Registrar vendas</button><button class="icon-btn" id="hubLogoutButton" type="button" aria-label="Sair da conta" title="Sair da conta">${appIcon("logout")}</button></div>
     </header>
     <section class="card hub-month-summary"><h2 class="card-title">Seu mês em resumo ${appIcon("info")}</h2><div class="hub-month-grid">
       <div class="hub-month-metric">${appIcon("wallet")}<div><span>Vendas após devoluções</span><strong>${RS(t.net)}</strong><small>${getLoggedDays(state.currentMonth)} de ${getMonthDays(state.currentMonth)} dias lançados</small></div></div>
@@ -36,6 +40,24 @@ export function init() {
       ${card("backup", "Relatórios e backups", "Exporte seus dados e mantenha uma cópia.", 'data-nav="import"', "blue")}
     </div><div class="hub-footer-actions"><button class="link-btn" data-nav="setup" type="button">Gerenciar plataformas</button><button class="link-btn" id="hubImportBackupButton" type="button">Importar backup</button></div>`;
   initSaveIndicator();
+
+  const periodSelect = document.getElementById("hubPeriodSelect");
+  if (periodSelect) {
+    periodSelect.value = state.currentMonth;
+    periodSelect.addEventListener("change", () => {
+      const value = periodSelect.value;
+      if (!value || value === state.currentMonth) return;
+      window.dispatchEvent(new CustomEvent("dashboard:switch-month", { detail: value }));
+    });
+    enhanceMonthSelect(periodSelect);
+    const periodPill = shell.querySelector(".hub-period");
+    const periodTrigger = document.getElementById("hubPeriodSelectPicker");
+    periodPill?.addEventListener("click", (event) => {
+      if (event.target.closest(".mp-trigger")) return;
+      periodTrigger?.click();
+    });
+  }
+
   const username = state.auth.username;
   loadAccountProfile().then(profile => {
     if (state.auth.username !== username) return;
@@ -48,6 +70,10 @@ export function init() {
       if (!button) return;
       state.activeTab = button.dataset.dashboardTabTarget;
       saveNavigation(); setActiveScreen("dashboard"); renderScreen();
+    });
+    window.addEventListener("dashboard:period-changed", () => {
+      const hub = document.getElementById("hubScreen");
+      if (hub && !hub.hidden) renderScreen();
     });
     bound = true;
   }

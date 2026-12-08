@@ -60,6 +60,47 @@
 .sales-analytics-table-card .platform-performance-table tfoot td { background: var(--surface-2); border-top: 1px solid var(--border-2); font-weight: 700; }
 .sales-analytics-table-card .platform-performance-table tbody tr[data-analytics-platform] { cursor: pointer; }
 .sales-analytics-table-card .platform-performance-table tbody tr[data-analytics-platform]:hover { background: var(--surface-2); }
+.sales-analytics-table-card .platform-performance-wrap[hidden],
+.sales-analytics-table-card .sales-analytics-platform-grid-wrap[hidden] { display: none; }
+
+/* Desempenho por plataforma — grade */
+.sales-analytics-view-toggle { align-self: flex-start; }
+.sales-analytics-platform-grid-wrap { margin-top: var(--space-4); overflow-x: auto; padding-bottom: 2px; }
+.sales-analytics-platform-grid { align-items: stretch; display: grid; gap: 10px; min-width: max-content; }
+.sales-analytics-grid-corner { min-height: 1px; }
+.sales-analytics-grid-platform {
+  align-items: center;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  font: inherit;
+  gap: 8px;
+  justify-content: center;
+  padding: 16px 12px;
+  text-align: center;
+  transition: border-color var(--duration-fast) var(--ease-out), background var(--duration-fast) var(--ease-out);
+}
+.sales-analytics-grid-platform:hover { background: var(--surface-2); border-color: var(--border-2); }
+.sales-analytics-grid-platform.is-selected { border-color: var(--accent); }
+.sales-analytics-grid-platform:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sales-analytics-grid-platform .platform-icon { border-radius: 10px; height: 42px; width: 42px; }
+.sales-analytics-grid-platform-name { font-size: var(--text-sm); font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.sales-analytics-grid-platform .sales-analytics-top-badge { font-size: 10px; }
+.sales-analytics-grid-label { align-items: center; color: var(--text); display: flex; font-size: var(--text-base); font-weight: 550; gap: 12px; min-width: 0; padding-right: 8px; }
+.sales-analytics-grid-label .app-icon { flex: 0 0 auto; height: 22px; width: 22px; }
+.sales-analytics-grid-label.is-gross .app-icon { color: var(--accent); }
+.sales-analytics-grid-label.is-returns .app-icon { color: var(--accent-4, #7c5cff); }
+.sales-analytics-grid-label.is-net .app-icon { color: var(--green); }
+.sales-analytics-grid-cell { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; display: flex; flex-direction: column; gap: 6px; justify-content: center; min-height: 92px; padding: 16px; }
+.sales-analytics-grid-cell strong { font-size: clamp(19px, 1.6vw, 24px); font-variant-numeric: tabular-nums; line-height: 1.2; overflow-wrap: anywhere; }
+.sales-analytics-delta { align-items: center; display: inline-flex; font-size: var(--text-sm); font-weight: 650; gap: 4px; }
+.sales-analytics-delta.is-positive { color: var(--green); }
+.sales-analytics-delta.is-negative { color: var(--red); }
+.sales-analytics-delta.is-muted { color: var(--muted); font-weight: 500; }
 
 @media (max-width: 1180px) {
   .sales-analytics-grid { grid-template-columns: minmax(0, 1fr); }

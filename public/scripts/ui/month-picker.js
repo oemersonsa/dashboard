@@ -57,7 +57,13 @@ function syncLabel(select) {
 }
 
 export function syncMonthPickers() {
-  enhancedSelects.forEach(syncLabel);
+  enhancedSelects.forEach((select) => {
+    if (!select.isConnected) {
+      enhancedSelects.delete(select);
+      return;
+    }
+    syncLabel(select);
+  });
 }
 
 /* ═══ Popover compartilhado ═══ */
@@ -80,7 +86,7 @@ function ensurePopover() {
       </button>
     </div>
     <div class="mp-grid" role="group" aria-label="Meses"></div>
-    <div class="mp-extras" role="group" aria-label="Atalhos" hidden></div>
+    <div class="mp-extras" role="group" aria-label="Anos e atalhos" hidden></div>
     <button class="mp-create" type="button" hidden>＋ Criar outro mês</button>
   `;
   document.body.appendChild(popover);
