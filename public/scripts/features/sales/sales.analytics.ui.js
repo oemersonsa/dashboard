@@ -20,6 +20,7 @@ import {
   ANALYTICS_METRICS,
   ANALYTICS_GRANULARITIES,
   getAnalyticsData,
+  formatDate,
   formatShortDate,
   addDays,
   isoDate,
@@ -197,23 +198,92 @@ function renderKpis(data) {
   const note = (value, before, reverse = false) => data.hasPreviousData
     ? changeNote(value, before, reverse)
     : '<small>Sem período anterior</small>';
+  const formatCount = (value) => Number(value || 0).toLocaleString("pt-BR");
+  const formatRange = (range) => `${formatDate(range.from)} — ${formatDate(range.to)}`;
+  const formatDiff = (card, difference) => {
+    if (!Number.isFinite(difference)) return "—";
+    const sign = difference > 0 ? "+" : difference < 0 ? "−" : "";
+    const absolute = card.count ? formatCount(Math.abs(difference)) : R(Math.abs(difference));
+    return `${sign}${absolute}`;
+  };
+  const comparisonTitle = data.baselineMonth
+    ? `Comparação com ${getPeriodLabel(data.baselineMonth)}`
+    : "Comparação com o período anterior";
 
   const cards = [
-    { label: "Vendas brutas", value: R(totals.gross), note: note(totals.gross, previous.gross) },
-    { label: "Após devoluções", value: R(totals.net), note: note(totals.net, previous.net) },
-    { label: "Devoluções", value: R(totals.returns), note: note(totals.returns, previous.returns, true) },
-    { label: "Pedidos", value: totals.orders.toLocaleString("pt-BR"), note: note(totals.orders, previous.orders) },
-    { label: "Ticket médio", value: R(totals.ticket), note: note(totals.ticket, previous.ticket) },
-    { label: "Média diária", value: R(totals.dailyAverage), note: note(totals.dailyAverage, previous.dailyAverage) }
+    {
+      label: "Vendas brutas", value: R(totals.gross), note: note(totals.gross, previous.gross),
+      current: totals.gross, previous: previous.gross, format: R,
+      context: "Total vendido antes de devoluções e cancelamentos."
+    },
+    {
+      label: "Após devoluções", value: R(totals.net), note: note(totals.net, previous.net),
+      current: totals.net, previous: previous.net, format: R,
+      context: "Vendas brutas menos devoluções e cancelamentos. Não desconta taxas ou custos."
+    },
+    {
+      label: "Devoluções", value: R(totals.returns), note: note(totals.returns, previous.returns, true),
+      current: totals.returns, previous: previous.returns, format: R,
+      context: "Valores importados por dia mais os ajustes manuais do período."
+    },
+    {
+      label: "Pedidos", value: totals.orders.toLocaleString("pt-BR"), note: note(totals.orders, previous.orders),
+      current: totals.orders, previous: previous.orders, format: formatCount, count: true,
+      context: "Quantidade de pedidos registrados no período."
+    },
+    {
+      label: "Ticket médio", value: R(totals.ticket), note: note(totals.ticket, previous.ticket),
+      current: totals.ticket, previous: previous.ticket, format: R,
+      context: "Vendas brutas divididas pelo número de pedidos."
+    },
+    {
+      label: "Média diária", value: R(totals.dailyAverage), note: note(totals.dailyAverage, previous.dailyAverage),
+      current: totals.dailyAverage, previous: previous.dailyAverage, format: R,
+      context: "Vendas brutas divididas pelos dias do período."
+    }
   ];
 
-  el.innerHTML = cards.map((card) => `
-    <article class="platform-analytics-kpi">
+  el.innerHTML = cards.map((card, index) => {
+    const id = `analytics-kpi-${index}`;
+    const hasPrevious = data.hasPreviousData && Number.isFinite(Number(card.previous));
+    const difference = card.current - card.previous;
+    return `
+    <article class="platform-analytics-kpi analytics-kpi-card" tabindex="0" aria-describedby="${id}">
       <span>${escapeHtml(card.label)}</span>
       <strong>${card.value}</strong>
       ${card.note}
+      <div class="kpi-comparison-tooltip analytics-kpi-tooltip" id="${id}" role="tooltip">
+        <strong>${escapeHtml(card.label)}</strong>
+        <p>${escapeHtml(comparisonTitle)}</p>
+        <dl>
+          <div><dt>${escapeHtml(formatRange(data.range))}</dt><dd>${escapeHtml(card.format(card.current))}</dd></div>
+          ${hasPrevious
+            ? `<div><dt>${escapeHtml(formatRange(data.previousRange))}</dt><dd>${escapeHtml(card.format(card.previous))}</dd></div>
+               <div class="kpi-comparison-difference"><dt>Diferença</dt><dd>${formatDiff(card, difference)}</dd></div>`
+            : `<div><dt>Comparação</dt><dd>Sem período anterior disponível</dd></div>`}
+        </dl>
+        <p>${escapeHtml(card.context)}</p>
+      </div>
     </article>
-  `).join("");
+  `;
+  }).join("");
+
+  el.querySelectorAll(".analytics-kpi-card").forEach((card) => {
+    const positionTooltip = () => {
+      const tooltip = card.querySelector(".analytics-kpi-tooltip");
+      if (!tooltip) return;
+      const cardRect = card.getBoundingClientRect();
+      const tooltipWidth = Math.min(280, window.innerWidth - 32);
+      const centered = cardRect.left + (cardRect.width - tooltipWidth) / 2;
+      const minLeft = Math.max(12, cardRect.left);
+      const maxLeft = window.innerWidth - 12 - tooltipWidth;
+      const left = Math.min(Math.max(centered, minLeft), maxLeft);
+      tooltip.style.left = `${Math.round(left - cardRect.left)}px`;
+      tooltip.style.right = "auto";
+    };
+    card.addEventListener("mouseenter", positionTooltip);
+    card.addEventListener("focusin", positionTooltip);
+  });
 }
 
 /* ═══ Gráfico ═══ */

@@ -135,6 +135,15 @@ test.describe("Dashboard", () => {
     const panel = page.locator("#dashboard-panel-analytics");
     await expect(panel.locator("#analyticsKpis")).toContainText("128.450,00");
     await expect(panel.locator("#analyticsKpis")).toContainText("16,8%");
+    const grossKpi = panel.locator("#analyticsKpis .analytics-kpi-card").first();
+    await grossKpi.hover();
+    const grossTooltip = grossKpi.locator(".analytics-kpi-tooltip");
+    await expect(grossTooltip).toBeVisible();
+    await expect(grossTooltip).toContainText("Comparação com o período anterior");
+    await expect(grossTooltip).toContainText("128.450,00");
+    await expect(grossTooltip).toContainText("110.000,00");
+    await expect(grossTooltip).toContainText("Diferença");
+    await expect(grossTooltip).toContainText("+R$ 18.450,00");
     await expect(panel.locator("#analyticsPlatformTable tbody tr")).toHaveCount(4);
     const shareRows = await panel.locator("#analyticsShare .sales-analytics-share-item").evaluateAll((items) =>
       items.map((item) => {

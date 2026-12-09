@@ -14,7 +14,20 @@
 .sales-analytics-export { min-height: 38px; }
 
 .sales-analytics-kpis { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); }
-.sales-analytics-kpis .platform-analytics-kpi { min-height: 106px; }
+.sales-analytics-kpis .platform-analytics-kpi { min-height: 106px; position: relative; }
+.analytics-kpi-card:hover, .analytics-kpi-card:focus-within { z-index: 30; }
+.analytics-kpi-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.sales-analytics-kpis .analytics-kpi-card .kpi-comparison-tooltip { left: 0; right: auto; }
+.sales-analytics-kpis .analytics-kpi-card:hover .kpi-comparison-tooltip,
+.sales-analytics-kpis .analytics-kpi-card:focus-within .kpi-comparison-tooltip {
+  display: block;
+  opacity: 1;
+  visibility: visible;
+}
+@media (max-width: 520px) {
+  .sales-analytics-kpis .analytics-kpi-card:nth-child(odd) .kpi-comparison-tooltip { left: 0; right: auto; }
+  .sales-analytics-kpis .analytics-kpi-card:nth-child(even) .kpi-comparison-tooltip { left: auto; right: 0; }
+}
 
 .sales-analytics-grid { align-items: stretch; display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1.9fr) minmax(260px, .9fr); }
 .sales-analytics-chart-card, .sales-analytics-mix-card, .sales-analytics-table-card { min-width: 0; }
