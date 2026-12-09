@@ -78,39 +78,41 @@
 
 /* Desempenho por plataforma — grade */
 .sales-analytics-view-toggle { align-self: flex-start; }
-.sales-analytics-platform-grid-wrap { margin-top: var(--space-4); overflow-x: auto; padding-bottom: 2px; }
-.sales-analytics-platform-grid { align-items: stretch; display: grid; gap: 10px; min-width: max-content; }
-.sales-analytics-grid-corner { min-height: 1px; }
+.sales-analytics-platform-grid-wrap { margin-top: var(--space-4); padding-bottom: 2px; }
+.sales-analytics-platform-grid { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .sales-analytics-grid-platform {
-  align-items: center;
-  background: transparent;
+  align-items: stretch;
+  background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   color: var(--text);
   cursor: pointer;
   display: flex;
   flex-direction: column;
   font: inherit;
-  gap: 8px;
-  justify-content: center;
-  padding: 16px 12px;
-  text-align: center;
-  transition: border-color var(--duration-fast) var(--ease-out), background var(--duration-fast) var(--ease-out);
+  gap: 0;
+  overflow: hidden;
+  padding: 0;
+  text-align: left;
+  transition: border-color var(--duration-fast) var(--ease-out), background var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
 }
-.sales-analytics-grid-platform:hover { background: var(--surface-2); border-color: var(--border-2); }
-.sales-analytics-grid-platform.is-selected { border-color: var(--accent); }
-.sales-analytics-grid-platform:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.sales-analytics-grid-platform .platform-icon { border-radius: 10px; height: 42px; width: 42px; }
-.sales-analytics-grid-platform-name { font-size: var(--text-sm); font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
-.sales-analytics-grid-platform .sales-analytics-top-badge { font-size: 10px; }
-.sales-analytics-grid-label { align-items: center; color: var(--text); display: flex; font-size: var(--text-base); font-weight: 550; gap: 12px; min-width: 0; padding-right: 8px; }
-.sales-analytics-grid-label .app-icon { flex: 0 0 auto; height: 22px; width: 22px; }
-.sales-analytics-grid-label.is-gross .app-icon { color: var(--accent); }
-.sales-analytics-grid-label.is-returns .app-icon { color: var(--accent-4, #7c5cff); }
-.sales-analytics-grid-label.is-net .app-icon { color: var(--green); }
-.sales-analytics-grid-cell { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; display: flex; flex-direction: column; gap: 6px; justify-content: center; min-height: 92px; padding: 16px; }
-.sales-analytics-grid-cell strong { font-size: clamp(19px, 1.6vw, 24px); font-variant-numeric: tabular-nums; line-height: 1.2; overflow-wrap: anywhere; }
-.sales-analytics-delta { align-items: center; display: inline-flex; font-size: var(--text-sm); font-weight: 650; gap: 4px; }
+.sales-analytics-grid-platform:hover { background: var(--surface-3); border-color: var(--border-2); }
+.sales-analytics-grid-platform.is-selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow-sm); }
+.sales-analytics-grid-platform:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.sales-analytics-grid-platform .platform-icon { border-radius: 12px; flex-shrink: 0; height: 44px; width: 44px; }
+.sales-analytics-platform-card-head { align-items: center; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 10px; padding: 18px 20px; }
+.sales-analytics-platform-card-title { font-size: var(--text-lg); font-weight: 650; line-height: 1.3; min-width: 0; overflow-wrap: anywhere; }
+.sales-analytics-platform-card-head .sales-analytics-top-badge { background: transparent; font-size: 10px; }
+.sales-analytics-platform-card-metrics { display: flex; flex-direction: column; padding: 2px 18px 8px; }
+.sales-analytics-platform-metric { align-items: center; display: flex; gap: 12px; justify-content: space-between; padding: 14px 0; }
+.sales-analytics-platform-metric + .sales-analytics-platform-metric { border-top: 1px solid var(--border); }
+.sales-analytics-platform-metric-label { align-items: center; display: inline-flex; font-size: var(--text-md); font-weight: 500; gap: 12px; line-height: 1.3; min-width: 0; }
+.sales-analytics-platform-metric-label .app-icon { color: var(--accent-2); flex: 0 0 auto; height: 22px; width: 22px; }
+.sales-analytics-platform-metric.is-net .app-icon { color: var(--green); }
+.sales-analytics-platform-metric-value { align-items: flex-end; display: flex; flex-direction: column; gap: 3px; min-width: 0; text-align: right; }
+.sales-analytics-platform-metric-value strong { font-size: clamp(16px, 1.2vw, 18px); font-variant-numeric: tabular-nums; line-height: 1.2; white-space: nowrap; }
+.sales-analytics-delta { align-items: center; display: inline-flex; font-size: 12px; font-weight: 600; gap: 4px; line-height: 1.2; }
 .sales-analytics-delta.is-positive { color: var(--green); }
 .sales-analytics-delta.is-negative { color: var(--red); }
 .sales-analytics-delta.is-muted { color: var(--muted); font-weight: 500; }
@@ -118,6 +120,7 @@
 @media (max-width: 1180px) {
   .sales-analytics-grid { grid-template-columns: minmax(0, 1fr); }
   .sales-analytics-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sales-analytics-platform-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 760px) {
@@ -128,6 +131,7 @@
   .sales-analytics-period { margin: 0; width: 100%; white-space: normal; }
   .sales-analytics-export { width: 100%; }
   .sales-analytics-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sales-analytics-platform-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .sales-analytics-chart-box { min-height: 265px; }
 }
 
@@ -135,5 +139,8 @@
   .sales-analytics-kpis { gap: var(--space-2); }
   .sales-analytics-kpis .platform-analytics-kpi { min-height: 98px; padding: var(--space-3); }
   .sales-analytics-kpis .platform-analytics-kpi > strong { font-size: 20px; }
+  .sales-analytics-platform-card-head { padding: 16px; }
+  .sales-analytics-platform-card-metrics { padding: 0 16px 6px; }
+  .sales-analytics-platform-metric { padding: 12px 0; }
   .sales-analytics-chart-box { min-height: 235px; }
 }

@@ -221,12 +221,11 @@ test.describe("Dashboard", () => {
       app.renderScreen();
     });
     const panel = page.locator("#dashboard-panel-analytics");
-    await expect(panel.locator("#analyticsPlatformTableWrap")).toBeVisible();
-    await expect(panel.locator("#analyticsPlatformGridWrap")).toBeHidden();
-    await panel.locator('[data-analytics-platform-view="grid"]').click();
     await expect(panel.locator("#analyticsPlatformGridWrap")).toBeVisible();
     await expect(panel.locator("#analyticsPlatformTableWrap")).toBeHidden();
     await expect(panel.locator("#analyticsPlatformGrid .sales-analytics-grid-platform")).toHaveCount(2);
+    await expect(panel.locator("#analyticsPlatformGrid .sales-analytics-platform-metric")).toHaveCount(6);
+    await expect(panel.locator("#analyticsPlatformGrid .sales-analytics-platform-metric-label").first()).toContainText("Vendas");
     await expect(panel.locator("#analyticsPlatformGrid")).toContainText("Mercado Livre");
     await expect(panel.locator("#analyticsPlatformGrid")).toContainText("R$ 1.500,00");
     await expect(panel.locator("#analyticsPlatformGrid")).toContainText("↑ 50,0%");

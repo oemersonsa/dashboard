@@ -36,7 +36,7 @@ const prefs = {
   baseline: "",
   from: "",
   to: "",
-  platformView: "list"
+  platformView: "grid"
 };
 
 let bound = false;
@@ -545,7 +545,6 @@ function renderPlatformGrid(data) {
   const platforms = data.current.platforms || [];
 
   if (!platforms.length) {
-    el.style.gridTemplateColumns = "";
     el.innerHTML = '<div class="platform-analytics-empty">Sem vendas registradas neste período.</div>';
     return;
   }
@@ -570,27 +569,27 @@ function renderPlatformGrid(data) {
     return gross > (best?.gross || 0) ? { key: platform.key, gross } : best;
   }, null);
 
-  const header = platforms.map((platform) => `
-    <button type="button" class="sales-analytics-grid-platform${prefs.platform === platform.key ? " is-selected" : ""}" data-analytics-platform="${escapeAttribute(platform.key)}" aria-label="Filtrar por ${escapeAttribute(platform.name)}" aria-pressed="${prefs.platform === platform.key}">
-      ${platformIcon(platform)}
-      <span class="sales-analytics-grid-platform-name">${escapeHtml(platform.name)}</span>
-      ${top && top.key === platform.key && top.gross > 0 ? `<span class="sales-analytics-top-badge">${appIcon("award")}Mais vendeu</span>` : ""}
-    </button>`).join("");
-
-  const body = rows.map((row) => {
-    const cells = platforms.map((platform) => {
-      const current = Number(byPlatform[platform.key]?.[row.key] || 0);
-      const previous = Number(previousByPlatform[platform.key]?.[row.key] || 0);
-      return `<div class="sales-analytics-grid-cell">
-        <strong>${R(current)}</strong>
-        ${delta(current, previous, row.reverse)}
-      </div>`;
+  el.innerHTML = platforms.map((platform) => {
+    const current = byPlatform[platform.key] || {};
+    const previous = previousByPlatform[platform.key] || {};
+    const isTop = top && top.key === platform.key && top.gross > 0;
+    const metricRows = rows.map((row) => {
+      const value = Number(current[row.key] || 0);
+      const before = Number(previous[row.key] || 0);
+      return `<span class="sales-analytics-platform-metric ${row.className}">
+        <span class="sales-analytics-platform-metric-label">${appIcon(row.icon)}<span>${row.label}</span></span>
+        <span class="sales-analytics-platform-metric-value"><strong>${R(value)}</strong>${delta(value, before, row.reverse)}</span>
+      </span>`;
     }).join("");
-    return `<div class="sales-analytics-grid-label ${row.className}">${appIcon(row.icon)}<span>${row.label}</span></div>${cells}`;
+    return `<button type="button" class="sales-analytics-platform-card sales-analytics-grid-platform${prefs.platform === platform.key ? " is-selected" : ""}" data-analytics-platform="${escapeAttribute(platform.key)}" aria-label="Filtrar por ${escapeAttribute(platform.name)}" aria-pressed="${prefs.platform === platform.key}">
+      <span class="sales-analytics-platform-card-head">
+        ${platformIcon(platform)}
+        <span class="sales-analytics-platform-card-title">${escapeHtml(platform.name)}</span>
+        ${isTop ? `<span class="sales-analytics-top-badge" title="Plataforma que mais vendeu no período">${appIcon("award")}Mais vendeu</span>` : ""}
+      </span>
+      <span class="sales-analytics-platform-card-metrics">${metricRows}</span>
+    </button>`;
   }).join("");
-
-  el.style.gridTemplateColumns = `minmax(150px, 220px) repeat(${platforms.length}, minmax(180px, 1fr))`;
-  el.innerHTML = `<div class="sales-analytics-grid-corner" aria-hidden="true"></div>${header}${body}`;
 }
 
 function applyPlatformView() {
