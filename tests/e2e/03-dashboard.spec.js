@@ -161,8 +161,11 @@ test.describe("Dashboard", () => {
     await expect(panel.locator("#analyticsBreakdownTable .sales-analytics-best-day-badge")).toHaveCount(4);
     const amazon = panel.locator("#analyticsPlatformTable tbody tr").filter({ hasText: "Amazon" });
     await expect(amazon).toContainText("18.000,00");
+    await expect(panel.locator("#analyticsBreakdownTable .sales-analytics-muted-value").first()).toHaveText("—");
     await panel.locator("#analyticsPlatform").selectOption("amazon");
     await expect(panel.locator("#analyticsKpis")).toContainText("18.000,00");
+    await expect(panel.locator("#analyticsBreakdownSubtitle")).toContainText("Amazon");
+    await expect(panel.locator("#analyticsBreakdownTable .sales-analytics-best-day-badge")).toHaveCount(1);
     await panel.locator("#analyticsBaseline").selectOption("2026-Janeiro");
     await expect(panel.locator("#analyticsKpis")).toContainText("Sem período anterior");
     await expect(page.locator("#toast")).not.toHaveClass(/show/);
@@ -230,6 +233,7 @@ test.describe("Dashboard", () => {
     await expect(panel.locator("#analyticsPlatformGrid")).toContainText("R$ 1.500,00");
     await expect(panel.locator("#analyticsPlatformGrid")).toContainText("↑ 50,0%");
     await expect(panel.locator("#analyticsPlatformGrid")).toContainText("↓ 50,0%");
+    await expect(panel.locator("#analyticsPlatformGrid .sales-analytics-best-day").first()).toContainText("Melhor dia 01/10");
     await panel.locator('#analyticsPlatformGrid [data-analytics-platform="sh"]').click();
     await expect(panel.locator("#analyticsPlatform")).toHaveValue("sh");
     await expect(panel.locator("#analyticsPlatformGrid .sales-analytics-grid-platform.is-selected")).toContainText("Shopee");

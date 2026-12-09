@@ -183,9 +183,13 @@ function renderSubtitle(data) {
   }
   const mixSubtitle = document.getElementById("analyticsMixSubtitle");
   if (mixSubtitle) mixSubtitle.textContent = `Vendas brutas · ${data.range.label}`;
+  const selectedName = prefs.platform === "all"
+    ? ""
+    : (state.platforms || []).find((platform) => platform.key === prefs.platform)?.name || "";
   const breakdown = document.getElementById("analyticsBreakdownSubtitle");
   if (breakdown) {
-    breakdown.textContent = `${metricLabel()} agrupado por ${granularityLabel(data.current.granularity).toLowerCase()}.`;
+    const scope = selectedName ? ` · ${selectedName}` : "";
+    breakdown.textContent = `${metricLabel()} agrupado por ${granularityLabel(data.current.granularity).toLowerCase()}${scope}.`;
   }
 }
 
@@ -573,6 +577,10 @@ function renderPlatformGrid(data) {
     const current = byPlatform[platform.key] || {};
     const previous = previousByPlatform[platform.key] || {};
     const isTop = top && top.key === platform.key && top.gross > 0;
+    const best = data.bestDays?.[platform.key];
+    const bestLine = best
+      ? `<span class="sales-analytics-best-day" title="Melhor dia: ${formatShortDate(best.date)} · ${RS(best.value)}">${appIcon("award")}Melhor dia ${formatShortDate(best.date)} · ${RS(best.value)}</span>`
+      : "";
     const metricRows = rows.map((row) => {
       const value = Number(current[row.key] || 0);
       const before = Number(previous[row.key] || 0);
@@ -584,8 +592,13 @@ function renderPlatformGrid(data) {
     return `<button type="button" class="sales-analytics-platform-card sales-analytics-grid-platform${prefs.platform === platform.key ? " is-selected" : ""}" data-analytics-platform="${escapeAttribute(platform.key)}" aria-label="Filtrar por ${escapeAttribute(platform.name)}" aria-pressed="${prefs.platform === platform.key}">
       <span class="sales-analytics-platform-card-head">
         ${platformIcon(platform)}
-        <span class="sales-analytics-platform-card-title">${escapeHtml(platform.name)}</span>
-        ${isTop ? `<span class="sales-analytics-top-badge" title="Plataforma que mais vendeu no período">${appIcon("award")}Mais vendeu</span>` : ""}
+        <span class="sales-analytics-platform-card-identity">
+          <span class="sales-analytics-platform-card-title-row">
+            <span class="sales-analytics-platform-card-title">${escapeHtml(platform.name)}</span>
+            ${isTop ? `<span class="sales-analytics-top-badge" title="Plataforma que mais vendeu no período">${appIcon("award")}Mais vendeu</span>` : ""}
+          </span>
+          ${bestLine}
+        </span>
       </span>
       <span class="sales-analytics-platform-card-metrics">${metricRows}</span>
     </button>`;
@@ -606,8 +619,8 @@ function applyPlatformView() {
   const hint = document.getElementById("analyticsPlatformHint");
   if (hint) {
     hint.textContent = grid
-      ? "Clique em uma plataforma para filtrar o gráfico."
-      : "Clique em uma linha para filtrar o gráfico.";
+      ? "Clique em uma plataforma para filtrar a análise."
+      : "Clique em uma linha para filtrar a análise.";
   }
 }
 
@@ -620,8 +633,12 @@ function renderBreakdownTable(data) {
 
   const head = `<thead><tr><th>Período</th><th>Vendas brutas</th><th>Após devoluções</th><th>Pedidos</th><th>Ticket médio</th><th>vs período anterior</th></tr></thead>`;
   const platformByKey = new Map((data.current.platforms || []).map((platform) => [platform.key, platform]));
+  // Quando há um filtro de plataforma ativo, os selos de melhor dia devem
+  // respeitar o mesmo filtro para não contradizer os valores das linhas.
+  const selectedKey = prefs.platform;
   const bestByBucket = new Map();
   Object.entries(data.bestDays || {}).forEach(([key, best]) => {
+    if (selectedKey !== "all" && key !== selectedKey) return;
     const platform = platformByKey.get(key);
     if (!platform) return;
     const index = current.findIndex((bucket) => best.date >= bucket.start && best.date <= bucket.end);
@@ -631,19 +648,26 @@ function renderBreakdownTable(data) {
     bestByBucket.set(index, list);
   });
 
+  const mutedDash = '<span class="sales-analytics-muted-value">—</span>';
+  const empty = (bucket) => Number(bucket.gross) === 0 && Number(bucket.net) === 0 && Number(bucket.orders) === 0;
+
   const body = current.map((bucket, index) => {
     const before = previous[index];
+    const isEmpty = empty(bucket);
     const bestBadges = (bestByBucket.get(index) || []).map(({ platform, best }) => {
       const title = `Melhor dia de ${platform.name}: ${formatShortDate(best.date)} · ${RS(best.value)}`;
       return `<span class="sales-analytics-best-day-badge" title="${escapeAttribute(title)}">${appIcon("award")}${platformIcon(platform)}<span>${escapeHtml(platform.icon || platform.name)}</span></span>`;
     }).join("");
-    return `<tr>
+    const comparison = before
+      ? `<span class="sales-analytics-comparison" title="Período anterior: ${RS(before.gross)}">${varH(bucket.gross, before.gross)}</span>`
+      : mutedDash;
+    return `<tr class="${isEmpty ? "is-empty" : ""}">
       <td><div class="sales-analytics-period-cell"><span>${escapeHtml(bucket.label)}</span>${bestBadges ? `<span class="sales-analytics-best-day-list">${bestBadges}</span>` : ""}</div></td>
-      <td>${RS(bucket.gross)}</td>
-      <td>${RS(bucket.net)}</td>
-      <td>${Math.round(bucket.orders).toLocaleString("pt-BR")}</td>
-      <td>${bucket.orders > 0 ? RS(bucket.gross / bucket.orders) : "—"}</td>
-      <td>${before ? varH(bucket.gross, before.gross) : '<span style="color:var(--muted)">—</span>'}</td>
+      <td>${isEmpty ? mutedDash : RS(bucket.gross)}</td>
+      <td>${isEmpty ? mutedDash : RS(bucket.net)}</td>
+      <td>${isEmpty ? mutedDash : Math.round(bucket.orders).toLocaleString("pt-BR")}</td>
+      <td>${bucket.orders > 0 ? RS(bucket.gross / bucket.orders) : mutedDash}</td>
+      <td>${comparison}</td>
     </tr>`;
   }).join("");
 
@@ -654,7 +678,7 @@ function renderBreakdownTable(data) {
     <td>${RS(totals.net)}</td>
     <td>${Math.round(totals.orders).toLocaleString("pt-BR")}</td>
     <td>${totals.orders > 0 ? RS(totals.ticket) : "—"}</td>
-    <td>${data.previous.totals.gross > 0 ? varH(totals.gross, data.previous.totals.gross) : '<span style="color:var(--muted)">—</span>'}</td>
+    <td>${data.previous.totals.gross > 0 ? `<span class="sales-analytics-comparison" title="Período anterior: ${RS(data.previous.totals.gross)}">${varH(totals.gross, data.previous.totals.gross)}</span>` : mutedDash}</td>
   </tr></tfoot>`;
 
   table.innerHTML = `${head}<tbody>${body || `<tr><td colspan="6" class="platform-analytics-empty">Sem períodos no intervalo selecionado.</td></tr>`}</tbody>${current.length ? foot : ""}`;
