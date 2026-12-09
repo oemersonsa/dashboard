@@ -337,8 +337,14 @@ test.describe("Dashboard", () => {
     await expect(kpi.locator(".kpi-card--returns .kpi-change")).toContainText("✓ Nenhuma no período");
     await expect(kpi.locator(".kpi-card--returns .kpi-change .up")).toHaveCount(1);
     await expect(kpi.locator(".kpi-card--gross")).toHaveCount(0);
-    await expect(kpi.locator(".kpi-card--net .kpi-support")).toContainText("Vendas brutas R$ 2.250,00");
-    await expect(kpi.locator(".kpi-card--net .kpi-support")).toContainText("devoluções R$ 0,00");
+    await expect(kpi.locator(".kpi-card--net .kpi-net-badge")).toHaveText("Líquido");
+    await expect(kpi.locator(".kpi-card--net .kpi-sparkline")).toHaveCount(1);
+    const netFooter = kpi.locator(".kpi-card--net .kpi-net-footer");
+    await expect(netFooter).toContainText("Vendas brutas:");
+    await expect(netFooter).toContainText("R$ 2.250,00");
+    await expect(netFooter).toContainText("Devoluções:");
+    await expect(netFooter).toContainText("R$ 0,00");
+    expect(await kpi.locator(".kpi-card--net").evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 
     const goal = page.locator("#goalAlertBanner .goal-projection");
     await expect(goal).toBeVisible();
