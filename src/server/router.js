@@ -11,6 +11,7 @@ const { sendJson, sendText } = require("../utils/http");
 const authRoutes = require("../routes/auth.routes");
 const stateRoutes = require("../routes/state.routes");
 const returnsAnalysisRoutes = require("../routes/returns-analysis.routes");
+const orderMarginsRoutes = require("../routes/order-margins.routes");
 const mercadoLivreRoutes = require("../routes/mercado-livre.routes");
 const cronRoutes = require("../routes/cron.routes");
 
@@ -104,6 +105,9 @@ async function handleRequest(req, res) {
       }
       if (url.pathname === returnsAnalysisRoutes.BASE || url.pathname.startsWith(`${returnsAnalysisRoutes.BASE}/`)) {
         return await returnsAnalysisRoutes.handle(req, res, authenticatedUser, url);
+      }
+      if (url.pathname === orderMarginsRoutes.BASE || url.pathname.startsWith(`${orderMarginsRoutes.BASE}/`)) {
+        return await orderMarginsRoutes.handle(req, res, authenticatedUser, url);
       }
 
       if (req.method === "GET" && url.pathname === "/api/state") {

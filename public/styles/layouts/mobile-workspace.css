@@ -147,7 +147,7 @@
   .overview-trend-chart-box,.chart-box,.daily-chart-box { height:230px; }
   .overview-trend-summary strong { font-size:25px; }
   .grid2,.platform-analytics-grid,.platform-chart-column,.platform-analytics-kpis,.platform-concept-cards,.platform-analytics .platform-concept-cards,.projection-detail-grid { grid-template-columns:minmax(0,1fr); gap:16px; }
-  .platform-analytics-heading,.calculator-panel-heading,.order-margin-intro > div { display:none; }
+  .platform-analytics-heading,.calculator-panel-heading,.order-margin-intro > div:first-child { display:none; }
   .platform-analytics-filters { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
   .platform-analytics-field { width:auto; min-width:0; }
   .platform-custom-dates { grid-column:1/-1; }

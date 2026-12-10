@@ -9,6 +9,8 @@ import { guessImportColumn } from "./sales-import.mapping.js";
 import { isShopeeSalesExport } from "./shopee-import.calc.js";
 import { isMagaluOrdersExport } from "./magalu-import.calc.js";
 import { syncMonthPickers } from "../../ui/month-picker.js";
+import { apiRequest } from "../../core/api.js";
+import { returnsDataFromOrders } from "../orders/order-margins.returns.calc.js";
 
 let sheetWorker;
 let fileGeneration = 0;
@@ -48,6 +50,9 @@ let sourceSheet = "";
 let sourceMarketplace = "";
 let sourcePlatformKey = "";
 let sourceImportDetails = null;
+let sourceOrderImport = null;
+let sourceFileName = "";
+let importing = false;
 
 export function init() {
   if (bound) return;
@@ -91,6 +96,8 @@ export function openSalesSheetImport() {
   sourceSheet = "";
   sourcePlatformKey = "";
   sourceMarketplace = "";
+  sourceOrderImport = null;
+  sourceFileName = "";
   document.getElementById("salesSheetFileInput").value = "";
   document.getElementById("salesImportSource").hidden = true;
   document.getElementById("salesImportMapping").hidden = true;
@@ -109,6 +116,8 @@ async function handleFile(event) {
   sourceMatrix = [];
   sourceHeaders = [];
   sourcePlatformKey = "";
+  sourceOrderImport = null;
+  sourceFileName = file.name;
   document.getElementById("salesImportSource").hidden = true;
   const mapping = document.getElementById("salesImportMapping");
   if (mapping) { mapping.hidden = true; mapping.replaceChildren(); }
@@ -145,6 +154,7 @@ async function selectSheet(name, prepared) {
     sourceMarketplace = parsed.marketplace || "";
     sourcePlatformKey = parsed.platformKey || "";
     sourceImportDetails = parsed.details || null;
+    sourceOrderImport = parsed.orderImport || null;
     sourceMatrix = parsed.matrix;
     sourceHeaders = parsed.headers;
     headerIndex = parsed.headerIndex;
@@ -196,6 +206,32 @@ function autoMapping() {
 function autoDateColumn() {
   const index = sourceHeaders.findIndex((header) => /^(data|date|dia)(\s|$)/.test(normalize(header)));
   return index >= 0 ? index : 0;
+}
+
+function periodRange(period = pendingPeriod) {
+  const { year, month } = parsePeriodKey(period);
+  const index = ALL_MONTHS.indexOf(month);
+  if (index < 0) return { from: "", to: "" };
+  const number = String(index + 1).padStart(2, "0");
+  const last = new Date(year, index + 1, 0).getDate();
+  return { from: `${year}-${number}-01`, to: `${year}-${number}-${String(last).padStart(2, "0")}` };
+}
+
+const VALID_ORDER_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+function ordersForPeriod(period = pendingPeriod) {
+  const { from, to } = periodRange(period);
+  if (!from || !Array.isArray(sourceOrderImport?.orders)) return [];
+  return sourceOrderImport.orders.filter(order => typeof order.day === "string" && order.day >= from && order.day <= to && VALID_ORDER_ID.test(String(order.id ?? "")));
+}
+
+function ordersSheet() {
+  return sourceOrderImport?.sheet || sourceSheet;
+}
+
+function returnsForPeriod(period = pendingPeriod) {
+  const { from, to } = periodRange(period);
+  return returnsDataFromOrders(ordersForPeriod(period), { from, to, platformKey: sourcePlatformKey, fileName: sourceFileName, sheet: ordersSheet() });
 }
 
 function renderAutoMapping(el) {
@@ -347,6 +383,10 @@ function renderPreview() {
   if (button) button.disabled = false;
   if (sourceMarketplace === "shein") el.insertAdjacentHTML("afterbegin", '<p class="card-sub">Shein: somente pedidos do mês selecionado. Vendas brutas = preço do produto × quantidade, antes de cupons, descontos, comissões e taxas. Pedidos contados uma vez por número; devoluções e cancelamentos identificados pelo status do item.</p>');
   if (sourceMarketplace === "mercado livre") el.insertAdjacentHTML("afterbegin", `<p class="card-sub">Mercado Livre: somente vendas do mês selecionado. Vendas brutas usam “Receita por produtos (BRL)” ou, quando ausente, preço unitário × unidades (${sourceImportDetails.estimatedSales} linha(s) no arquivo). Resumos de pacotes foram conciliados com os itens e não somados em dobro (${sourceImportDetails.packageRows ?? sourceImportDetails.skippedRows}); linhas sem produto foram ignoradas (${sourceImportDetails.emptyRows ?? 0}). Devoluções e cancelamentos usam “Cancelamentos e reembolsos (BRL)”, em valor absoluto, inclusive o reembolso informado no resumo do pacote. Valores ausentes não foram estimados.</p>`);
+  if (sourceMarketplace === "mercado livre" && sourceOrderImport && sourcePlatformKey) {
+    const orders = ordersForPeriod(), returns = returnsForPeriod();
+    el.insertAdjacentHTML("afterbegin", `<p class="card-sub">Além dos totais diários, esta importação atualiza ${orders.length} pedido(s) em Pedidos e margens e ${returns.cases.length} ocorrência(s) de devolução/cancelamento na análise de Devoluções. Como a exportação de vendas não traz rastreamento nem motivo, essas ocorrências ficam para conferência em “Todas para conferência”, sem serem tratadas como devolução física finalizada.</p>`);
+  }
   if (sourceMarketplace === "tiktok") el.insertAdjacentHTML("afterbegin", `<p class="card-sub">TikTok: somente pedidos do mês selecionado, pela data de criação. Vendas brutas = “SKU Subtotal After Discount” dos itens; pedidos contados uma vez por “Order ID”${sourceImportDetails.multiSkuOrders ? ` (${sourceImportDetails.multiSkuOrders} pedido(s) com vários itens consolidados)` : ""}. Devoluções e cancelamentos usam “Order Refund Amount”${sourceImportDetails.returnedOrders ? `, com ${sourceImportDetails.returnedOrders} pedido(s) devolvido(s)/reembolsado(s)` : ""}${sourceImportDetails.cancelledOrders ? ` e ${sourceImportDetails.cancelledOrders} cancelado(s)` : ""}. Valores ausentes não foram estimados.</p>`);
   if (sourceMarketplace === "nuvemshop") el.insertAdjacentHTML("afterbegin", `<p class="card-sub">Nuvemshop: somente pedidos do mês selecionado, pela data do pedido. Vendas brutas = Subtotal dos produtos menos o Desconto do pedido, sem frete; pedidos contados uma vez por “Número do Pedido”${sourceImportDetails.multiItemOrders ? ` (${sourceImportDetails.multiItemOrders} pedido(s) com vários itens consolidados)` : ""}. Devoluções e cancelamentos usam “Estorno”${sourceImportDetails.returnedOrders ? `, com ${sourceImportDetails.returnedOrders} pedido(s) devolvido(s)/reembolsado(s)` : ""}${sourceImportDetails.cancelledOrders ? ` e ${sourceImportDetails.cancelledOrders} cancelado(s)` : ""}. Valores ausentes não foram estimados.</p>`);
   if (sourceMarketplace === "magalu") el.insertAdjacentHTML("afterbegin", `<p class="card-sub">Magalu — relatório de pacotes: somente pacotes do mês selecionado, pela data do pacote. Vendas brutas = valor total dos produtos do pacote menos o desconto, sem frete; pedidos contados uma vez por “Número do pedido”${sourceImportDetails.multiPackageOrders ? ` (${sourceImportDetails.multiPackageOrders} pedido(s) com vários pacotes consolidados)` : ""}. Devoluções e cancelamentos usam o valor dos produtos menos desconto dos pacotes com status correspondente${sourceImportDetails.cancelledPackages ? `: ${sourceImportDetails.cancelledPackages} pacote(s) cancelado(s)` : ""}${sourceImportDetails.returnedPackages ? ` e ${sourceImportDetails.returnedPackages} devolvido(s)/reembolsado(s)` : ""}. O relatório de pedidos não é necessário.</p>`);
@@ -356,47 +396,92 @@ function renderPreview() {
   }
 }
 
-async function applyImport() {
-  try { await window.dashboard.ensureHistory([pendingPeriod]); } catch (error) { return toastError(error.message); }
-  if (!pendingRows.length) return;
-  const replace = document.querySelector('[data-sales-import-mode="replace"].active');
-  let added = 0;
-  let skipped = 0;
-  const month = state.db[pendingPeriod] || (state.db[pendingPeriod] = { days: [], returns: {} });
-  month.returns ||= {};
-  const monthlyReturns = {};
-  pendingRows.forEach(row => Object.entries(row.values).forEach(([key, value]) => {
-    if (value.hasReturns) monthlyReturns[key] = (monthlyReturns[key] || 0) + value.returns;
-  }));
-  pendingRows.forEach((row) => {
-    if (!Object.values(row.values).some(value => value.hasSales || value.hasOrders)) return;
-    let day = month.days.find((item) => item.d === row.d);
-    if (!day) {
-      day = { d: row.d };
-      state.platforms.forEach((platform) => { day[platform.key] = 0; day[`orders_${platform.key}`] = 0; });
-      month.days.push(day);
+async function importRelatedData(period) {
+  if (sourceMarketplace !== "mercado livre" || !sourceOrderImport || !sourcePlatformKey) return null;
+  const orders = ordersForPeriod(period);
+  if (!orders.length) return { orders: 0, cases: 0 };
+  const platform = state.platforms.find(item => item.key === sourcePlatformKey);
+  const saved = await apiRequest("/api/order-margins/import", {
+    method: "POST", body: JSON.stringify({ orders: orders.map(order => ({ ...order, source: sourceFileName })) })
+  });
+  const data = returnsDataFromOrders(orders, { platformKey: sourcePlatformKey, fileName: sourceFileName, sheet: ordersSheet() });
+  let cases = 0;
+  if (data.orders.length) {
+    const body = { platformKey: sourcePlatformKey, shopName: `${platform?.name || "Mercado Livre"} (planilha de vendas)`, data };
+    const send = async () => {
+      const preview = await apiRequest("/api/return-analysis/preview", { method: "POST", body: JSON.stringify(body) });
+      await apiRequest("/api/return-analysis/import", { method: "POST", body: JSON.stringify({ ...body, fingerprint: preview.fingerprint }) });
+    };
+    try { await send(); }
+    catch (error) {
+      // A plataforma pode ter sido cadastrada agora e ainda não ter sido
+      // sincronizada com o servidor. Salva o estado e tenta uma vez mais.
+      if (error.message !== "ra_platform_required" || typeof window.dashboard?.saveNow !== "function") throw error;
+      await window.dashboard.saveNow();
+      await send();
     }
-    Object.entries(row.values).forEach(([key, value]) => {
-      if (!value.hasSales && !value.hasOrders) return;
-      const hasExisting = Number(day[key] || 0) > 0 || Number(day[`orders_${key}`] || 0) > 0;
-      if (hasExisting && !replace) { skipped++; return; }
-      if (value.hasSales) day[key] = value.amount;
-      if (value.hasOrders) day[`orders_${key}`] = value.orders;
-      added++;
+    cases = data.cases.length;
+  }
+  return { orders: saved?.imported ?? orders.length, cases };
+}
+
+async function applyImport() {
+  if (importing) return;
+  importing = true;
+  let extra = null, extraError = "";
+  try {
+    try { await window.dashboard.ensureHistory([pendingPeriod]); } catch (error) { return toastError(error.message); }
+    if (!pendingRows.length) return;
+    const replace = document.querySelector('[data-sales-import-mode="replace"].active');
+    let added = 0;
+    let skipped = 0;
+    const month = state.db[pendingPeriod] || (state.db[pendingPeriod] = { days: [], returns: {} });
+    month.returns ||= {};
+    const monthlyReturns = {};
+    pendingRows.forEach(row => Object.entries(row.values).forEach(([key, value]) => {
+      if (value.hasReturns) monthlyReturns[key] = (monthlyReturns[key] || 0) + value.returns;
+    }));
+    pendingRows.forEach((row) => {
+      if (!Object.values(row.values).some(value => value.hasSales || value.hasOrders)) return;
+      let day = month.days.find((item) => item.d === row.d);
+      if (!day) {
+        day = { d: row.d };
+        state.platforms.forEach((platform) => { day[platform.key] = 0; day[`orders_${platform.key}`] = 0; });
+        month.days.push(day);
+      }
+      Object.entries(row.values).forEach(([key, value]) => {
+        if (!value.hasSales && !value.hasOrders) return;
+        const hasExisting = Number(day[key] || 0) > 0 || Number(day[`orders_${key}`] || 0) > 0;
+        if (hasExisting && !replace) { skipped++; return; }
+        if (value.hasSales) day[key] = value.amount;
+        if (value.hasOrders) day[`orders_${key}`] = value.orders;
+        added++;
+      });
     });
-  });
-  let returnsUpdated = 0;
-  Object.entries(monthlyReturns).forEach(([key, amount]) => {
-    if (Number(month.returns[key] || 0) > 0 && !replace) { skipped++; return; }
-    month.returns[key] = Math.round(amount * 100) / 100;
-    returnsUpdated++;
-  });
-  month.days.sort((a, b) => Number(a.d.slice(0, 2)) - Number(b.d.slice(0, 2)));
-  saveState();
-  if (state.currentMonth === pendingPeriod) renderAll();
-  closeModal("salesSheetImportModal");
-  toastSuccess(`Importação concluída: ${added} combinações atualizadas; ${returnsUpdated} total(is) de devoluções registrado(s)${skipped ? `; ${skipped} duplicadas ignoradas` : ""}.`);
-  pendingRows = [];
+    let returnsUpdated = 0;
+    Object.entries(monthlyReturns).forEach(([key, amount]) => {
+      if (Number(month.returns[key] || 0) > 0 && !replace) { skipped++; return; }
+      month.returns[key] = Math.round(amount * 100) / 100;
+      returnsUpdated++;
+    });
+    month.days.sort((a, b) => Number(a.d.slice(0, 2)) - Number(b.d.slice(0, 2)));
+    saveState();
+    if (state.currentMonth === pendingPeriod) renderAll();
+
+    const preview = document.getElementById("salesSheetPreview");
+    if (preview && sourceMarketplace === "mercado livre" && sourceOrderImport) preview.innerHTML = '<p class="card-sub">Atualizando pedidos, margens e devoluções do mês…</p>';
+    try { extra = await importRelatedData(pendingPeriod); }
+    catch (error) { extraError = error.message || "erro ao atualizar pedidos e devoluções"; }
+
+    closeModal("salesSheetImportModal");
+    const related = extra ? ` ${extra.orders} pedido(s) em Pedidos e margens; ${extra.cases} ocorrência(s) enviadas para Devoluções.` : "";
+    toastSuccess(`Importação concluída: ${added} combinações atualizadas; ${returnsUpdated} total(is) de devoluções registrado(s)${skipped ? `; ${skipped} duplicadas ignoradas` : ""}.${related}`);
+    if (extraError) toastError(`Os totais de vendas foram salvos, mas os pedidos/devoluções da planilha não foram totalmente atualizados: ${extraError}`);
+    if (extra?.cases) toastSuccess("Na análise de Devoluções, os cancelamentos e reembolsos da planilha ficam em “Conferir / contestação” ou “Solicitação cancelada/rejeitada”; eles não são somados como devolução física finalizada.");
+    pendingRows = [];
+  } finally {
+    importing = false;
+  }
 }
 
 function parseNumber(value) {

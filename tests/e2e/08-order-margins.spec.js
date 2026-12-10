@@ -1,63 +1,57 @@
 import { test, expect } from "@playwright/test";
-import { calculate } from "../../src/services/order-margin.calc";
 
-test("analisa taxas, frete, custos e margem por pedido com persistência e filtros", async ({ page, request }) => {
-  await page.setViewportSize({ width: 1586, height: 1000 });
-  const username = `margin_${Date.now()}`;
+const BASE = "/api/order-margins";
+const headersFor = sessionToken => ({ Authorization: `Bearer ${sessionToken}` });
+
+async function account(page, request) {
+  const username = `margin_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const registered = await request.post("/api/auth/register", { data: { username, password: "senha-segura-1234" } });
   const { sessionToken } = await registered.json();
-  await request.post("/api/state", { headers: { Authorization: `Bearer ${sessionToken}` }, data: {
-    state: { platforms: [{ key: "mercado-livre", name: "Mercado Livre", icon: "ML", color: "#ffff00" }], db: {}, goals: {}, currentMonth: "2026-Outubro", currentScreen: "dashboard", activeTab: "orders" }
+  const headers = headersFor(sessionToken);
+  const saved = await request.post("/api/state", { headers, data: {
+    state: { platforms: [{ key: "mercado-livre", name: "Mercado Livre", icon: "ML", color: "#ffff00" }], db: {}, goals: {},
+      currentMonth: "2026-Outubro", currentScreen: "dashboard", activeTab: "orders" }
   } });
+  expect(saved.ok()).toBeTruthy();
   await page.addInitScript(({ username, sessionToken }) => {
     localStorage.setItem("dashboard-vendas-session-v1", JSON.stringify({ username, provider: "local", serverSessionToken: sessionToken, expiresAt: Date.now() + 86400000 }));
     localStorage.setItem("dashboard-vendas-auth-v2", JSON.stringify({ auth: { username, provider: "local" }, currentScreen: "dashboard" }));
   }, { username, sessionToken });
-  const products = [{ sku: "SKU-A", productCost: 20, packagingCost: 1 }];
-  const order = { id: "111", status: "paid", currency: "BRL", grossCents: 10000, saleFeeCents: 1500, refundsKnown: true, refundedCents: 0,
-    dateCreated: "2026-10-03T12:00:00-03:00", items: [{ quantity: 2, title: "Vestido Longo Festa Elegante Tomara Que Caia Fenda Madrinha Versátil <script>alert(1)</script>", sku: "SKU-A" }] };
-  let financial = {};
-  let costs = {};
-  let version = "";
-  const other = { ...order, id: "222", grossCents: 8000, saleFeeCents: 800, items: [{ quantity: 1, title: "Pedido com prejuízo", sku: "SKU-B" }] };
-  const otherFinancial = { shipping: { costCents: 800 }, billing: { status: "available", saleFeeCents: 800, charges: [] } };
-  const otherCosts = { productCostCents: 9000, packagingCents: 0, taxCents: 0, otherCents: 0, reviewed: true };
-  const BASE = "/api/integrations/mercado-livre";
-  const details = () => ({ order, financial, settings: costs, updatedAt: version, financialUpdatedAt: financial.billing ? "2026-10-17T12:00:00Z" : null, calculation: calculate(order, financial, costs, products) });
-  await page.route(`**${BASE}/margins**`, async route => {
-    const url = new URL(route.request().url()); let body;
-    if (url.pathname.endsWith("/refresh")) {
-      financial = { shipping: { costCents: 1000, allocated: false }, warnings: [], billing: { checkedAt: "2026-10-17T12:00:00Z", status: "available", saleFeeCents: 1200,
-        charges: [{ id: "CHARGE:1", label: "Tarifa por venda", type: "CHARGE", subtype: "CV", currency: "BRL", amountCents: 1200, signedCents: 1200, selectable: false, covered: true },
-          { id: "CHARGE:3", label: "Serviço adicional", type: "CHARGE", subtype: "SERVICE", currency: "BRL", amountCents: 300, signedCents: 300, selectable: true }] } };
-      body = details();
-    } else if (url.pathname.endsWith("/costs")) {
-      const input = route.request().postDataJSON();
-      expect(input.expectedUpdatedAt).toBe(version); costs = input.costs; version = "saved-version"; body = details();
-    } else if (url.pathname.endsWith("/111")) body = details();
-    else {
-      let records = [details(), { order: other, calculation: calculate(other, otherFinancial, otherCosts) },
-        { order: { ...order, id: "333", status: "cancelled" }, calculation: calculate({ ...order, status: "cancelled" }, financial, costs, products) }];
-      if (url.searchParams.get("margin") === "loss") records = records.filter(row => row.calculation.ready && row.calculation.profitCents < 0);
-      if (url.searchParams.get("margin") === "pending") records = records.filter(row => row.calculation.eligible && !row.calculation.ready);
-      const ready = records.filter(row => row.calculation.ready);
-      const sales = ready.reduce((sum, row) => sum + row.order.grossCents, 0);
-      const profit = ready.reduce((sum, row) => sum + row.calculation.profitCents, 0);
-      body = { records, total: records.length, nextOffset: null, summary: { calculated: ready.length,
-        pending: records.filter(row => row.calculation.eligible && !row.calculation.ready).length, salesCents: sales, profitCents: profit,
-        marginPercent: sales ? profit / sales * 100 : null, estimated: 0 } };
-    }
-    await route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
-  });
-  const errors = []; page.on("pageerror", error => errors.push(error.message));
+  return headers;
+}
+
+// A exportação de vendas do Mercado Livre é lida no navegador pelo worker.
+function salesCsv() {
+  return [
+    "N.º de venda,Data de venda,Estado,Unidades,Receita por produtos (BRL),Preço unitário de venda do anúncio (BRL),Cancelamentos e reembolsos (BRL),Título do anúncio,SKU,Tarifa (BRL),Frete (BRL)",
+    '111,03/10/2026 12:00,Entregue,2,100.00,50.00,,Vestido Longo Festa Elegante Tomara Que Caia Fenda Madrinha Versátil <script>alert(1)</script>,SKU-A,15.00,5.00',
+    "222,04/10/2026 12:00,Entregue,1,80.00,80.00,,Pedido com prejuízo,SKU-B,,",
+    "333,05/10/2026 12:00,Cancelada pelo comprador,1,50.00,50.00,-50.00,Cancelado,SKU-C,,"
+  ].join("\n");
+}
+
+test("importa a planilha de vendas e calcula a margem de cada pedido", async ({ page, request }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 1586, height: 1000 });
+  const headers = await account(page, request), errors = [];
+  page.on("pageerror", error => errors.push(error.message));
   await page.goto("/#/dashboard/orders?month=2026-Outubro");
   await expect(page.locator("#dashboardPageTitle")).toHaveText("Pedidos e margens");
-  await expect(page.locator("#orderMarginRows > tr")).toHaveCount(3);
+  await expect(page.locator("#orderMarginRows > tr")).toHaveCount(1);
+  await expect(page.locator("#orderMarginRows")).toContainText("Nenhum pedido encontrado");
+  await page.locator("#orderMarginFrom").fill("2026-10-01");
+  await page.locator("#orderMarginTo").fill("2026-10-31");
+  await page.locator("#orderMarginFile").setInputFiles({ name: "vendas.csv", mimeType: "text/csv", buffer: Buffer.from(salesCsv()) });
+  await expect(page.locator("#orderMarginRows > tr")).toHaveCount(3, { timeout: 20000 });
+  await expect(page.locator("#orderMarginNotice")).toContainText("Planilha importada");
   await expect(page.locator("#orderMarginRows")).toContainText("Custos pendentes");
+  await expect(page.locator("#orderMarginRows")).toContainText("Cancelado");
   await expect(page.locator("#orderMarginRows script")).toHaveCount(0);
+  expect((await (await request.get(`${BASE}?from=2026-10-01&to=2026-10-31`, { headers })).json()).total).toBe(3);
+
   for (const width of [1586, 768, 390]) {
     await page.setViewportSize({ width, height: 1000 });
-    const layout = await page.locator("#orderMarginRows tr:first-child").evaluate(row => {
+    const layout = await page.locator("#orderMarginRows tr", { hasText: "SKU-A" }).evaluate(row => {
       const product = row.querySelector(".order-products");
       const range = document.createRange(); range.selectNodeContents(product);
       const bounds = product.getBoundingClientRect();
@@ -71,27 +65,37 @@ test("analisa taxas, frete, custos e margem por pedido com persistência e filtr
     expect(layout.contained).toBe(true);
     expect(layout.pageWidth).toBeLessThanOrEqual(width);
   }
+
   await page.setViewportSize({ width: 1586, height: 1000 });
   await page.getByRole("button", { name: "Analisar pedido 111", exact: true }).click();
   await expect(page.locator("#orderMarginResult")).toHaveText("Margem pendente");
-  await page.locator("#orderMarginRefreshFinancials").click();
-  await expect(page.locator("#orderMarginBreakdown")).toContainText("12,00");
-  await expect(page.locator("#orderMarginBreakdown")).toContainText("10,00");
-  await expect(page.getByRole("checkbox", { name: "Incluir Tarifa por venda como cobrança adicional" })).toBeDisabled();
+  await expect(page.locator("#orderMarginBreakdown")).toContainText("15,00");
+  await expect(page.locator("#orderMarginBreakdown")).toContainText("5,00");
+  await page.locator("#orderCost-productCostCents").fill("20,00");
+  await page.locator("#orderCost-packagingCents").fill("0,00");
   await page.locator("#orderCost-taxCents").fill("6,00");
   await page.locator("#orderCost-otherCents").fill("1,00");
-  await page.getByRole("checkbox", { name: "Incluir Serviço adicional como cobrança adicional" }).check();
   await page.locator("#orderMarginReviewed").check();
   await page.getByRole("button", { name: "Salvar e calcular margem", exact: true }).click();
-  await expect(page.locator("#orderMarginResult")).toContainText("26,00");
-  await expect(page.locator("#orderMarginResult")).toContainText("26%");
-  expect(costs.includedChargeIds).toEqual(["CHARGE:3"]);
-  expect(costs.productCostCents).toBeNull();
-  await page.locator("#orderCost-productCostCents").fill("200,00");
+  await expect(page.locator("#orderMarginResult")).toContainText("53,00");
+  await expect(page.locator("#orderMarginResult")).toContainText("53%");
+  await page.locator("#orderCost-productCostCents").fill("21,00");
   await expect(page.locator("#orderMarginReviewed")).not.toBeChecked();
-  await expect(page.locator("#orderMarginRefreshFinancials")).toBeDisabled();
+  await expect(page.locator("#orderMarginResult")).toHaveText("Alterações não salvas");
   await page.locator("#orderMarginDiscard").click();
-  await expect(page.locator("#orderCost-productCostCents")).toHaveValue("");
+  await expect(page.locator("#orderCost-productCostCents")).toHaveValue("20,00");
+
+  await page.getByRole("button", { name: "Analisar pedido 222", exact: true }).click();
+  await page.locator("#orderCost-productCostCents").fill("90,00");
+  await page.locator("#orderCost-packagingCents").fill("0,00");
+  await page.locator("#orderCost-taxCents").fill("0,00");
+  await page.locator("#orderCost-otherCents").fill("0,00");
+  await page.locator("#orderCost-feeOverrideCents").fill("0,00");
+  await page.locator("#orderCost-shippingOverrideCents").fill("0,00");
+  await page.locator("#orderMarginReviewed").check();
+  await page.getByRole("button", { name: "Salvar e calcular margem", exact: true }).click();
+  await expect(page.locator("#orderMarginResult")).toContainText("-12,5%");
+
   await page.evaluate(() => document.querySelectorAll(".toast.show").forEach(item => item.classList.remove("show")));
   await page.locator("#dashboard-panel-orders").screenshot({ path: "output/design/order-margins-desktop.png" });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -101,10 +105,18 @@ test("analisa taxas, frete, custos e margem por pedido com persistência e filtr
   await page.getByRole("button", { name: "Consultar", exact: true }).click();
   await expect(page.locator("#orderMarginRows > tr")).toHaveCount(1);
   await expect(page.locator("#orderMarginRows")).toContainText("222");
+
   await page.reload();
   await expect(page.locator("#dashboardPageTitle")).toHaveText("Pedidos e margens");
+  await expect(page.locator("#orderMarginRows > tr")).toHaveCount(3);
   await page.getByRole("button", { name: "Analisar pedido 111", exact: true }).click();
-  await expect(page.locator("#orderMarginResult")).toContainText("26%");
+  await expect(page.locator("#orderMarginResult")).toContainText("53%");
   await expect(page.locator("#orderCost-taxCents")).toHaveValue("6,00");
+  await expect(page.locator("#orderCost-productCostCents")).toHaveValue("20,00");
+
+  await page.once("dialog", dialog => dialog.accept());
+  await page.locator("#orderMarginClear").click();
+  await expect(page.locator("#orderMarginRows > tr")).toHaveCount(1);
+  await expect(page.locator("#orderMarginRows")).toContainText("Nenhum pedido encontrado");
   expect(errors).toEqual([]);
 });

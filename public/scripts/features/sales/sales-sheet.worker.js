@@ -1,5 +1,21 @@
 /* Leitura, identificação de cabeçalhos e consolidação fora da interface. */
 let matrices = {};
+
+// A mesma exportação de vendas do Mercado Livre alimenta os pedidos por
+// margem e a análise de devoluções. A leitura extra fica restrita ao worker e
+// não impede a importação dos totais diários se a planilha trouxer algo fora
+// do formato esperado.
+async function withOrderImport(table) {
+  if (table?.marketplace !== "mercado livre") return table;
+  try {
+    const { parseOrderMarginSheet } = await import("../orders/order-margins.import.calc.js");
+    const sheets = Object.entries(matrices).map(([name, rows]) => ({ name, rows }));
+    return { ...table, orderImport: parseOrderMarginSheet(sheets) };
+  } catch {
+    return { ...table, orderImport: null };
+  }
+}
+
 self.onmessage = async ({ data }) => {
   try {
     const { findTable } = await import("./sales-sheet.calc.js");
@@ -28,10 +44,10 @@ self.onmessage = async ({ data }) => {
         matrices[name] = self.XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, raw: true, defval: "" });
       }
       self.postMessage({ progress: "Consolidando os dados…" });
-      const table = findTable(matrices, data.platforms);
+      const table = await withOrderImport(findTable(matrices, data.platforms));
       self.postMessage({ id: data.id, result: { table, sheets: workbook.SheetNames } });
     } else {
-      const table = findTable(matrices, data.platforms, data.platformKey, data.name);
+      const table = await withOrderImport(findTable(matrices, data.platforms, data.platformKey, data.name));
       self.postMessage({ id: data.id, result: table });
     }
   } catch (error) { self.postMessage({ id: data.id, error: error.message || "Não foi possível ler a planilha." }); }

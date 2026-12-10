@@ -763,6 +763,37 @@ test.describe("Dashboard", () => {
     await expect.poll(() => page.evaluate(() => window.dashboard.state.db["2026-Outubro"]?.days.find(day => day.d === "01/10")?.["mercado-livre"])).toBe(1234.56);
   });
 
+  test("importação do Mercado Livre alimenta vendas, pedidos e devoluções", async ({ page, request }) => {
+    test.setTimeout(60000);
+    const token = await page.evaluate(() => JSON.parse(localStorage.getItem("dashboard-vendas-session-v1"))?.serverSessionToken);
+    const headers = { Authorization: `Bearer ${token}` };
+    await page.click('#hubScreen [data-open-sales-import]');
+    await expect(page.locator("#salesSheetImportModal")).toHaveClass(/open/);
+    await page.locator("#salesSheetFileInput").setInputFiles({ name: "vendas-ml.csv", mimeType: "text/csv", buffer: Buffer.from([
+      "N.º de venda,Data de venda,Estado,Unidades,Receita por produtos (BRL),Preço unitário de venda do anúncio (BRL),Cancelamentos e reembolsos (BRL),Título do anúncio,SKU",
+      "111,03 de outubro de 2026 12:00,Entregue,2,100.00,50.00,,Vestido,SKU-A",
+      "222,04 de outubro de 2026 12:00,Devolvido,1,80.00,80.00,-80.00,Blusa,SKU-B",
+      "333,05 de outubro de 2026 12:00,Cancelada pelo comprador,1,50.00,50.00,-50.00,Calça,SKU-C"
+    ].join("\n"), "utf8") });
+    await expect(page.locator("#salesImportPeriod")).toHaveValue("2026-Outubro");
+    await expect(page.locator("#salesSheetPreview")).toContainText("3 pedido(s) em Pedidos e margens");
+    await expect(page.locator("#salesSheetPreview")).toContainText("2 ocorrência(s)");
+    await page.click("#salesSheetImportButton");
+    await expect.poll(() => page.evaluate(() => window.dashboard.state.db["2026-Outubro"]?.days.find(day => day.d === "03/10")?.["mercado-livre"])).toBe(100);
+    await expect.poll(async () => {
+      const response = await request.get("/api/order-margins?from=2026-10-01&to=2026-10-31", { headers });
+      return (await response.json()).total;
+    }).toBe(3);
+    await expect.poll(async () => {
+      const response = await request.get("/api/return-analysis?from=2026-10-01&to=2026-10-31&basis=sale", { headers });
+      return response.ok() ? (await response.json()).total : -1;
+    }).toBe(2);
+    const returns = await (await request.get("/api/return-analysis?from=2026-10-01&to=2026-10-31&basis=sale", { headers })).json();
+    expect(returns.scopes.map(scope => scope.shopName)).toContain("Mercado Livre (planilha de vendas)");
+    expect(returns.groups.cancelled.cases).toBe(1);
+    expect(returns.groups.review.cases).toBe(1);
+  });
+
   test("carrega outro mês sob demanda e mantém o backup completo", async ({ page }) => {
     await page.evaluate(async () => {
       const names = ["Janeiro", "Fevereiro", "Marco", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];

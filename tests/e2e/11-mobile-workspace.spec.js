@@ -22,7 +22,6 @@ test("mobile: navegação inferior, telas, lançamentos e retorno ao desktop", a
     let response;
     if (url.pathname === base) response = { configured: true, connected: true, accounts: [{ sellerId: "123", nickname: "Loja principal" }, { sellerId: "456", nickname: "Loja secundária" }], configuration: { issues: [], appOrigin: url.origin } };
     else if (url.pathname.endsWith("/auto-sync")) response = { enabled: true, schedulerConfigured: true, platformKey: url.searchParams.get("sellerId") === "123" ? "mercado-livre" : "shopee", lastSuccessAt: "2026-10-20T09:02:00Z" };
-    else if (url.pathname.endsWith("/margins")) response = { records: [], total: 0, nextOffset: null, summary: { calculated: 0, pending: 0, salesCents: 0, profitCents: 0, marginPercent: null, estimated: 0 } };
     else if (url.pathname.endsWith("/records")) response = { records: [], total: 0, nextOffset: null, summary: { paidCents: 0, refundedCents: 0 } };
     else return route.abort();
     await route.fulfill({ contentType: "application/json", body: JSON.stringify(response) });

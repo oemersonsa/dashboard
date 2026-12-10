@@ -4,14 +4,12 @@ import { apiRequest } from "../../core/api.js";
 import { R, escapeHtml as esc, escapeAttribute as attr } from "../../core/format.js";
 import { appIcon } from "../../ui/app-icons.js";
 import { CATEGORIES, normalized } from "./returns-analysis.calc.mjs";
-import { createMlPanel, ML_ERRORS } from "./returns-analysis-ml.ui.js";
 
 const BASE = "/api/return-analysis";
 const money = cents => cents == null ? "—" : R(cents / 100);
 const dateText = value => value ? value.slice(0, 10).split("-").reverse().join("/") : "Não informada";
 const el = id => document.getElementById(id);
 const errors = {
-  ...ML_ERRORS,
   ra_platform_required: "Escolha uma plataforma ativa para a loja. Salve alterações pendentes no cadastro antes de importar.",
   ra_shop_required: "Informe um nome para identificar a loja (até 80 caracteres). Use o mesmo nome nas próximas importações.",
   ra_invalid_data: "A base contém dados inválidos. Confira datas, quantidades e identificadores dos arquivos.",
@@ -21,7 +19,7 @@ const errors = {
   ra_invalid_range: "Escolha um intervalo válido de até 367 dias.", ra_range_too_large: "Há muitos registros neste intervalo. Reduza o período ou filtre uma loja.",
   too_many_requests: "Limite de consultas atingido. Aguarde um minuto e tente novamente."
 };
-let owner = "", busy = false, generation = 0, worker = null, cancelRead = null, parsed = null, pending = null, latest = null, offset = 0, timer, mlPanel;
+let owner = "", busy = false, generation = 0, worker = null, cancelRead = null, parsed = null, pending = null, latest = null, offset = 0, timer;
 const current = user => owner === user && state.auth?.username === user;
 function message(text, error = false) { el("raNotice").textContent = text; el("raNotice").classList.toggle("ra-error", error); }
 function filterValues() {
@@ -39,7 +37,6 @@ function controls() {
   el("raExportBase").disabled = busy || !scopeSelection();
   el("raClear").disabled = busy || !scopeSelection();
   el("raCancelPreview").disabled = busy && !worker;
-  mlPanel?.controls(busy);
 }
 async function run(action) {
   if (busy) return;
@@ -58,7 +55,7 @@ function initialRange() {
 function build() {
   const root = el("dashboard-panel-returnsAnalysis");
   root.innerHTML = `
-    <section class="card ra-hero"><div><span class="ra-eyebrow">PÓS-VENDA · DADOS CONFERÍVEIS</span><h2>Devoluções que realmente aconteceram</h2><p>Produtos, quantidades e motivos das devoluções físicas finalizadas. Solicitações abertas e reembolsos sem retorno não entram nos rankings.</p></div><div class="ra-actions"><button class="btn btn-primary" id="raOpenImport" type="button">${appIcon("upload")}Importar relatórios</button><button class="btn btn-secondary" id="raOpenMl" type="button">${appIcon("refresh")}Sincronizar Mercado Livre</button></div></section>
+    <section class="card ra-hero"><div><span class="ra-eyebrow">PÓS-VENDA · DADOS CONFERÍVEIS</span><h2>Devoluções que realmente aconteceram</h2><p>Produtos, quantidades e motivos das devoluções físicas finalizadas. Solicitações abertas e reembolsos sem retorno não entram nos rankings.</p></div><div class="ra-actions"><button class="btn btn-primary" id="raOpenImport" type="button">${appIcon("upload")}Importar relatórios</button></div></section>
     <section class="card ra-filters" aria-label="Filtros da análise de devoluções">
       <label class="fg"><span class="flabel">De</span><input class="finput" type="date" id="raFrom"></label><label class="fg"><span class="flabel">Até</span><input class="finput" type="date" id="raTo"></label>
       <label class="fg"><span class="flabel">Analisar por</span><select class="finput" id="raBasis"><option value="completion">Data de conclusão</option><option value="sale">Data da venda</option></select></label>
@@ -69,18 +66,17 @@ function build() {
     </section>
     <p class="ra-notice" id="raNotice" role="status" aria-live="polite">Consultando a base de análise…</p>
     <div class="ra-kpis" id="raKpis"></div><div class="ra-category-chips" id="raCategoryChips" aria-label="Situações das ocorrências"></div>
-    <div id="raEmpty" class="card ra-empty" hidden>${appIcon("returns")}<h2>Comece importando ou consultando a API</h2><p>Shopee: importe devoluções detalhadas, pedidos atuais e anteriores e, se disponível, as estatísticas. Mercado Livre: use a conta já conectada, sem planilhas. Minha Renda não é necessário.</p><button class="btn btn-primary" type="button" data-ra-import>Selecionar arquivos</button></div>
-    <details class="card ra-import" id="raMlBox"></details>
+    <div id="raEmpty" class="card ra-empty" hidden>${appIcon("returns")}<h2>Comece importando seus relatórios</h2><p>Selecione os arquivos da mesma loja. Shopee: pedidos atuais e anteriores, cancelamentos, devoluções detalhadas e, se disponível, as estatísticas. Outras plataformas: use o modelo padrão. Nenhuma conexão com marketplace é necessária.</p><button class="btn btn-primary" type="button" data-ra-import>Selecionar arquivos</button></div>
     <div class="ra-rank-grid"><section class="card"><div class="card-header"><div><h2 class="card-title">Produtos mais devolvidos</h2><p class="card-sub">Somente devoluções físicas finalizadas. Produtos e SKUs não são misturados entre lojas.</p></div><select class="finput" id="raProductMode" aria-label="Agrupar produtos por"><option value="product">Produto / SKU principal</option><option value="sku">SKU da variação</option></select></div><div id="raProducts"></div></section>
       <section class="card"><div class="card-header"><div><h2 class="card-title">Motivos mais frequentes</h2><p class="card-sub">Categorias sugeridas não substituem o motivo original da plataforma.</p></div><select class="finput" id="raReasonMode" aria-label="Origem dos motivos"><option value="suggested">Sugeridos pelas observações</option><option value="official">Motivos oficiais</option></select></div><div id="raReasons"></div></section></div>
-    <section class="card"><div class="card-header"><div><h2 class="card-title">Dias com devoluções finalizadas</h2><p class="card-sub">Shopee: última data entre recebimento e reembolso. API Mercado Livre: encerramento e recebimento comprovados, sem presumir data do crédito. No modo venda, usa a venda original.</p></div></div><div class="ra-timeline" id="raTimeline" tabindex="0" role="region" aria-label="Evolução diária das devoluções"></div></section>
+    <section class="card"><div class="card-header"><div><h2 class="card-title">Dias com devoluções finalizadas</h2><p class="card-sub">Shopee: última data entre recebimento e reembolso. Outras planilhas: data do reembolso e retorno concluído, sem presumir datas ausentes. No modo venda, usa a venda original.</p></div></div><div class="ra-timeline" id="raTimeline" tabindex="0" role="region" aria-label="Evolução diária das devoluções"></div></section>
     <section class="card"><div class="card-header"><h2 class="card-title">Por plataforma</h2></div><div class="ra-table-wrap" tabindex="0" role="region" aria-label="Devoluções finalizadas por plataforma"><table class="ra-table"><thead><tr><th>Plataforma</th><th>Devoluções</th><th>Unidades</th><th>Reembolsos informados</th></tr></thead><tbody id="raPlatforms"></tbody></table></div></section>
     <details class="card ra-reconciliation" open><summary>Conferência com o painel da plataforma</summary><p class="card-sub">Métricas comerciais não são o extrato financeiro. A conferência usa plataforma, loja e intervalo, sem aplicar a busca por produto/motivo ou o filtro de situação.</p><label class="fg ra-view-label"><span class="flabel">Visão da estatística Shopee</span><select class="finput" id="raView"><option value="placed">Pedido Feito</option><option value="paid">Produto Pago</option></select></label><p class="ra-notice" id="raCoverage"></p><div class="ra-table-wrap" tabindex="0" role="region" aria-label="Conferência de totais"><table class="ra-table"><thead><tr><th>Indicador</th><th>Estatística da plataforma</th><th>Detalhe dos arquivos</th><th>Leitura</th></tr></thead><tbody id="raReconciliation"></tbody></table></div></details>
     <section class="card"><div class="card-header"><div><h2 class="card-title">Ocorrências e rastreabilidade</h2><p class="card-sub">Abra um caso para conferir as evidências e a origem. Pendentes usam a data de movimentação disponível, sem serem tratados como finalizados.</p></div><select class="finput" id="raCategory" aria-label="Situação das ocorrências"><option value="all">Todas para conferência</option>${Object.entries(CATEGORIES).map(([key, label]) => `<option value="${key}">${esc(label)}</option>`).join("")}</select></div>
       <div class="ra-table-wrap" tabindex="0" role="region" aria-label="Ocorrências de devoluções"><table class="ra-table ra-records-table"><thead><tr><th>Pedido / devolução</th><th>Produto / SKU</th><th>Situação</th><th>Data do filtro</th><th>Valor informado</th><th></th></tr></thead><tbody id="raRows"></tbody></table></div>
       <div class="ra-pagination"><span id="raPage"></span><div><button class="btn btn-secondary" id="raPrevious" type="button">Anterior</button><button class="btn btn-secondary" id="raNext" type="button">Próxima</button></div></div>
     </section><section class="card ra-detail" id="raDetail" hidden></section>
-    <details class="card ra-import" id="raImportBox"><summary>Importar e cruzar relatórios</summary><p class="card-sub">Shopee: selecione pedidos, cancelamentos, devoluções detalhadas e estatísticas da mesma loja. Pode incluir meses anteriores. Outras plataformas: use o modelo padrão. Esta etapa não conecta novas APIs.</p>
+    <details class="card ra-import" id="raImportBox"><summary>Importar e cruzar relatórios</summary><p class="card-sub">Shopee: selecione pedidos, cancelamentos, devoluções detalhadas e estatísticas da mesma loja. Pode incluir meses anteriores. Outras plataformas: use o modelo padrão. Nenhuma conexão com marketplace é necessária.</p>
       <div class="ra-import-fields"><label class="fg"><span class="flabel">Plataforma de destino</span><select class="finput" id="raImportPlatform"></select></label><label class="fg"><span class="flabel">Identificação da loja</span><input class="finput" id="raImportShop" maxlength="80" placeholder="Ex.: minha_loja" autocomplete="off"></label><label class="fg ra-files"><span class="flabel">Arquivos da mesma loja (até 20 arquivos e 30 MB no total)</span><input class="finput" id="raFiles" type="file" multiple accept=".xlsx,.xls,.csv,.json"></label></div>
       <p class="ra-privacy">A leitura ocorre no navegador. Só campos necessários à análise são enviados; nomes, CPF, telefone e endereços dos compradores não são importados. Detalhes pessoais identificados nas observações são omitidos.</p>
       <div class="ra-actions"><button class="btn btn-primary" id="raPrepare" type="button">Conferir arquivos</button><button class="btn btn-secondary" id="raCancelPreview" type="button">Cancelar prévia</button><button class="btn btn-secondary" id="raTemplate" type="button">Baixar modelo padrão</button></div>
@@ -88,21 +84,12 @@ function build() {
       <p class="card-sub">Reimportar atualiza os identificadores presentes, sem somar outra vez. Registros ausentes no novo arquivo não são apagados. Use relatórios recentes. Seus lançamentos, metas e projeções de vendas não são alterados.</p>
     </details>
     <section class="card ra-data-actions"><div><h2 class="card-title">Seus dados, conferíveis</h2><p class="card-sub">Exporte as ocorrências do filtro ou uma base JSON da loja selecionada. Essa base é separada do backup de lançamentos e pode ser reimportada aqui.</p></div><div class="ra-actions"><button class="btn btn-secondary" id="raExportCsv" type="button">Exportar ocorrências CSV</button><button class="btn btn-secondary" id="raExportBase" type="button" title="Selecione uma plataforma e uma loja">Exportar base JSON</button><button class="btn btn-secondary" id="raClear" type="button">Excluir base da loja</button></div></section>
-    <details class="card ra-method"><summary>Regras e limitações da análise</summary><p>Nas planilhas, o ranking exige status final reconhecido, data do reembolso, rastreamento de retorno concluído com data e ausência de contestação indicada. Na API Mercado Livre, exige devolução entregue e encerrada, dinheiro devolvido, quantidade/item associados e recebimento final datado, sem revisão/contestação pendente. Entrega apenas no warehouse não comprova recebimento no vendedor; restock no Mercado Livre exige revisão final compatível.</p><p>Uma devolução pode ter vários itens: o caso é contado uma vez por devolução/pedido e as quantidades vêm dos itens. Não rateamos um reembolso total entre produtos sem informação explícita. Na API, o total de reembolso do pedido aparece separadamente e não é atribuído a um caso. Valores ausentes ficam pendentes. Rankings não provam taxa de defeito ou responsabilidade do vendedor.</p><p>Produtos usam o SKU principal da própria loja; quando ausente, o nome do produto. Motivos sugeridos são regras de leitura das observações, sujeitos à sua conferência; a API preserva os motivos oficiais e não busca mensagens de compradores. Datas de venda, recebimento, encerramento e reembolso não são intercambiáveis. Esta página não transfere ocorrências automaticamente para o mês anterior nem modifica o fechamento até o dia 9 usado nas projeções.</p><p id="raHistory"></p></details>`;
+    <details class="card ra-method"><summary>Regras e limitações da análise</summary><p>O ranking exige status final reconhecido, data do reembolso, rastreamento de retorno concluído com data e ausência de contestação indicada. Entrega apenas no warehouse não comprova recebimento no vendedor. Use relatórios que tragam essas evidências; campos ausentes ficam pendentes e não são presumidos.</p><p>Uma devolução pode ter vários itens: o caso é contado uma vez por devolução/pedido e as quantidades vêm dos itens. Não rateamos um reembolso total entre produtos sem informação explícita. Valores ausentes ficam pendentes. Rankings não provam taxa de defeito ou responsabilidade do vendedor.</p><p>Produtos usam o SKU principal da própria loja; quando ausente, o nome do produto. Motivos sugeridos são regras de leitura das observações, sujeitos à sua conferência. Datas de venda, recebimento, encerramento e reembolso não são intercambiáveis. Esta página não transfere ocorrências automaticamente para o mês anterior nem modifica o fechamento até o dia 9 usado nas projeções.</p><p id="raHistory"></p></details>`;
   const range = initialRange(); el("raFrom").value = range.from; el("raTo").value = range.to; el("raCategory").value = "completed";
   const active = state.platforms.filter(platform => !platform.archived);
   el("raImportPlatform").innerHTML = '<option value="">Selecione a plataforma</option>' + active.map(platform => `<option value="${attr(platform.key)}">${esc(platform.name)}</option>`).join("");
   const suggested = active.filter(platform => /shopee/.test(normalized(platform.name + " " + platform.key)));
   if (suggested.length === 1) el("raImportPlatform").value = suggested[0].key;
-  mlPanel = createMlPanel({ root: el("raMlBox"), ...range, run, current, controlsChanged: controls, onApplied: async (result, user) => {
-    if (!current(user)) return;
-    latest ||= { scopes: [] };
-    if (!latest.scopes.some(scope => scope.platformKey === result.scope.platformKey && scope.shopKey === result.scope.shopKey)) latest.scopes.push(result.scope);
-    selectors(); el("raPlatform").value = result.scope.platformKey; selectors(); el("raShop").value = result.scope.shopKey;
-    el("raFrom").value = result.from; el("raTo").value = result.to; offset = 0; invalidatePreview(); await refresh(user);
-    message("Sincronização do Mercado Livre confirmada na análise. Lançamentos e projeções de vendas preservados.");
-  } });
-  el("raOpenMl").onclick = () => mlPanel.open();
   bind(root);
 }
 function platformName(key) { return state.platforms.find(platform => platform.key === key)?.name || key; }
@@ -148,7 +135,9 @@ function render(data) {
   el("raDetail").hidden = true;
   el("raHistory").textContent = data.imports.length ? `Últimas importações: ${data.imports.slice(0, 5).map(item => `${item.shopKey} · ${new Date(item.importedAt).toLocaleString("pt-BR")} · ${item.sources.join(", ")}`).join("; ")}.` : "Nenhuma importação gravada ainda.";
   const missing = [data.missingOrders ? `${data.missingOrders} ocorrência(s) sem pedido cruzado: importe os pedidos dos meses anteriores` : "", data.missingItems ? `${data.missingItems} caso(s) com item sem correspondência` : "", data.unknownDates ? `${data.unknownDates} ocorrência(s) sem data útil, fora do recorte` : ""].filter(Boolean);
-  message(missing.length ? missing.join(". ") + "." : "Dados carregados. Rankings usam somente devoluções físicas finalizadas; os demais casos permanecem disponíveis para conferência.");
+  const otherCases = g.refundOnly.cases + g.returnedPending.cases + g.pending.cases + g.cancelled.cases + g.review.cases;
+  const confer = g.completed.cases === 0 && otherCases > 0 ? `${otherCases} ocorrência(s) aguardam conferência; use “Todas para conferência” para vê-las.` : "";
+  message([missing.join(". "), confer].filter(Boolean).join(" ") || "Dados carregados. Rankings usam somente devoluções físicas finalizadas; os demais casos permanecem disponíveis para conferência.");
 }
 function renderReconciliation(r) {
   const reported = r.reported, detail = r.detailed;
@@ -315,5 +304,5 @@ export function init() {
   if (owner !== state.auth.username || !el("raFrom")) {
     stopWorker(); clearTimeout(timer); generation++; owner = state.auth.username; busy = false; latest = null; pending = null; parsed = null; offset = 0; build();
   }
-  if (!busy) void run(async user => { await refresh(user); if (current(user)) await mlPanel.load(user); });
+  if (!busy) void run(refresh);
 }

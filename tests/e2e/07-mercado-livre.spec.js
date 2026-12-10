@@ -65,14 +65,16 @@ test("consulta pedidos, sincroniza e acompanha devoluções no desktop e celular
   await page.click("#addPlatformConfigButton");
   await page.click("#finishSetupButton");
   await expect(page.locator("#hubScreen")).toBeVisible();
-  await page.locator('[data-screen-nav="connections"]').click();
+  await page.locator('[data-screen-nav="account"]').click();
+  await page.locator("#accountConnectionsButton").click();
   await expect(page.locator("#mlConnect")).toBeVisible();
   await expect(page.locator("#mlConnect")).toBeDisabled();
   await expect(page.locator("#mlConfigurationIssues")).toContainText("APP_ORIGIN");
   await expect(page.locator("#mlConfigurationIssues")).toContainText("https://public.example");
   setupReady = true;
   await page.evaluate(() => { window.dashboard.setActiveScreen("hub"); window.dashboard.renderScreen(); });
-  await page.locator('[data-screen-nav="connections"]').click();
+  await page.locator('[data-screen-nav="account"]').click();
+  await page.locator("#accountConnectionsButton").click();
   await expect(page.locator("#mlAccounts")).toContainText("Loja teste");
   await page.locator("#mlManual summary").click();
   await expect(page.locator("#mlConnect")).toBeEnabled();
@@ -128,7 +130,8 @@ test("consulta pedidos, sincroniza e acompanha devoluções no desktop e celular
   await expect(page.locator(".kpi-card--returns")).toContainText("5,00");
   await expect(page.locator(".kpi-card--net")).toContainText("19,68");
   await page.locator("#kpiRow").screenshot({ path: "output/design/mercado-livre-gross-refunds.png" });
-  await page.locator('[data-screen-nav="connections"]').click();
+  await page.locator('[data-screen-nav="account"]').click();
+  await page.locator("#accountConnectionsButton").click();
   await expect(page.locator(".ml-auto-settings")).toContainText("Sincronização manual");
   await expect(page.locator('[role="switch"]')).toHaveCount(0);
   await expect(page.locator('[data-action="run"]')).toHaveCount(0);

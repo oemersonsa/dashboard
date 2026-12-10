@@ -776,7 +776,7 @@ export function switchDashboardTab(name, { animate = true } = {}) {
     overview: ["Desempenho de vendas", "Acompanhe suas vendas e resultados nos marketplaces"],
     analytics: ["Análise de vendas", "Veja vendas, pedidos e devoluções por dia, semana, mês ou período personalizado"],
     entries: ["Lançamentos", "Registre suas vendas e devoluções por marketplace"],
-    orders: ["Pedidos e margens", "Analise vendas, cobranças e custos de cada pedido do Mercado Livre"],
+    orders: ["Pedidos e margens", "Analise vendas, custos e margem de cada pedido importado da planilha do Mercado Livre"],
     returnsAnalysis: ["Análise de devoluções", "Entenda quais produtos voltaram, os motivos e o impacto por plataforma"],
     projection: ["Metas e projeção", "Planeje a meta e acompanhe o resultado esperado"],
     calculator: ["Calculadora de preço", "Simule preço, margem e lucro por plataforma"],
