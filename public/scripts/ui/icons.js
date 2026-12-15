@@ -54,7 +54,7 @@ export function setupPlatformIconFallbacks() {
   document.addEventListener("error", (event) => {
     const img = event.target;
     if (!img.matches?.(".platform-icon-img")) return;
-    let fallbacks = [];
+    let fallbacks;
     try { fallbacks = JSON.parse(img.dataset.fallbacks || "[]"); } catch { fallbacks = []; }
     if (fallbacks.length) {
       const next = fallbacks.shift();

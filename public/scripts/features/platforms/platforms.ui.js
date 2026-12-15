@@ -3,12 +3,16 @@ import { BRAND_COLORS, getPlatformBrandColor } from "../../core/constants.js";
 import { escapeHtml, escapeAttribute } from "../../core/format.js";
 import { platformIcon } from "../../ui/icons.js";
 import { toastSuccess, toastError } from "../../ui/toast.js";
-import { setActiveScreen, renderScreen } from "../../main.js";
+// Callbacks de navegação injetados por main.js (evita ciclo platforms -> main).
+let nav = null;
+const setActiveScreen = (...args) => (nav?.setActiveScreen || window.dashboard?.setActiveScreen)?.(...args);
+const renderScreen = (...args) => (nav?.renderScreen || window.dashboard?.renderScreen)?.(...args);
 
 let editingKey = null;
 let bound = false;
 
-export function init() {
+export function init(callbacks = null) {
+  if (callbacks) nav = callbacks;
   render();
   if (!bound) { bindEvents(); bound = true; }
 }

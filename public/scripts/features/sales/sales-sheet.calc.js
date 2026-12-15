@@ -4,7 +4,7 @@ import { groupTikTokOrders, isTikTokExport } from "./tiktok-import.calc.js";
 import { groupNuvemshopOrders, isNuvemshopExport } from "./nuvemshop-import.calc.js";
 import { groupMagaluPackages, isMagaluPackagesExport } from "./magalu-import.calc.js";
 import { isShopeeSalesExport } from "./shopee-import.calc.js";
-const normalize = value => String(value || "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+import { normalize } from "../../core/sheet-utils.js";
 const MARKETPLACE_LABELS = { shein: "Shein", "mercado livre": "Mercado Livre", tiktok: "TikTok", nuvemshop: "Nuvemshop", magalu: "Magalu", shopee: "Shopee" };
 const MARKETPLACE_ALIASES = {
   shein: ["shein"],
@@ -99,7 +99,7 @@ export function parseDate(value) {
     const daysInMonth = new Date(year, month, 0).getDate();
     return month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth ? { day, month, year } : null;
   }
-  const match = String(value || "").trim().match(/^(\d{1,2})[/.\-](\d{1,2})(?:[/.\-](\d{4}))?$/);
+  const match = String(value || "").trim().match(/^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}))?$/);
   if (!match) return null;
   const day = Number(match[1]);
   const month = Number(match[2]);

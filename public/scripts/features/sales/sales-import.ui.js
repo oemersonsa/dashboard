@@ -11,6 +11,7 @@ import { isMagaluOrdersExport } from "./magalu-import.calc.js";
 import { syncMonthPickers } from "../../ui/month-picker.js";
 import { apiRequest } from "../../core/api.js";
 import { returnsDataFromOrders } from "../orders/order-margins.returns.calc.js";
+import { normalize } from "../../core/sheet-utils.js";
 
 let sheetWorker;
 let fileGeneration = 0;
@@ -27,14 +28,23 @@ function stopWorker() {
 }
 function readInWorker(type, data, transfer = []) {
   if (!sheetWorker) {
-    sheetWorker = new Worker("/scripts/features/sales/sales-sheet.worker.js");
+    try {
+      sheetWorker = new Worker("/scripts/features/sales/sales-sheet.worker.js");
+    } catch {
+      return Promise.reject(new Error("Este navegador não suporta a leitura de planilhas em segundo plano."));
+    }
     sheetWorker.onmessage = ({ data }) => {
       if (data.progress) { const preview = document.getElementById("salesSheetPreview"); if (preview) preview.textContent = data.progress; return; }
       const request = workerRequests.get(data.id);
       if (!request) return; workerRequests.delete(data.id);
       if (data.error) request.reject(new Error(data.error)); else request.resolve(data.result);
     };
-    sheetWorker.onerror = () => stopWorker();
+    sheetWorker.onerror = (event) => {
+      const error = new Error(event?.message ? `Falha ao ler a planilha: ${event.message}` : "Falha ao ler a planilha (worker indisponível)");
+      try { sheetWorker?.terminate(); } catch {}
+      sheetWorker = null;
+      workerRequests.forEach(({ reject }) => reject(error)); workerRequests.clear();
+    };
   }
   const id = ++workerSequence;
   return new Promise((resolve, reject) => { workerRequests.set(id, { resolve, reject }); sheetWorker.postMessage({ id, type, ...data }, transfer); });
@@ -363,7 +373,7 @@ function renderPreview() {
   if (!el || !pendingRows.length) return;
   let conflicts = 0;
   let cells = 0;
-  pendingRows.forEach((row) => Object.entries(row.values).forEach(([key, value]) => {
+  pendingRows.forEach((row) => Object.entries(row.values).forEach(([key]) => {
     cells++;
     const existing = state.db[pendingPeriod]?.days?.find((day) => day.d === row.d);
     if (Number(existing?.[key] || 0) > 0 || Number(existing?.[`orders_${key}`] || 0) > 0) conflicts++;
@@ -505,9 +515,6 @@ function parseNumber(value) {
   return Number(normalized);
 }
 
-function normalize(value) {
-  return String(value || "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-}
 
 function clearPreview() {
   const preview = document.getElementById("salesSheetPreview");

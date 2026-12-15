@@ -1,7 +1,8 @@
 const crypto = require("node:crypto");
 const { client, withTransaction } = require("../db");
 const calculation = import("../../public/scripts/features/returns-analysis/returns-analysis.calc.mjs");
-const fail = (code, statusCode = 400) => { throw Object.assign(new Error(code), { code, statusCode }); };
+const { fail } = require("../utils/fail");
+const { nextVersionIso } = require("../utils/dates");
 const recordKey = (kind, row) => kind === "stats" ? `${row.view}:${row.date}` : row.id;
 function scope(input) {
   if (!input || typeof input !== "object" || !/^[a-z0-9][a-z0-9_-]{0,99}$/i.test(input.platformKey || "")) fail("ra_platform_required");
@@ -50,7 +51,7 @@ function publicPreview(data) {
     changes: data.changes, transitions: data.transitions.slice(0, 30), sources: data.sources, counts: data.counts, groups: data.groups, linkage: data.linkage };
 }
 async function preview(user, input) {
-  return withTransaction(tx => previewInTransaction(tx, user, input));
+  return withTransaction(tx => previewInTransaction(tx, user, input), "read");
 }
 async function previewInTransaction(tx, user, input, options) { return publicPreview(await build(tx, user, input, options)); }
 async function apply(user, input) {
@@ -62,7 +63,7 @@ async function applyInTransaction(tx, user, input, options) {
   if (data.fingerprint !== input.fingerprint) fail("ra_preview_expired", 409);
   const changes = Object.values(data.changes).reduce((sum, kind) => sum + kind.added + kind.updated + (kind.removed || 0), 0);
   if (!changes && (!data.before.metadata || data.before.metadata.shop_name === data.selected.shopName)) return { ok: true, version: data.before.version, changes: data.changes, scope: data.selected };
-  const timestamp = new Date(Math.max(Date.now(), (Date.parse(data.before.version) || 0) + 1)).toISOString();
+  const timestamp = nextVersionIso(data.before.version);
   const args = [user, data.selected.platformKey, data.selected.shopKey];
   await tx.execute({ sql: `INSERT INTO ra_scopes(user_id,platform_key,shop_key,shop_name,version,updated_at) VALUES(?,?,?,?,?,?)
     ON CONFLICT(user_id,platform_key,shop_key) DO UPDATE SET shop_name=excluded.shop_name,version=excluded.version,updated_at=excluded.updated_at`,
@@ -148,7 +149,7 @@ async function exportBase(user, input) {
     const current = await readScope(tx, user, selected);
     return { type: "kanri-returns-analysis", version: 1, exportedAt: new Date().toISOString(), shopName: current.metadata?.shop_name || selected.shopName,
       platformKey: selected.platformKey, data: current.data };
-  });
+  }, "read");
 }
 async function clear(user, input) {
   const selected = scope(input);
@@ -158,7 +159,7 @@ async function clear(user, input) {
     const args = [user, selected.platformKey, selected.shopKey];
     await tx.execute({ sql: "DELETE FROM ra_records WHERE user_id=? AND platform_key=? AND shop_key=?", args });
     await tx.execute({ sql: "DELETE FROM ra_imports WHERE user_id=? AND platform_key=? AND shop_key=?", args });
-    const version = new Date(Math.max(Date.now(), (Date.parse(before.version) || 0) + 1)).toISOString();
+    const version = nextVersionIso(before.version);
     await tx.execute({ sql: "UPDATE ra_scopes SET version=?,updated_at=? WHERE user_id=? AND platform_key=? AND shop_key=?", args: [version, version, ...args] });
     return { ok: true, version };
   });

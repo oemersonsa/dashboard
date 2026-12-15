@@ -1,6 +1,9 @@
 import { state, getAvailablePeriods, getPeriodLabel, saveNavigation, getMonthDays } from "../../core/state.js";
 import { RS, escapeHtml, escapeAttribute } from "../../core/format.js";
-import { setActiveScreen, renderScreen } from "../../main.js";
+// Callbacks de navegação injetados por main.js (evita ciclo hub -> main).
+let nav = null;
+const setActiveScreen = (...args) => (nav?.setActiveScreen || window.dashboard?.setActiveScreen)?.(...args);
+const renderScreen = (...args) => (nav?.renderScreen || window.dashboard?.renderScreen)?.(...args);
 import { calcTotals, getLoggedDays } from "../sales/sales.calc.js";
 import { computeGoalProgress } from "../goals/goals.calc.js";
 import { appIcon } from "../../ui/app-icons.js";
@@ -9,7 +12,8 @@ import { initSaveIndicator } from "../../ui/save-indicator.js";
 import { enhanceMonthSelect } from "../../ui/month-picker.js";
 
 let bound = false;
-export function init() {
+export function init(callbacks = null) {
+  if (callbacks) nav = callbacks;
   const shell = document.querySelector("#hubScreen .hub-shell");
   const t = calcTotals(state.currentMonth);
   const goal = computeGoalProgress(state.currentMonth, state.goals?.[state.currentMonth]?.target || 0, state);

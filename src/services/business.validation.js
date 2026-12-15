@@ -1,10 +1,10 @@
-const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const { MONTHS, canonicalMonth } = require("../utils/months");
 function invalid() { const e = new Error("invalid_business_data"); e.statusCode = 400; e.code = "invalid_business_data"; throw e; }
 function object(value) { return value && typeof value === "object" && !Array.isArray(value); }
 function period(value) {
   const match = /^(\d{4})-(.+)$/.exec(value);
   // O app e backups históricos usam "Marco"; também aceitamos "Março".
-  const year = Number(match?.[1]); const month = MONTHS.indexOf(match?.[2] === "Marco" ? "Março" : match?.[2]);
+  const year = Number(match?.[1]); const month = MONTHS.indexOf(canonicalMonth(match?.[2]));
   if (!match || year < 2000 || year > 2100 || month < 0) invalid();
   return { year, month };
 }

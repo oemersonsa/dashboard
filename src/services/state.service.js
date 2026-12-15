@@ -1,4 +1,5 @@
 const { withTransaction, queryOne } = require("../db");
+const { nextVersionIso } = require("../utils/dates");
 const { validateBusiness } = require("./business.validation");
 
 const { readBusinessState: getBusinessState } = require("./state.read.service");
@@ -15,7 +16,7 @@ async function replaceBusinessState(userId, state, expectedUpdatedAt) {
       error.statusCode = 409;
       throw error;
     }
-    const timestamp = new Date(Math.max(Date.now(), (Date.parse(previous) || 0) + 1)).toISOString();
+    const timestamp = nextVersionIso(previous);
     savedVersion = timestamp;
     const platformStatements = [
       { sql: "DELETE FROM sales WHERE user_id = ?", args: [userId] },

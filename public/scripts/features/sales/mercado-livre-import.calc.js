@@ -1,7 +1,6 @@
 import { parseSheinDate } from "./shein-import.calc.js";
+import { normalize, present } from "../../core/sheet-utils.js";
 
-const normalize = value => String(value ?? "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const present = value => String(value ?? "").trim() !== "";
 const isRefundStatus = status => /cancel|reembols|devolu|devolvido/.test(status);
 
 export function isMercadoLivreExport(headers) {

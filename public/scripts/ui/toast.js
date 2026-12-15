@@ -37,4 +37,3 @@ export function toast(message, type = "info") {
 
 export const toastSuccess = (msg) => toast(msg, "success");
 export const toastError = (msg) => toast(msg, "error");
-export const toastInfo = (msg) => toast(msg, "info");

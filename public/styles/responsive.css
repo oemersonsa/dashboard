@@ -117,8 +117,6 @@
   .rkpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pcname { width: 125px; }
   .pcvals { width: 100px; flex: 0 0 100px; }
-  .trends-controls { width: 100%; }
-  .trends-control { flex: 1 1 160px; min-width: 0; }
   .calculator-main { padding: var(--space-4); }
   .auth-card, .hub-shell, .modal { border-radius: var(--radius-lg); }
   .card, .kpi-card, .pricing-card { padding: var(--space-4); }
@@ -176,7 +174,6 @@
   .modal { padding: var(--space-5); max-height: 85vh; }
   .modal-small, .rmodal { max-width: none; }
   .moverlay { padding: var(--space-3); }
-  .compare-grid { grid-template-columns: 1fr; }
   .projection-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
   .projection-card { min-width: 0; padding: var(--space-4); }
   .projection-value { font-size: var(--text-lg); overflow-wrap: anywhere; }
@@ -190,13 +187,10 @@
   .rkpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rkpi { min-width: 0; padding: var(--space-3); }
   .rkpi-val { font-size: var(--text-lg); overflow-wrap: anywhere; }
-  .cvis { grid-template-columns: minmax(0, 1fr); }
   .pcrow { align-items: flex-start; flex-wrap: wrap; }
   .pcname { flex: 1 1 100%; width: auto; }
   .pcbars { min-width: 0; }
   .pcvals { width: auto; flex: 0 0 92px; }
-  .trends-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .trends-control { min-width: 0; }
   .trends-control .finput { width: 100%; min-width: 0; }
 }
 
@@ -217,6 +211,5 @@
   .projection-grid { grid-template-columns: minmax(0, 1fr); }
   .projection-platform-stats { gap: var(--space-2); }
   .rkpis { grid-template-columns: minmax(0, 1fr); }
-  .trends-controls { grid-template-columns: minmax(0, 1fr); }
   .toast { font-size: var(--text-sm); padding: var(--space-3); }
 }

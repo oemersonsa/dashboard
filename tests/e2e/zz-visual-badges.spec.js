@@ -1,6 +1,9 @@
 import { test, expect } from "@playwright/test";
+import fs from "node:fs";
+import path from "node:path";
 
-const OUT = "C:/Users/elder/AppData/Local/Temp/opencode/badges";
+const OUT = path.join(process.cwd(), "test-results", "visual-badges");
+fs.mkdirSync(OUT, { recursive: true });
 
 test("visual: badges de melhor dia e cores do ícone", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });

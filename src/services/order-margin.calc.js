@@ -42,4 +42,4 @@ function calculate(order, financial = {}, settings = {}, products = []) {
       shipping: known(settings.shippingOverrideCents) ? "manual" : financial.shipping?.allocated ? "allocated" : "shipment",
       product: known(settings.productCostCents) ? "manual" : "sku", packaging: known(settings.packagingCents) ? "manual" : "sku" } };
 }
-module.exports = { calculate, catalogCosts, COST_FIELDS, known, cents };
+module.exports = { calculate, COST_FIELDS, known, cents };

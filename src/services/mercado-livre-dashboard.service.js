@@ -1,14 +1,15 @@
 const crypto = require("crypto");
 const { withTransaction } = require("../db");
 const { range, accountFor } = require("./mercado-livre.service");
-const MONTHS = ["Janeiro", "Fevereiro", "Marco", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-const fail = (code, statusCode = 409) => { throw Object.assign(new Error(code), { code, statusCode }); };
+const { MONTHS } = require("../utils/months");
+const { httpError } = require("../utils/fail");
+const { nextVersionIso } = require("../utils/dates");
+const fail = (code, statusCode = 409) => { throw httpError(code, statusCode); };
 
 // Build and verify the same snapshot inside the apply transaction. Both manual
 // edits and marketplace updates invalidate a preview before it can overwrite data.
 async function build(tx, user, input) {
-  const dates = range(input);
-  if (Number(dates.from.slice(0, 4)) < 2000 || Number(dates.to.slice(0, 4)) > 2100) fail("ml_invalid_date_range", 400);
+  const dates = range(input, 366);
   if (input.kind !== "orders") fail("ml_orders_required", 400);
   const account = await accountFor(user, input.sellerId, tx);
   if (!account) fail("ml_not_connected");
@@ -80,7 +81,7 @@ function publicPreview(data) {
   return { ...data, platform: { key: data.platform.platform_key, name: data.platform.name }, version: undefined };
 }
 async function preview(user, input) {
-  return withTransaction(async tx => publicPreview(await build(tx, user, input)));
+  return withTransaction(async tx => publicPreview(await build(tx, user, input)), "read");
 }
 async function apply(user, input) {
   if (typeof input?.fingerprint !== "string") fail("ml_preview_required", 400);
@@ -90,24 +91,9 @@ async function apply(user, input) {
     return write(tx, user, data);
   });
 }
-async function applyAutomatic(user, input, { lockId, sellerId }) {
-  return withTransaction(async tx => {
-    const job = (await tx.execute({ sql: `SELECT a.* FROM ml_auto_sync a JOIN ml_connections c
-      ON c.user_id=a.user_id AND c.seller_id=a.seller_id WHERE a.user_id=? AND a.enabled=1
-      AND a.lock_id=? AND a.lock_until > ? AND a.seller_id=? AND a.platform_key=?`,
-      args: [user, lockId, Date.now(), sellerId, input.platformKey] })).rows[0];
-    if (!job) fail("ml_auto_sync_changed");
-    const data = await build(tx, user, input);
-    const result = await write(tx, user, data);
-    await tx.execute({ sql: `UPDATE ml_auto_sync SET last_success_at=?, last_to_date=?, last_error=NULL,
-      last_changed_days=?, from_date=NULL, to_date=NULL, next_offset=0 WHERE user_id=? AND lock_id=?`,
-      args: [new Date().toISOString(), input.to, result.changedDays, user, lockId] });
-    return result;
-  });
-}
 async function write(tx, user, data) {
     if (!data.changedDays) return { ok: true, changedDays: 0, months: data.months };
-    const timestamp = new Date(Math.max(Date.now(), (Date.parse(data.version) || 0) + 1)).toISOString();
+    const timestamp = nextVersionIso(data.version);
     const writes = [];
     for (const day of data.days) {
       if (!changed(day)) continue;
@@ -128,4 +114,4 @@ async function write(tx, user, data) {
     await tx.batch(writes);
     return { ok: true, changedDays: data.changedDays, months: data.months, updatedAt: timestamp };
 }
-module.exports = { preview, apply, applyAutomatic };
+module.exports = { preview, apply };

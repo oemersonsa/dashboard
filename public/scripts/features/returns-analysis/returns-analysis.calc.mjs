@@ -8,6 +8,7 @@ export const CATEGORIES = {
   cancelled: "Solicitação cancelada/rejeitada", review: "Conferir / contestação"
 };
 export const normalized = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+// eslint-disable-next-line no-control-regex -- remoção intencional de caracteres de controle
 const clean = (value, max = 300) => String(value ?? "").replace(/[\u0000-\u0008\u000b-\u001f]/g, "").trim().slice(0, max);
 const empty = value => ["", "-", "n/a", "null"].includes(normalized(value));
 function fail(message) { throw new Error(message); }

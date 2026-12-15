@@ -15,9 +15,19 @@ const orderMarginsRoutes = require("../routes/order-margins.routes");
 const mercadoLivreRoutes = require("../routes/mercado-livre.routes");
 const cronRoutes = require("../routes/cron.routes");
 
+let healthCache = { at: 0, ok: false };
+
 async function handleRequest(req, res) {
+  let url;
+  try {
+    url = new URL(req.url, APP_ORIGIN);
+  } catch {
+    return sendJson(res, 400, { error: "invalid_url" });
+  }
   const ip = rateLimit.getClientIp(req);
-  const url = new URL(req.url, APP_ORIGIN);
+  const startedAt = Date.now();
+  const requestId = Math.random().toString(36).slice(2, 10);
+  res.setHeader("X-Request-Id", requestId);
 
   setCorsHeaders(res, req);
 
@@ -27,9 +37,8 @@ async function handleRequest(req, res) {
     return;
   }
 
-  logger.info("Request", { method: req.method, path: url.pathname, ip });
-
-  if (url.pathname.startsWith("/api/") && !rateLimit.check(ip)) {
+  const isApi = url.pathname.startsWith("/api/");
+  if ((isApi || url.pathname.startsWith("/health")) && !rateLimit.check(ip)) {
     return sendJson(res, 429, { error: "too_many_requests" });
   }
 
@@ -41,9 +50,14 @@ async function handleRequest(req, res) {
     }
     if (req.method === "GET" && url.pathname === "/health/database") {
       try {
-        await client.execute("SELECT 1 AS ok");
+        // Cache curto: healthcheck público não deve virar martelada no banco.
+        if (Date.now() - healthCache.at > 5000 || !healthCache.ok) {
+          await client.execute("SELECT 1 AS ok");
+          healthCache = { at: Date.now(), ok: true };
+        }
         return sendJson(res, 200, { status: "ok", database: "ok" });
       } catch (error) {
+        healthCache = { at: Date.now(), ok: false };
         logger.error("Database health check failed", {
           code: error.code || "",
           causeCode: error.cause?.code || ""
@@ -61,9 +75,6 @@ async function handleRequest(req, res) {
     }
     if (req.method === "POST" && url.pathname === "/api/auth/login") {
       return await authRoutes.login(req, res);
-    }
-    if (req.method === "POST" && url.pathname === "/api/auth/migrate-local") {
-      return await authRoutes.migrateLocal(req, res);
     }
     if (req.method === "POST" && url.pathname === "/api/auth/recover") {
       return await authRoutes.recoverPassword(req, res);
@@ -122,21 +133,29 @@ async function handleRequest(req, res) {
     }
 
     // ─── Static files ──────────────────────────────────────────────────
-    if (req.method === "GET") {
+    if (req.method === "GET" || req.method === "HEAD") {
       return await staticServer.serve(req, res, url);
     }
 
+    if (url.pathname.startsWith("/api/")) {
+      return sendJson(res, 404, { error: "not_found" });
+    }
     sendText(res, 404, "Not found");
   } catch (error) {
     const statusCode = error.statusCode || 500;
     logger.error("Unhandled error", {
       message: error.message,
+      stack: statusCode === 500 ? error.stack : undefined,
       code: error.code || "",
       causeCode: error.cause?.code || "",
-      path: url.pathname
+      path: url.pathname,
+      requestId
     });
+    if (res.headersSent) { res.destroy(); return; }
     const safeMessage = statusCode === 500 ? "internal_server_error" : (error.code || error.message);
     sendJson(res, statusCode, { error: safeMessage });
+  } finally {
+    if (isApi) logger.info("Request", { method: req.method, path: url.pathname, status: res.statusCode, ms: Date.now() - startedAt, requestId });
   }
 }
 

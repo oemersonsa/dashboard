@@ -9,7 +9,7 @@ import { loadSheets as loadSheetJs } from "../../core/libraries.js";
    - downloadXlsx(rows, filename): carrega SheetJS sob demanda
    ═══════════════════════════════════════════════════════════════ */
 
-import { R, slugify } from "../../core/format.js";
+import { slugify } from "../../core/format.js";
 import { getPeriodLabel } from "../../core/state.js";
 import { getComparisonPeriod } from "../sales/sales.calc.js";
 
@@ -22,7 +22,9 @@ export function toCsvNumber(value) {
 
 /* ═══ Escape de campo CSV ═══ */
 export function escapeCsvField(value) {
-  const s = String(value ?? "");
+  let s = String(value ?? "");
+  // Anti formula-injection: planilhas executam células iniciando com = + - @.
+  if (/^\s*[=+\-@\t\r]/.test(s)) s = `'${s}`;
   // Se contém ; " \n \r ou vírgula, envolve em aspas e dobra aspas internas
   if (/[;"\n\r]/.test(s)) {
     return `"${s.replace(/"/g, '""')}"`;

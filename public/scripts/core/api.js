@@ -1,4 +1,4 @@
-import { SESSION_KEY } from "./constants.js";
+import { SESSION_KEY, SESSION_DURATION_MS } from "./constants.js";
 
 let sessionCache = null;
 
@@ -32,7 +32,7 @@ export function saveSession(username, provider, serverSessionToken) {
   sessionCache = { username, provider: "local", serverSessionToken: safe };
   localStorage.setItem(SESSION_KEY, JSON.stringify({
     username, provider: "local", serverSessionToken: safe,
-    expiresAt: Date.now() + 365 * 24 * 60 * 60 * 1000
+    expiresAt: Date.now() + SESSION_DURATION_MS
   }));
 }
 
@@ -49,9 +49,16 @@ export async function apiRequest(path, options = {}) {
   const tok = getServerSessionToken();
   const extra = options.requiresAuth === false || !tok
     ? {} : { Authorization: `Bearer ${tok}` };
+  // Timeout padrão de 60s (algumas sincronizações do ML demoram), combinado
+  // com o sinal do chamador quando ele existir.
+  const timeoutSignal = typeof AbortSignal !== "undefined" && AbortSignal.timeout
+    ? AbortSignal.timeout(60_000) : null;
+  const signal = options.signal && timeoutSignal && AbortSignal.any
+    ? AbortSignal.any([options.signal, timeoutSignal])
+    : (options.signal || timeoutSignal || undefined);
   const response = await fetch(path, {
     ...options,
-    signal: options.signal, 
+    signal,
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json",
@@ -61,7 +68,7 @@ export async function apiRequest(path, options = {}) {
   });
   const text = await response.text();
   let data = null;
-  try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+  try { data = text ? JSON.parse(text) : null; } catch { /* corpo não-JSON: data permanece null */ }
   if (!response.ok) {
     const err = new Error(data?.error || `backend_request_failed_${response.status}`);
     err.status = response.status;

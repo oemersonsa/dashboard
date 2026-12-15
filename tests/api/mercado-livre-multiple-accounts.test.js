@@ -8,6 +8,22 @@ const request = (path, method = "GET", body) => nativeFetch(info.url + base + pa
   method, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
   ...(body ? { body: JSON.stringify(body) } : {})
 });
+function dateRange(now = new Date()) {
+  const to = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  const from = new Date(Date.parse(`${to}T12:00:00Z`) - 30 * 86400000).toISOString().slice(0, 10);
+  return { from, to, kind: "orders" };
+}
+async function syncAndApply(sellerId, platformKey) {
+  const dates = dateRange();
+  let offset = 0;
+  for (;;) {
+    const result = await ml.sync("multi-user", { ...dates, offset, sellerId });
+    if (result.nextOffset === null) break;
+    offset = result.nextOffset;
+  }
+  const preview = await dashboard.preview("multi-user", { ...dates, sellerId, platformKey });
+  return dashboard.apply("multi-user", { ...dates, sellerId, platformKey, fingerprint: preview.fingerprint });
+}
 async function connect(id, reconnectId) {
   seller = id;
   const start = await ml.authorize("multi-user", reconnectId);
@@ -43,7 +59,7 @@ beforeEach(async () => {
     expect(parsed.searchParams.get("seller")).toBe(id);
     if (id === failingSeller) return Response.json({}, { status: 429 });
     return Response.json({ results: [{ id: id + "01", seller: { id }, status: "paid", currency_id: "BRL",
-      date_created: automatic.dateRange().to + "T12:00:00-03:00", order_items: [{ quantity: 1, unit_price: id === "123" ? 10 : 20, item: { title: "Produto" } }] }], paging: { total: 1 } });
+      date_created: dateRange().to + "T12:00:00-03:00", order_items: [{ quantity: 1, unit_price: id === "123" ? 10 : 20, item: { title: "Produto" } }] }], paging: { total: 1 } });
   });
   await connect("123"); await connect("456");
 });
@@ -61,7 +77,7 @@ it("adds and reconnects accounts without replacing another seller, and rejects r
 });
 
 it("requires a selected seller and isolates records, authorization and refresh tokens by user and account", async () => {
-  const dates = automatic.dateRange();
+  const dates = dateRange();
   expect((await request("/sync", "POST", dates)).status).toBe(400);
   expect((await request("", "DELETE")).status).toBe(400);
   expect((await request("/auto-sync")).status).toBe(400);
@@ -81,26 +97,27 @@ it("requires a selected seller and isolates records, authorization and refresh t
 });
 
 it("synchronizes both stores independently, protects destinations, and disconnects only the selected store", async () => {
-  await automatic.configure("multi-user", { sellerId: "123", platformKey: "main", enabled: true });
-  await expect(automatic.configure("multi-user", { sellerId: "456", platformKey: "main", enabled: true })).rejects.toMatchObject({ code: "ml_platform_in_use" });
-  await automatic.configure("multi-user", { sellerId: "456", platformKey: "second", enabled: true });
-  expect(await automatic.runDaily()).toMatchObject({ completed: 2, failed: 0 });
+  await automatic.configure("multi-user", { sellerId: "123", platformKey: "main", enabled: false });
+  await expect(automatic.configure("multi-user", { sellerId: "456", platformKey: "main", enabled: false })).rejects.toMatchObject({ code: "ml_platform_in_use" });
+  await automatic.configure("multi-user", { sellerId: "456", platformKey: "second", enabled: false });
+  await syncAndApply("123", "main");
+  await syncAndApply("456", "second");
   const sales = await db.queryAll("SELECT p.platform_key,s.amount FROM sales s JOIN platforms p ON p.id=s.platform_id ORDER BY p.platform_key");
   expect(sales).toEqual([{ platform_key: "main", amount: 10 }, { platform_key: "second", amount: 20 }]);
-  await expect(dashboard.preview("multi-user", { ...automatic.dateRange(), sellerId: "456", platformKey: "main" })).rejects.toMatchObject({ code: "ml_platform_in_use" });
-  await automatic.configure("multi-user", { sellerId: "123", enabled: false });
-  expect(await automatic.status("multi-user", "456")).toMatchObject({ enabled: true, platformKey: "second" });
+  await expect(dashboard.preview("multi-user", { ...dateRange(), sellerId: "456", platformKey: "main" })).rejects.toMatchObject({ code: "ml_platform_in_use" });
+  expect(await automatic.status("multi-user", "456")).toMatchObject({ enabled: false, platformKey: "second" });
   await ml.disconnect("multi-user", "123");
   expect((await ml.status("multi-user")).accounts).toEqual([{ sellerId: "456", nickname: "Loja 456" }]);
-  expect((await ml.list("multi-user", { ...automatic.dateRange(), sellerId: "456" })).records).toHaveLength(1);
+  expect((await ml.list("multi-user", { ...dateRange(), sellerId: "456" })).records).toHaveLength(1);
   expect((await db.queryAll("SELECT * FROM sales"))).toHaveLength(2);
-  expect(await automatic.status("multi-user", "456")).toMatchObject({ enabled: true, lastError: null });
+  expect(await automatic.status("multi-user", "456")).toMatchObject({ enabled: false, platformKey: "second", lastError: null });
 });
 
 it("continues the other account when one provider call fails", async () => {
-  for (const [sellerId, platformKey] of [["123", "main"], ["456", "second"]]) await automatic.configure("multi-user", { sellerId, platformKey, enabled: true });
+  for (const [sellerId, platformKey] of [["123", "main"], ["456", "second"]]) await automatic.configure("multi-user", { sellerId, platformKey, enabled: false });
   failingSeller = "123";
-  expect(await automatic.runDaily()).toMatchObject({ completed: 1, failed: 1 });
-  expect(await automatic.status("multi-user", "123")).toMatchObject({ lastError: "ml_rate_limited" });
-  expect(await automatic.status("multi-user", "456")).toMatchObject({ lastError: null });
+  await expect(syncAndApply("123", "main")).rejects.toMatchObject({ code: "ml_rate_limited" });
+  await syncAndApply("456", "second");
+  const sales = await db.queryAll("SELECT p.platform_key,s.amount FROM sales s JOIN platforms p ON p.id=s.platform_id ORDER BY p.platform_key");
+  expect(sales).toEqual([{ platform_key: "second", amount: 20 }]);
 });

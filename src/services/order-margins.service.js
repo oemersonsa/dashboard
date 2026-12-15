@@ -1,7 +1,8 @@
 const { queryOne, queryAll, withTransaction } = require("../db");
 const { calculate, COST_FIELDS, known } = require("./order-margin.calc");
 
-const fail = (code, statusCode = 400) => { throw Object.assign(new Error(code), { code, statusCode }); };
+const { fail } = require("../utils/fail");
+const { nextVersionIso } = require("../utils/dates");
 const parse = value => value ? JSON.parse(value) : {};
 const MAX_ORDERS = 15000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -117,7 +118,7 @@ async function saveCosts(user, id, input) {
     if ((current?.updated_at || "") !== input.expectedUpdatedAt) fail("om_cost_conflict", 409);
     const exists = (await tx.execute({ sql: "SELECT 1 FROM om_orders WHERE user_id = ? AND order_id = ?", args: [user, String(id)] })).rows[0];
     if (!exists) fail("om_order_not_found", 404);
-    const timestamp = new Date(Math.max(Date.now(), (Date.parse(current?.updated_at) || 0) + 1)).toISOString();
+    const timestamp = nextVersionIso(current?.updated_at);
     await tx.execute({ sql: `INSERT INTO om_order_costs(user_id, order_id, payload, updated_at) VALUES(?,?,?,?)
       ON CONFLICT(user_id, order_id) DO UPDATE SET payload=excluded.payload, updated_at=excluded.updated_at`,
       args: [user, String(id), JSON.stringify(settings), timestamp] });

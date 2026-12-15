@@ -80,30 +80,3 @@ export function getPlatformVisualColor(platform, alpha = null) {
   const visibleBase = isDark && brightness < 72 ? lightenHex(base, 0.55) : base;
   return alpha === null ? visibleBase : alphaColor(visibleBase, alpha);
 }
-
-/**
- * Cor legível para texto (contraste garantido).
- */
-export function getReadablePlatformColor(color) {
-  const rgb = hexToRgb(color);
-  if (!rgb) return color;
-  const isDark = document.body.classList.contains("dark-theme");
-  const brightness = ((rgb.r * 299) + (rgb.g * 587) + (rgb.b * 114)) / 1000;
-  if (isDark && brightness < 72) return "#f3f4f6";
-  if (!isDark && brightness > 225) return "#111827";
-  return color;
-}
-
-/**
- * Retorna objeto com base, texto e tons suaves.
- */
-export function getPlatformTone(platform) {
-  const base = getPlatformVisualColor(platform);
-  const isDark = document.body.classList.contains("dark-theme");
-  return {
-    base,
-    text: getReadablePlatformColor(base),
-    softBg: alphaColor(base, isDark ? 0.18 : 0.12),
-    softBorder: alphaColor(base, isDark ? 0.34 : 0.2)
-  };
-}

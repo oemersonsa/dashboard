@@ -6,15 +6,17 @@ const testDirectory = path.resolve(".data-e2e");
 fs.mkdirSync(testDirectory, { recursive: true });
 const testDatabase = pathToFileURL(path.join(testDirectory, `e2e-${process.pid}-${Date.now()}.sqlite`)).href;
 
-const PORT = 37171;
+const PORT = Number(process.env.PLAYWRIGHT_PORT || 37171);
 const HOST = "127.0.0.1";
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  globalSetup: "./tests/e2e/global-setup.js",
   timeout: 30000,
   retries: 1,
   fullyParallel: false,
   workers: 1,
+  reporter: process.env.CI ? [["list"], ["html", { outputFolder: "playwright-report", open: "never" }]] : "list",
   use: {
     baseURL: `http://${HOST}:${PORT}`,
     trace: "on-first-retry",
@@ -26,7 +28,7 @@ export default defineConfig({
   webServer: {
     command: "node src/server.js",
     url: `http://${HOST}:${PORT}/api/state`,
-    reuseExistingServer: false,     // ⬅️ SEMPRE sobe um novo
+    reuseExistingServer: false,
     timeout: 30000,
     stdout: "ignore",
     stderr: "pipe",

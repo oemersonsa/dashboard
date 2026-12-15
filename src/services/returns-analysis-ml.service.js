@@ -3,7 +3,7 @@ const { queryAll, queryOne, execute, withTransaction } = require("../db");
 const ml = require("./mercado-livre.service");
 const analysis = require("./returns-analysis.service");
 const calc = import("../../public/scripts/features/returns-analysis/returns-analysis-ml.calc.mjs");
-const fail = (code, statusCode = 400) => { throw Object.assign(new Error(code), { code, statusCode }); };
+const { fail } = require("../utils/fail");
 const read = (path, account) => ml.remote(path, { headers: { Authorization: `Bearer ${account.accessToken}`, "x-format-new": "true" }, signal: AbortSignal.timeout(6000) });
 const blocks = (from, to) => {
   const result = [];
@@ -72,7 +72,7 @@ async function detail(run, account, id) {
     const value = await optional(`/post-purchase/v1/claims/reasons/${claim.reasonId}`, account, row => {
       if (row.id !== claim.reasonId) fail("ml_invalid_response", 502);
       return String(row.detail || row.name || claim.reasonId).slice(0, 350);
-    }, [], "reason");
+    }, issues, "reason");
     if (value) reason = `${claim.reasonId} — ${value}`;
   }
   const reviews = returned?.reviewRequired ? await optional(`/post-purchase/v1/returns/${returned.id}/reviews`, account, c.mlReviews, issues, "reviews") : [];
@@ -109,7 +109,7 @@ async function work(run, account) {
     }
     if (orders) cursor.orders += records.length;
     else cursor.claims += records.length;
-    if (cursor.offset + records.length < page.paging.total) cursor.offset += 50;
+    if (cursor.offset + records.length < page.paging.total) cursor.offset += records.length;
     else if (++cursor.block < windows.length) cursor.offset = 0;
     else { cursor.phase = orders ? "claims_created" : cursor.phase === "claims_created" ? "claims_updated" : "known"; cursor.block = 0; cursor.offset = 0; }
   } else if (cursor.phase === "known") {
@@ -156,6 +156,12 @@ async function step(user, input) {
     return run;
   });
   if (run.status !== "collecting") return publicRun(run);
+  // Heartbeat: renova o lease enquanto um claim lento está em andamento,
+  // evitando que o progresso seja descartado e refeito em loop.
+  const heartbeat = setInterval(() => {
+    execute("UPDATE ra_ml_runs SET lock_until=? WHERE id=? AND lock_id=?", [Date.now() + 55000, run.id, lease]).catch(() => {});
+  }, 20000);
+  heartbeat.unref?.();
   try {
     const account = await ml.connection(user, run.seller_id);
     if (account.generation !== run.connection_generation) fail("ml_connection_changed", 409);
@@ -170,7 +176,10 @@ async function step(user, input) {
       await tx.execute({ sql: "UPDATE ra_ml_runs SET cursor=?,status=?,version=?,lock_id=NULL,lock_until=0 WHERE id=?", args: [fresh.cursor, fresh.status, fresh.version, run.id] });
       return publicRun(fresh);
     });
-  } finally { await execute("UPDATE ra_ml_runs SET lock_id=NULL,lock_until=0 WHERE user_id=? AND id=? AND lock_id=?", [user, run.id, lease]); }
+  } finally {
+    clearInterval(heartbeat);
+    await execute("UPDATE ra_ml_runs SET lock_id=NULL,lock_until=0 WHERE user_id=? AND id=? AND lock_id=?", [user, run.id, lease]).catch(() => {});
+  }
 }
 async function snapshot(tx, user, run) {
   if (run.status !== "ready") fail("ra_ml_sync_incomplete", 409);

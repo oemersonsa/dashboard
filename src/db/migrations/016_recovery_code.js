@@ -1,7 +1,8 @@
+const { addColumn } = require("../add-column");
 module.exports = {
   version: 16,
   name: "user_recovery_code",
   async up(client) {
-    await client.execute("ALTER TABLE users ADD COLUMN recovery_hash TEXT");
+    await addColumn(client, "users", "recovery_hash", "recovery_hash TEXT");
   }
 };

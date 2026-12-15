@@ -1,5 +1,4 @@
-const normalize = value => String(value ?? "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const present = value => String(value ?? "").trim() !== "";
+import { normalize, present } from "../../core/sheet-utils.js";
 
 function validDate(year, month, day) {
   return year > 1900 && month >= 1 && month <= 12 && day >= 1 && day <= new Date(year, month, 0).getDate();

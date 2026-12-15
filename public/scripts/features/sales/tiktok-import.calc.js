@@ -1,5 +1,4 @@
-const normalize = value => String(value ?? "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const present = value => String(value ?? "").trim() !== "";
+import { normalize, present } from "../../core/sheet-utils.js";
 
 const MONTHS = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 

@@ -2,8 +2,10 @@ const { withTransaction } = require("../db");
 const { validateBusiness, validateMonth } = require("./business.validation");
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 const object = value => value && typeof value === "object" && !Array.isArray(value);
+const { httpError } = require("../utils/fail");
+const { nextVersionIso } = require("../utils/dates");
 function fail(code = "invalid_business_data", statusCode = 400) {
-  const error = new Error(code); error.code = code; error.statusCode = statusCode; throw error;
+  throw httpError(code, statusCode);
 }
 
 async function patchBusinessState(userId, changes, expectedUpdatedAt) {
@@ -14,7 +16,7 @@ async function patchBusinessState(userId, changes, expectedUpdatedAt) {
     const settings = existing.rows[0];
     const previous = settings?.updated_at || "";
     if (previous !== expectedUpdatedAt) fail("state_conflict", 409);
-    const timestamp = new Date(Math.max(Date.now(), (Date.parse(previous) || 0) + 1)).toISOString();
+    const timestamp = nextVersionIso(previous);
     const platformRows = (await tx.execute({ sql: "SELECT * FROM platforms WHERE user_id = ? ORDER BY sort_order", args: [userId] })).rows;
     const platforms = own(changes, "platforms") ? changes.platforms : platformRows.map(row => ({ key: row.platform_key, name: row.name }));
     validateBusiness({ platforms, db: {} });

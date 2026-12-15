@@ -1,6 +1,6 @@
 import { isShopeeSalesExport } from "./shopee-import.calc.js";
+import { normalize } from "../../core/sheet-utils.js";
 
-const normalize = value => String(value || "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 // Descobre qual coluna da planilha alimenta cada campo. Exportações do Mercado
 // Livre, da Shein, da TikTok e da Nuvemshop já chegam consolidadas com o nome da

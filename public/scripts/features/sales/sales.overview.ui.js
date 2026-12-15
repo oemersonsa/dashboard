@@ -8,10 +8,10 @@ import {
   state, getPeriodLabel, parsePeriodKey, getMonthDays, periodKeyForDate,
   activePlatforms, getGoal
 } from "../../core/state.js";
-import { R, RS, escapeHtml, varH } from "../../core/format.js";
-import { DASH_HTML as dash, ALL_MONTHS } from "../../core/constants.js";
+import { R, RS, escapeHtml, escapeAttribute, varH } from "../../core/format.js";
+import { ALL_MONTHS } from "../../core/constants.js";
 import { appIcon } from "../../ui/app-icons.js";
-import { platformBadge, platformIcon } from "../../ui/icons.js";
+import { platformIcon } from "../../ui/icons.js";
 import { getPlatformVisualColor, glassBarsPlugin } from "../../ui/charts.js";
 import { calcTotals, getComparisonPeriod, getLastLoggedDay } from "./sales.calc.js";
 import { computeGoalProgress, GOAL_STATUS, getStatusColorVar } from "../goals/goals.calc.js";
@@ -139,37 +139,9 @@ function renderKPIs() {
   const t = c.previousTotals ? c.currentComparisonTotals : c.currentTotals;
   const pn = c.previousName;
   const pt = c.previousTotals;
-  const rp = t.gross > 0 ? (t.totalRet / t.gross) * 100 : 0;
-  const comparisonContext = pt
-    ? c.cutoffDay
-      ? `Dias 1–${c.cutoffDay} · comparação com ${getPeriodLabel(pn)}`
-      : `Mês completo · comparação com ${getPeriodLabel(pn)}`
-    : `Período selecionado · ${getPeriodLabel(state.currentMonth)}`;
   const selected = parsePeriodKey(state.currentMonth);
   const previousMonthDate = new Date(selected.year, ALL_MONTHS.indexOf(selected.month) - 1, 1);
   const comparisonLabel = `${ALL_MONTHS[previousMonthDate.getMonth()].slice(0, 3).toLowerCase()}/${String(previousMonthDate.getFullYear()).slice(-2)}`;
-  const today = new Date();
-  const isCurrentPeriod = selected.year === today.getFullYear() && ALL_MONTHS.indexOf(selected.month) === today.getMonth();
-  const elapsedDays = selected.year < today.getFullYear() || (selected.year === today.getFullYear() && ALL_MONTHS.indexOf(selected.month) < today.getMonth())
-    ? getMonthDays(state.currentMonth)
-    : isCurrentPeriod ? today.getDate() : 0;
-  const monthData = state.db[state.currentMonth];
-  const loggedDates = new Set((monthData?.days || []).filter((day) =>
-    state.platforms.some((platform) => Number(day[platform.key] || 0) > 0 || Number(day[`orders_${platform.key}`] || 0) > 0)
-  ).map((day) => Number(String(day.d || "").split("/")[0])));
-  const unloggedDays = Array.from({ length: elapsedDays }, (_, index) => index + 1)
-    .filter((day) => !loggedDates.has(day));
-  const missingDays = unloggedDays.length;
-  const periodStatus = isCurrentPeriod
-    ? `Mês em andamento · dia ${today.getDate()} de ${getMonthDays(state.currentMonth)}`
-    : elapsedDays > 0 ? `Período encerrado · dados lançados em ${loggedDates.size} dia(s)` : "Período futuro";
-  const trackingStatus = elapsedDays > 0
-    ? `${missingDays} dia(s) sem lançamento até ${String(elapsedDays).padStart(2, "0")}/${String(ALL_MONTHS.indexOf(selected.month) + 1).padStart(2, "0")}`
-    : "Nenhum dia do período disponível";
-  const missingDateLabels = unloggedDays.slice(0, 8).map((day) =>
-    `${String(day).padStart(2, "0")}/${String(ALL_MONTHS.indexOf(selected.month) + 1).padStart(2, "0")}`
-  );
-  const missingDateSummary = `${missingDateLabels.join(", ")}${missingDays > missingDateLabels.length ? ` e mais ${missingDays - missingDateLabels.length}` : ""}`;
   const el = document.getElementById("kpiRow");
   if (!el) return;
 
@@ -313,7 +285,7 @@ function renderOverviewTrend() {
     const dateDescription = overviewTrendPeriod === "month"
       ? `${getPeriodLabel(state.currentMonth)} até ${dailyValues.at(-1)?.label || ""}`
       : `30 dias corridos até ${dailyValues.at(-1)?.label || ""}`;
-    summary.innerHTML = `<span>Vendas brutas no período</span><strong>${RS(total)}</strong><small>${dateDescription}</small>`;
+    summary.innerHTML = `<span>Vendas brutas no período</span><strong>${RS(total)}</strong><small>${escapeHtml(dateDescription)}</small>`;
   }
 
   if (typeof Chart === "undefined") return;
@@ -359,6 +331,10 @@ function renderOverviewTrend() {
       }
     }
   };
+  if (overviewTrendChart && (overviewTrendChart.config.type !== config.type || overviewTrendChart.canvas !== canvas)) {
+    overviewTrendChart.destroy();
+    overviewTrendChart = null;
+  }
   if (overviewTrendChart) {
     overviewTrendChart.data = config.data;
     overviewTrendChart.options = config.options;
@@ -419,117 +395,13 @@ function renderPlatformBars() {
     const wp = max > 0 ? (net / max) * 100 : 0;
     const returnRate = gross > 0 ? (returns / gross) * 100 : 0;
     return `
-      <div class="marketplace-item" title="Vendas brutas: ${R(gross)} · Devoluções: ${R(returns)} (${returnRate.toFixed(1)}%)">${platformIcon(platform)}<div class="marketplace-data"><div><span>${escapeHtml(platform.name)}</span><strong>${R(net)}</strong></div><div class="marketplace-track"><span><i style="width:${wp.toFixed(1)}%;background:${getPlatformVisualColor(platform)}"></i></span><small>${totals.net > 0 ? (net / totals.net * 100).toFixed(1) : "0,0"}%</small></div></div></div>
+      <div class="marketplace-item" title="Vendas brutas: ${R(gross)} · Devoluções: ${R(returns)} (${returnRate.toFixed(1)}%)">${platformIcon(platform)}<div class="marketplace-data"><div><span>${escapeHtml(platform.name)}</span><strong>${R(net)}</strong></div><div class="marketplace-track"><span><i style="width:${wp.toFixed(1)}%;background:${escapeAttribute(getPlatformVisualColor(platform))}"></i></span><small>${totals.net > 0 ? (net / totals.net * 100).toFixed(1) : "0,0"}%</small></div></div></div>
     `;
   }).join("")}</div>
     <p class="marketplace-note">Vendas após devoluções · total ${R(totalGross - totalReturns)}</p>
   `;
 }
 
-/* ═══ BEST DAYS ═══ */
-function renderBestDays() {
-  const data = state.db[state.currentMonth];
-  const el = document.getElementById("bestDayGrid");
-  if (!data || !el) return;
-
-  const best = {};
-  data.days.forEach((d) => {
-    state.platforms.forEach((p) => {
-      const v = Number(d[p.key] || 0);
-      if (!best[p.key] || v > best[p.key].v) best[p.key] = { v, d: d.d };
-    });
-  });
-
-  const html = state.platforms
-    .filter((p) => best[p.key] && best[p.key].v > 0)
-    .map((p) => `
-      <div class="bdrow">
-        <div class="bdl">${platformBadge(p)}</div>
-        <div class="bdr">
-          <div class="bdval">${RS(best[p.key].v)}</div>
-          <div class="bddate">${escapeHtml(best[p.key].d)}</div>
-        </div>
-      </div>
-    `).join("");
-
-  el.innerHTML = html || `<div class="empty-state">Ainda não há dias destacados.</div>`;
-}
-
-/* ═══ PLATFORM TABLE ═══ */
-function renderPlatformTable() {
-  const c = getComparisonPeriod(state.currentMonth);
-  const t = c.currentTotals;
-  const pt = c.previousTotals;
-  const el = document.getElementById("platformTable");
-  if (!el || !t) return;
-
-  const active = state.platforms.filter((p) => t.sales[p.key] > 0 || t.ret[p.key] > 0);
-  if (!active.length) {
-    el.innerHTML = `<tbody><tr><td style="text-align:left;padding:20px;color:var(--muted)">Cadastre vendas para ver o resumo por plataforma.</td></tr></tbody>`;
-    return;
-  }
-
-  const nt = active.reduce((s, p) => s + Math.max(0, t.sales[p.key] - t.ret[p.key]), 0);
-
-  el.innerHTML = `
-    <thead><tr><th>Plataforma</th><th>Vendas</th><th>Devoluções</th><th>% Dev.</th><th>vs Mês Ant.</th><th>Após devoluções</th><th>% Mix</th></tr></thead>
-    <tbody>${active.map((p) => {
-      const v = t.sales[p.key] || 0;
-      const r = t.ret[p.key] || 0;
-      const net = Math.max(0, v - r);
-      const pn = pt ? Math.max(0, (pt.sales[p.key] || 0) - (pt.ret[p.key] || 0)) : null;
-      const rr = v > 0 ? (r / v) * 100 : 0;
-      const pc = nt > 0 ? ((net / nt) * 100).toFixed(1) : "0.0";
-      return `<tr>
-        <td data-label="Plataforma">${platformBadge(p)}</td>
-        <td data-label="Vendas">${R(v)}</td>
-        <td data-label="Devoluções" class="neg">${r > 0 ? R(r) : "-"}</td>
-        <td data-label="% Dev." style="color:var(--muted)">${rr.toFixed(1)}%</td>
-        <td data-label="vs Mês Ant.">${pt ? varH(net, pn) : dash}</td>
-        <td data-label="Após devoluções" style="font-weight:700">${R(net)}</td>
-        <td data-label="% Mix"><span class="ppill">${pc}%</span></td>
-      </tr>`;
-    }).join("")}</tbody>
-    <tfoot><tr>
-      <td data-label="Plataforma" style="color:var(--accent)">Total</td>
-      <td data-label="Vendas">${R(t.gross)}</td>
-      <td data-label="Devoluções" class="neg">${R(t.totalRet)}</td>
-      <td data-label="% Dev." style="color:var(--muted)">${t.gross > 0 ? ((t.totalRet / t.gross) * 100).toFixed(1) : 0}%</td>
-      <td data-label="vs Mês Ant.">${pt ? varH(t.net, pt.net) : dash}</td>
-      <td data-label="Após devoluções" style="color:var(--accent)">${R(t.net)}</td>
-      <td data-label="% Mix"><span class="ppill">100%</span></td>
-    </tr></tfoot>
-  `;
-}
-
-/* ═══ MONTH COMPARE ═══ */
-function renderMonthCompare() {
-  const c = getComparisonPeriod(state.currentMonth);
-  const t = c.currentTotals;
-  const pn = c.previousName;
-  const pt = c.previousTotals;
-  const el = document.getElementById("monthCompareCards");
-  if (!el || !t) return;
-
-  const pl = pt && c.cutoffDay
-    ? `${getPeriodLabel(pn)} até dia ${c.cutoffDay}`
-    : (pn ? getPeriodLabel(pn) : "");
-
-  el.innerHTML = `<div class="compare-grid">
-    <div class="compare-card compare-card-current">
-      <div class="compare-month">${getPeriodLabel(state.currentMonth)}</div>
-      <div class="compare-value compare-value-current">${RS(t.net)}</div>
-      <div class="compare-meta">Bruto: ${RS(t.gross)}</div>
-      <div class="compare-meta compare-meta-neg">Dev: ${RS(t.totalRet)}</div>
-    </div>
-    ${pt ? `<div class="compare-card">
-      <div class="compare-month">${pl}</div>
-      <div class="compare-value">${RS(pt.net)}</div>
-      <div class="compare-meta">Bruto: ${RS(pt.gross)}</div>
-      <div class="compare-meta compare-meta-neg">Dev: ${RS(pt.totalRet)}</div>
-    </div>` : `<div class="compare-card compare-card-empty"><span>Sem mês anterior</span></div>`}
-  </div>`;
-}
 /* ═══ BIND DE EVENTOS DO OVERVIEW ═══ */
 export function bindOverviewEvents() {
   document.getElementById("overviewTrendGrouping")?.addEventListener("change", event => { overviewTrendBucketDays = Number(event.target.value) || 1; renderOverviewTrend(); });
@@ -553,6 +425,5 @@ export function bindOverviewEvents() {
 
 /* ═══ API DO MÓDULO (consumida por sales.dashboard.js) ═══ */
 export {
-  renderKPIs, renderOverviewTrend, renderPlatformBars, renderOverviewRecent,
-  renderBestDays, renderPlatformTable, renderMonthCompare
+  renderKPIs, renderOverviewTrend, renderPlatformBars, renderOverviewRecent
 };

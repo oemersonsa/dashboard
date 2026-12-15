@@ -8,7 +8,7 @@ import { withTotalsCache } from "./sales.calc.js";
 import { init as initProjection } from "../projection/projection.ui.js";
 import {
   renderTrackingAlerts, renderKPIs, renderOverviewTrend, renderPlatformBars,
-  renderOverviewRecent, renderBestDays, renderPlatformTable, renderMonthCompare
+  renderOverviewRecent
 } from "./sales.overview.ui.js";
 import { renderAnalytics } from "./sales.analytics.ui.js";
 
@@ -23,7 +23,6 @@ function renderActivePanel() {
   const tab = state.activeTab || "overview";
   if (tab === "overview") {
     renderKPIs(); renderOverviewTrend(); renderPlatformBars(); renderOverviewRecent();
-    renderBestDays(); renderPlatformTable(); renderMonthCompare();
   } else if (tab === "analytics") renderAnalytics();
   else if (tab === "projection") initProjection();
 }

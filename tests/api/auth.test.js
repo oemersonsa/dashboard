@@ -343,8 +343,9 @@ describe("API - Auth", () => {
       method: "POST",
       body: JSON.stringify({ username: u, recoveryCode: "AAAA-BBBB-CCCC", newPassword: "senha-nova-segura-1234" })
     });
-    expect(notConfigured.status).toBe(409);
-    expect(notConfigured.data.error).toBe("recovery_not_configured");
+    // Erro uniforme: não revelar se o código de recuperação está configurado.
+    expect(notConfigured.status).toBe(401);
+    expect(notConfigured.data.error).toBe("invalid_recovery_code");
 
     const ghost = await request("/api/auth/recover", {
       method: "POST",

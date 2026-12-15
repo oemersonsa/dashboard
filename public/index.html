@@ -7,6 +7,7 @@
 <link rel="icon" type="image/png" href="/assets/kanri-icon.png">
 <link rel="apple-touch-icon" href="/assets/kanri-icon.png">
 <link rel="stylesheet" href="/styles/main.css">
+<link id="liquidGlassStylesheet" rel="stylesheet" href="/styles/themes/liquid-glass.css" disabled>
 <script type="module" src="/scripts/main.js" defer></script>
 </head>
 <body class="dark-theme">
@@ -21,6 +22,8 @@
       document.documentElement.dataset.theme = skin;
       document.body.dataset.themeSkin = skin;
       mode = skin === "liquid-dark" ? "dark" : "light";
+      var liquid = document.getElementById("liquidGlassStylesheet");
+      if (liquid) liquid.disabled = false;
     }
     var effective = mode === "auto"
       ? (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
@@ -193,13 +196,13 @@
           <button class="sidebar-item" data-screen-nav="hub" type="button"><span data-app-icon="home"></span><span>Início</span></button>
           <button class="sidebar-item" data-dashboard-tab="overview" type="button"><span data-app-icon="home"></span><span>Visão geral</span></button>
           <button class="sidebar-item" data-dashboard-tab="entries" type="button"><span data-app-icon="clipboard"></span><span>Lançamentos</span></button>
-          <div class="sidebar-section-heading" data-sidebar-menu-trigger="analysis">ANÁLISES</div>
+          <div class="sidebar-section-heading">ANÁLISES</div>
           <button class="sidebar-item" data-dashboard-tab="analytics" type="button"><span data-app-icon="trend"></span><span>Análise de vendas</span></button>
           <button class="sidebar-item" data-dashboard-tab="orders" type="button"><span data-app-icon="report"></span><span>Pedidos e margens</span></button>
           <button class="sidebar-item" data-dashboard-tab="returnsAnalysis" type="button"><span data-app-icon="returns"></span><span>Devoluções</span></button>
           <button class="sidebar-item" data-dashboard-tab="projection" type="button"><span data-app-icon="target"></span><span>Metas e projeção</span></button>
           <button class="sidebar-item" id="reportButton" type="button"><span data-app-icon="report"></span><span>Relatórios</span></button>
-          <div class="sidebar-section-heading" data-sidebar-menu-trigger="tools">FERRAMENTAS</div>
+          <div class="sidebar-section-heading">FERRAMENTAS</div>
           <button class="sidebar-item" data-dashboard-tab="calculator" type="button"><span data-app-icon="calculator"></span><span>Calculadora de preço</span></button>
           <button class="sidebar-item" data-dashboard-tab="roas" type="button"><span data-app-icon="roas"></span><span>Calculadora de ROAS</span></button>
         </nav>
@@ -261,10 +264,6 @@
             <div class="sales-analytics">
               <header class="sales-analytics-heading">
                 <div class="platform-analytics-eyebrow">ANÁLISES / VENDAS</div>
-		<!--
-                <h1>Análise de vendas</h1>
-                <p>Vendas, devoluções e pedidos por dia, semana, mês ou período personalizado.</p>
-		-->
               </header>
               <div class="card sales-analytics-controls">
                 <div class="platform-analytics-field"><span class="flabel">Período</span>
@@ -683,17 +682,6 @@
     <div class="actions-row">
       <button class="btn btn-primary" id="salesSheetImportButton" type="button" disabled>Importar vendas</button>
       <button class="btn btn-secondary" data-close-modal="salesSheetImportModal" type="button">Cancelar</button>
-    </div>
-  </div>
-</div>
-
-<div class="moverlay" id="deleteMonthModal">
-  <div class="modal modal-small">
-    <div class="mheader"><div><div class="mtitle">Excluir Mês</div><div class="card-sub modal-subtitle" id="deleteMonthSubtitle">Confirme a exclusão do mês atual.</div></div><button class="mclose" data-close-modal="deleteMonthModal" type="button">X</button></div>
-    <div class="empty-state delete-month-warning">Essa ação remove todas as vendas e devoluções do mês selecionado.</div>
-    <div class="actions-row">
-      <button class="btn btn-primary btn-danger" id="confirmDeleteMonthButton" type="button">Excluir Mês</button>
-      <button class="btn btn-secondary" data-close-modal="deleteMonthModal" type="button">Cancelar</button>
     </div>
   </div>
 </div>

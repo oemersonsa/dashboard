@@ -1,0 +1,8 @@
+{
+  "library": "SheetJS XLSX",
+  "version": "0.20.2",
+  "file": "xlsx.full.min.js",
+  "source": "https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js",
+  "sha256": "0DCBC967984DE297BD4233CBB77FEBAD8A396C72D8AC0CFAB09094D6D7F6E805",
+  "note": "Vendorizado manualmente (fixes não publicados no npm). Atualize arquivo e este manifesto juntos; rode os testes *-import.test.js após trocar."
+}

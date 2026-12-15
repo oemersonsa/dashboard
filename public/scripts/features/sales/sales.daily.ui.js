@@ -5,7 +5,7 @@
    ═══════════════════════════════════════════════════════════════ */
 
 import { state } from "../../core/state.js";
-import { RS, escapeAttribute } from "../../core/format.js";
+import { RS, escapeAttribute, escapeHtml } from "../../core/format.js";
 import { getPlatformVisualColor } from "../../ui/charts.js";
 
 export function renderDailyTable() {
@@ -32,13 +32,13 @@ export function renderDailyTable() {
   const gt = active.reduce((s, p) => s + totals[p.key], 0);
 
   const head = `<thead><tr><th>Data</th>${active.map((p) =>
-    `<th><span class="chdot" style="background:${getPlatformVisualColor(p)}"></span>${p.icon} Vendas</th>` +
-    `<th><span class="chdot" style="background:${getPlatformVisualColor(p)}"></span>${p.icon} Ped.</th>`
+    `<th><span class="chdot" style="background:${escapeAttribute(getPlatformVisualColor(p))}"></span>${escapeHtml(p.icon)} Vendas</th>` +
+    `<th><span class="chdot" style="background:${escapeAttribute(getPlatformVisualColor(p))}"></span>${escapeHtml(p.icon)} Ped.</th>`
   ).join("")}<th>Total</th></tr></thead>`;
 
   const body = data.days.map((d, di) => {
     const rt = active.reduce((s, p) => s + Number(d[p.key] || 0), 0);
-    return `<tr><td>${d.d}</td>${active.map((p) => {
+    return `<tr><td>${escapeHtml(d.d)}</td>${active.map((p) => {
       const v = Number(d[p.key] || 0);
       const ov = Math.max(0, Math.round(Number(d[`orders_${p.key}`] || 0)));
       return `<td><input class="ceditable finput" type="text" inputmode="decimal" aria-label="${escapeAttribute(p.name)} vendas em ${escapeAttribute(d.d)}" data-day-index="${di}" data-platform-key="${escapeAttribute(p.key)}" value="${v.toFixed(2)}"></td>` +

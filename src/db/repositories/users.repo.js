@@ -4,7 +4,6 @@ const { nowIso } = require("../../utils/dates");
 function mapRow(row) {
   if (!row) return null;
   return {
-    provider: "local",
     passwordHash: row.password_hash || "",
     recoveryHash: row.recovery_hash || "",
     displayName: row.display_name || "",
@@ -20,34 +19,71 @@ async function get(username) {
   return mapRow(row);
 }
 
-async function save(username, record) {
-  const existing = await get(username);
-  const createdAt = record.createdAt || existing?.createdAt || nowIso();
-  const updatedAt = record.updatedAt || nowIso();
-  const displayName = record.displayName ?? existing?.displayName ?? null;
-  const avatarData = record.avatarData ?? existing?.avatarData ?? null;
-  const recoveryHash = record.recoveryHash ?? existing?.recoveryHash ?? null;
-
-  await execute(`
+/** Cria apenas se não existir (atômico). Retorna false se já havia usuário. */
+async function create(username, record) {
+  const now = nowIso();
+  const result = await execute(`
     INSERT INTO users (username, provider, password_hash, recovery_hash, display_name, avatar_data, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(username) DO UPDATE SET
-      provider = excluded.provider,
-      password_hash = excluded.password_hash,
-      recovery_hash = excluded.recovery_hash,
-      display_name = excluded.display_name,
-      avatar_data = excluded.avatar_data,
-      updated_at = excluded.updated_at
+    VALUES (?, 'local', ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(username) DO NOTHING
   `, [
     username,
-    "local",
     record.passwordHash || null,
-    recoveryHash,
-    displayName,
-    avatarData,
-    createdAt,
-    updatedAt
+    record.recoveryHash ?? null,
+    record.displayName ?? null,
+    record.avatarData ?? null,
+    record.createdAt || now,
+    record.updatedAt || now
   ]);
+  return result.rowsAffected > 0;
 }
 
-module.exports = { get, save };
+const FIELD_COLUMNS = {
+  passwordHash: "password_hash",
+  recoveryHash: "recovery_hash",
+  displayName: "display_name",
+  avatarData: "avatar_data"
+};
+
+/** Atualiza só as colunas informadas — sem read-modify-write do registro inteiro. */
+async function updateFields(username, fields) {
+  const sets = [];
+  const args = [];
+  for (const [field, column] of Object.entries(FIELD_COLUMNS)) {
+    if (fields[field] !== undefined) { sets.push(`${column} = ?`); args.push(fields[field]); }
+  }
+  sets.push("updated_at = ?"); args.push(fields.updatedAt || nowIso());
+  args.push(username);
+  const result = await execute(`UPDATE users SET ${sets.join(", ")} WHERE username = ?`, args);
+  return result.rowsAffected > 0;
+}
+
+/**
+ * Recuperação de uso único via CAS: só troca a senha se o hash do código
+ * ainda for o esperado. Duas requisições paralelas com o mesmo código:
+ * apenas a primeira vence.
+ */
+async function consumeRecovery(username, expectedRecoveryHash, passwordHash, newRecoveryHash, updatedAt) {
+  const result = await execute(`
+    UPDATE users SET password_hash = ?, recovery_hash = ?, updated_at = ?
+    WHERE username = ? AND recovery_hash = ?
+  `, [passwordHash, newRecoveryHash, updatedAt || nowIso(), username, expectedRecoveryHash]);
+  return result.rowsAffected > 0;
+}
+
+/** Mantido para compatibilidade: upsert completo a partir de um snapshot. */
+async function save(username, record) {
+  const existing = await get(username);
+  const merged = {
+    passwordHash: record.passwordHash ?? existing?.passwordHash ?? null,
+    recoveryHash: record.recoveryHash ?? existing?.recoveryHash ?? null,
+    displayName: record.displayName ?? existing?.displayName ?? null,
+    avatarData: record.avatarData ?? existing?.avatarData ?? null,
+    createdAt: record.createdAt || existing?.createdAt,
+    updatedAt: record.updatedAt
+  };
+  if (!existing) return create(username, merged);
+  return updateFields(username, merged);
+}
+
+module.exports = { get, save, create, updateFields, consumeRecovery };

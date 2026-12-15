@@ -25,14 +25,16 @@ it("blocks old automatic clients and keeps manual sync available", async () => {
 });
 it("does not run legacy enabled accounts from the cron endpoint", async () => {
   const config = require("../../src/config/env"), cron = require("../../src/routes/cron.routes");
-  const original = automatic.runDaily, secret = config.CRON_SECRET;
-  automatic.runDaily = async () => { throw new Error("Automatic sync must stay disabled"); };
+  const secret = config.CRON_SECRET;
   config.CRON_SECRET = "test-secret-with-at-least-16-chars";
   try {
     const res = response();
     await cron.handle({ headers: { authorization: "Bearer " + config.CRON_SECRET } }, res);
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ disabled: true, reason: "ml_manual_sync_only" });
-  } finally { automatic.runDaily = original; config.CRON_SECRET = secret; }
+    // O motor de execução automática foi removido do serviço.
+    expect(automatic.runDaily).toBeUndefined();
+    expect(automatic.runUser).toBeUndefined();
+  } finally { config.CRON_SECRET = secret; }
 });
 

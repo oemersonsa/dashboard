@@ -1,9 +1,9 @@
 const { client } = require("../db");
 const { validateMonth } = require("./business.validation");
-const MONTHS = ["Janeiro", "Fevereiro", "Marco", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const { MONTHS, canonicalMonth } = require("../utils/months");
 const monthDate = key => {
   const [year, name] = key.split("-");
-  return new Date(Number(year), MONTHS.indexOf(name === "Março" ? "Marco" : name), 1);
+  return new Date(Number(year), MONTHS.indexOf(canonicalMonth(name)), 1);
 };
 
 async function readBusinessState(userId, options = {}) {

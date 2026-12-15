@@ -3,9 +3,6 @@ import { init as initConnections } from "./features/integrations/mercado-livre.u
 /* ═══════════════════════════════════════════════════════════════
    main.js — entrypoint do frontend
    ═══════════════════════════════════════════════════════════════ */
-const DEBUG = false;
-const log = (...args) => { if (DEBUG) console.log(...args); };
-
 // ─── Core ───────────────────────────────────────────────────────────────────
 import {
   state,
@@ -22,7 +19,7 @@ import { apiRequest, loadSession, clearSession } from "./core/api.js";
 import { ALL_MONTHS, MARKETPLACE_PRICING_PRESETS } from "./core/constants.js";
 
 // ─── UI ─────────────────────────────────────────────────────────────────────
-import { toast, toastSuccess, toastError } from "./ui/toast.js";
+import { toastSuccess, toastError } from "./ui/toast.js";
 import { bindModalDismiss, openModal, closeModal } from "./ui/modal.js";
 import { setupPlatformIconFallbacks } from "./ui/icons.js";
 import { initSaveIndicator, setSaveStatus, refreshSaveIndicator, setLastSavedAt } from "./ui/save-indicator.js";
@@ -66,7 +63,11 @@ function writeRoute() {
   if (location.hash !== hash) history.pushState(null, "", hash);
 }
 
+let lastAppliedRouteHash = null;
 async function applyRoute(hash) {
+  // popstate e hashchange podem disparar para a mesma navegação.
+  if (applyingRoute || hash === lastAppliedRouteHash) return;
+  lastAppliedRouteHash = hash;
   const route = readRoute(hash);
   if (!route || !loadSession()) return;
   try {
@@ -164,7 +165,6 @@ export function renderScreen() {
   const isLoggedIn = Boolean(hasAuth && session && session.username === state.auth.username);
   renderWorkspace(activeScreen, Boolean(isLoggedIn && state.platforms.length));
 
-  closeSidebarSubmenus();
   closeUserPopover();
   closeMobileSidebar();
 
@@ -177,7 +177,7 @@ export function renderScreen() {
 
   if (!state.platforms.length) {
     revealScreen(screens.setup, "setup");
-    initPlatforms();
+    initPlatforms({ setActiveScreen, renderScreen });
     return;
   }
 
@@ -216,7 +216,7 @@ export function renderScreen() {
   }
 
   revealScreen(screens.hub, "hub");
-  initHub();
+  initHub({ setActiveScreen, renderScreen });
   refreshSaveIndicator();
 }
 
@@ -304,14 +304,18 @@ async function retryServerStateLoad(button) {
 }
 
 /* ═══ LOAD FROM SERVER ═══ */
-async function loadBusinessStateFromServer({ migrateLocal = false, quiet = false, discardPending = false } = {}) {
+let loadGeneration = 0;
+async function loadBusinessStateFromServer({ quiet = false, discardPending = false } = {}) {
   if (!loadSession()) return false;
+  const generation = ++loadGeneration;
   try {
     const navigation = loadNavigation();
     const month = navigation.currentMonth || "";
     // Rascunhos antigos podem conter meses fora do carregamento inicial.
     const query = sync.hasDraft() ? "" : `?initial=1${month ? `&month=${encodeURIComponent(month)}` : ""}`;
     const result = await apiRequest(`/api/state${query}`);
+    // Chamadas concorrentes: só a mais recente pode aplicar o resultado.
+    if (generation !== loadGeneration) return false;
     if (discardPending) sync.discard();
     const remote = sync.initialize(result?.state || {});
     const normalized = normalizeState(
@@ -328,8 +332,8 @@ async function loadBusinessStateFromServer({ migrateLocal = false, quiet = false
     state.goals = normalized.goals || {}; 
     state.platforms = normalized.platforms;
     state.db = normalized.db;
-    state.periods = result.state.periods || Object.keys(normalized.db);
-    loadedPeriods = new Set([...(result.state.loadedPeriods || []), ...Object.keys(normalized.db)]);
+    state.periods = result?.state?.periods || Object.keys(normalized.db);
+    loadedPeriods = new Set([...(result?.state?.loadedPeriods || []), ...Object.keys(normalized.db)]);
     state.currentMonth = normalized.currentMonth;
     state.pricing = normalized.pricing;
     state.currentScreen = normalized.currentScreen;
@@ -364,7 +368,7 @@ export function ensureHistory(periods = null) {
     catch (error) {
       if (error.status === 409 && !sync.pending()) {
         await loadBusinessStateFromServer({ quiet: true });
-        throw new Error("Os dados mudaram em outra sessão e foram atualizados. Abra o período novamente.");
+        throw new Error("Os dados mudaram em outra sessão e foram atualizados. Abra o período novamente.", { cause: error });
       }
       throw error;
     }
@@ -411,25 +415,10 @@ export function openSetupScreen() {
   const screens = hideAllScreens();
   screens.setup.hidden = false;
   renderWorkspace("setup", Boolean(state.auth?.username && state.platforms.length));
-  initPlatforms();
+  initPlatforms({ setActiveScreen, renderScreen });
 }
 
 /* ═══ BINDS GLOBAIS ═══ */
-function closeSidebarSubmenus(restoreFocus = false) {
-  const triggers = [...document.querySelectorAll("[data-sidebar-menu-trigger]")];
-  const activeTrigger = triggers.find((trigger) => trigger.getAttribute("aria-expanded") === "true");
-  triggers.forEach((trigger) => {
-    trigger.setAttribute("aria-expanded", "false");
-    const menu = document.getElementById(trigger.getAttribute("aria-controls"));
-    if (menu) {
-      menu.hidden = true;
-      menu.style.removeProperty("top");
-      menu.style.removeProperty("left");
-    }
-  });
-  if (restoreFocus) activeTrigger?.focus();
-}
-
 function closeMobileSidebar() {
   const sidebar = document.getElementById("dashboardSidebar");
   const overlay = document.querySelector(".sidebar-overlay");
@@ -437,20 +426,6 @@ function closeMobileSidebar() {
   overlay?.classList.remove("visible");
   sidebar?.toggleAttribute("inert", window.innerWidth <= 860);
   document.querySelectorAll("#menuToggleButton, [data-workspace-menu]").forEach(button => button.setAttribute("aria-expanded", "false"));
-}
-
-function openSidebarSubmenu(trigger, menu) {
-  menu.hidden = false;
-  const anchor = trigger.getBoundingClientRect();
-  const popup = menu.getBoundingClientRect();
-  const top = Math.max(8, Math.min(anchor.top, window.innerHeight - popup.height - 8));
-  let left = anchor.right + 8;
-  if (left + popup.width > window.innerWidth - 8) left = anchor.left - popup.width - 8;
-  left = Math.max(8, left);
-  menu.style.top = `${top}px`;
-  menu.style.left = `${left}px`;
-  trigger.setAttribute("aria-expanded", "true");
-  menu.querySelector(".sidebar-item")?.focus();
 }
 
 function closeUserPopover(restoreFocus = false) {
@@ -475,33 +450,7 @@ function positionUserPopover() {
 }
 
 function bindSidebarActions() {
-  document.querySelectorAll(".sidebar-submenu-popover").forEach((menu) => {
-    document.body.appendChild(menu);
-  });
-
   document.addEventListener("click", (event) => {
-    const trigger = event.target.closest("[data-sidebar-menu-trigger]");
-    if (trigger) {
-      event.preventDefault();
-      const menu = document.getElementById(trigger.getAttribute("aria-controls"));
-      if (!menu) return;
-      const shouldOpen = menu.hidden;
-      closeSidebarSubmenus();
-      if (shouldOpen) openSidebarSubmenu(trigger, menu);
-      return;
-    }
-
-    if (event.target.closest(".sidebar-submenu-popover")) {
-      if (event.target.closest(".sidebar-item")) {
-        setTimeout(() => {
-          closeSidebarSubmenus();
-          closeMobileSidebar();
-        }, 0);
-      }
-    } else {
-      closeSidebarSubmenus();
-    }
-
     const userButton = event.target.closest("#dashboardUserMenuButton");
     const userPopover = document.getElementById("dashboardUserPopover");
     if (userButton && userPopover) {
@@ -539,11 +488,6 @@ function bindSidebarActions() {
       closeMobileSidebar();
       trigger?.focus();
     }
-    const openMenu = document.querySelector("[data-sidebar-menu-trigger][aria-expanded='true']");
-    if (openMenu) {
-      event.preventDefault();
-      closeSidebarSubmenus(true);
-    }
     const userButton = document.getElementById("dashboardUserMenuButton");
     if (userButton?.getAttribute("aria-expanded") === "true") {
       event.preventDefault();
@@ -552,22 +496,18 @@ function bindSidebarActions() {
   });
 
   document.addEventListener("focusin", (event) => {
-    if (!event.target.closest("[data-sidebar-menu-trigger], .sidebar-submenu-popover")) {
-      closeSidebarSubmenus();
-    }
     if (!event.target.closest("#dashboardUserMenuButton, #dashboardUserPopover")) {
       closeUserPopover();
     }
   });
 
-  window.addEventListener("resize", () => { closeSidebarSubmenus(); closeMobileSidebar(); positionUserPopover(); });
-  window.addEventListener("scroll", () => closeSidebarSubmenus(), true);
+  window.addEventListener("resize", () => { closeMobileSidebar(); positionUserPopover(); });
 
   // 1. Sidebar
   document.addEventListener("click", (event) => {
     const target = event.target.closest(
       "#sidebarOpenHub, " +
-      "#sidebarSaveButton, #sidebarImportBackupButton, #sidebarExportBackupButton"
+      "#sidebarSaveButton, #sidebarImportBackupButton, #importBackupSetupButton, #sidebarExportBackupButton"
       + ", #sidebarImportSalesSheetButton"
     );
     if (!target) return;
@@ -576,7 +516,8 @@ function bindSidebarActions() {
     switch (target.id) {
       case "sidebarOpenHub": setActiveScreen("hub"); renderScreen(); break;
       case "sidebarSaveButton": saveNow(); break;
-      case "sidebarImportBackupButton": openImportBackupModal(); break;
+      case "sidebarImportBackupButton":
+      case "importBackupSetupButton": openImportBackupModal(); break;
       case "sidebarImportSalesSheetButton": openSalesSheetImport(); break;
       case "sidebarExportBackupButton": exportBackup(); break;
     }
@@ -755,14 +696,6 @@ export function switchDashboardTab(name, { animate = true } = {}) {
     if (active) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   });
-  const menuByTab = {
-    overview: "sales",
-    analytics: "sales",
-    orders: "analysis", returnsAnalysis: "analysis", entries: "management", projection: "management", calculator: "tools", roas: "tools"
-  };
-  document.querySelectorAll("[data-sidebar-menu-trigger]").forEach((trigger) => {
-    trigger.classList.toggle("active", trigger.dataset.sidebarMenuTrigger === menuByTab[nextTarget]);
-  });
   document.querySelectorAll(".dashboard-panel").forEach((p) => {
     const active = p.dataset.dashboardPanel === nextTarget;
     p.classList.toggle("active", active);
@@ -837,7 +770,7 @@ async function init() {
   if (loadSession()) {
     try {
       renderKpiSkeleton();
-      serverStateReady = await loadBusinessStateFromServer({ migrateLocal: true, quiet: true });
+      serverStateReady = await loadBusinessStateFromServer({ quiet: true });
     } catch (e) {
       console.error("Falha ao carregar:", e);
       serverStateReady = false;
@@ -861,28 +794,21 @@ async function init() {
   //console.log("🔥 main.js: init() concluído");
 }
 
-/* ═══ API GLOBAL ═══ */
+/* ═══ API GLOBAL ═══
+   A suíte e2e usa window.dashboard.state/renderAll/saveState para semear e
+   inspecionar dados. Migrar os e2e para API/UI (e remover `state` daqui)
+   é dívida conhecida — não remover sem migrar tests/e2e junto. */
 window.dashboard = {
   renderScreen,
   setActiveScreen,
-  getActiveScreen,
-  openModal,
-  closeModal,
-  toast,
-  toastSuccess,
-  toastError,
-  saveState,
   saveNow,
-  scheduleServerSave: () => sync.schedule(),
-  loadBusinessStateFromServer,
-  exportBackup,
-  handleLogout,
-  openImportBackupModal,
-  openSetupScreen,
-  openReport,
+  saveState,
   renderAll,
-  state,
-  ensureHistory, ensurePeriod
+  loadBusinessStateFromServer,
+  handleLogout,
+  openSetupScreen,
+  ensureHistory, ensurePeriod,
+  state
 };
 
 void init();

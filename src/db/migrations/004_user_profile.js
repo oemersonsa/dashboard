@@ -1,8 +1,9 @@
+const { addColumn } = require("../add-column");
 module.exports = {
   version: 4,
   name: "user_profile_fields",
   async up(client) {
-    await client.execute("ALTER TABLE users ADD COLUMN display_name TEXT");
-    await client.execute("ALTER TABLE users ADD COLUMN avatar_data TEXT");
+    await addColumn(client, "users", "display_name", "display_name TEXT");
+    await addColumn(client, "users", "avatar_data", "avatar_data TEXT");
   }
 };

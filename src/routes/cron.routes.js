@@ -35,4 +35,4 @@ async function handle(req, res) {
   res.end(JSON.stringify(result));
 }
 
-module.exports = { handle, DISABLED_REASON };
+module.exports = { handle };

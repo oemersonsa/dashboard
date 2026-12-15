@@ -74,10 +74,17 @@ async function runMigrations() {
     logger.info(`Applying migration ${migration.version} - ${migration.name}`);
     try {
       await migration.up(client);
-      await client.execute({
-        sql: "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
-        args: [migration.version, migration.name, new Date().toISOString()]
-      });
+      try {
+        await client.execute({
+          sql: "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
+          args: [migration.version, migration.name, new Date().toISOString()]
+        });
+      } catch (insertError) {
+        // Outra instância aplicou ao mesmo tempo; as migrations são
+        // idempotentes, então seguir é seguro.
+        if (!/UNIQUE|CONSTRAINT|PRIMARY KEY/i.test(`${insertError.code || ""} ${insertError.message || ""}`)) throw insertError;
+        logger.warn(`Migration ${migration.version} já registrada por outra instância`);
+      }
     } catch (error) {
       logger.error(`Migration ${migration.version} falhou`, { error: error.message });
       throw error;
@@ -86,19 +93,26 @@ async function runMigrations() {
 }
 
 /* ═══ HELPERS ═══ */
-// Executa múltiplos statements em uma transação
-async function withTransaction(fn) {
-  const tx = await client.transaction("write");
-  try {
-    const result = await fn(tx);
-    await tx.commit();
-    return result;
-  } catch (error) {
-    try { await tx.rollback(); } catch {}
-    throw error;
-  } finally {
-    tx.close();
+// Executa múltiplos statements em uma transação, com retry em SQLITE_BUSY.
+async function withTransaction(fn, mode = "write") {
+  let lastError;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const tx = await client.transaction(mode);
+    try {
+      const result = await fn(tx);
+      await tx.commit();
+      return result;
+    } catch (error) {
+      lastError = error;
+      try { await tx.rollback(); } catch {}
+      const busy = /SQLITE_BUSY|database is locked|SERVER_ERROR/i.test(`${error.code || ""} ${error.message || ""}`);
+      if (!busy || attempt === 2) throw error;
+      await new Promise(resolve => setTimeout(resolve, 100 * (attempt + 1)));
+    } finally {
+      try { tx.close(); } catch {}
+    }
   }
+  throw lastError;
 }
 
 // Atalho para SELECT que retorna 1 linha

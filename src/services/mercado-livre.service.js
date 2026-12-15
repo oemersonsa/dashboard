@@ -1,12 +1,11 @@
 const crypto = require("crypto");
 const config = require("../config/env");
 const { queryOne, queryAll, execute, withTransaction } = require("../db");
+const logger = require("../utils/logger");
+const { httpError: fail } = require("../utils/fail");
 
 const API = "https://api.mercadolibre.com";
 const PAGE_SIZE = 50;
-function fail(code, statusCode = 400) {
-  return Object.assign(new Error(code), { code, statusCode });
-}
 function key() {
   const value = config.ML_TOKEN_ENCRYPTION_KEY;
   if (!/^[A-Za-z0-9+/]{43}=$/.test(value || "")) throw fail("ml_not_configured", 503);
@@ -60,7 +59,10 @@ async function remote(path, options = {}, includeStatus = false) {
   let response;
   try {
     response = await fetch(API + path, { ...options, redirect: "error", signal: options.signal || AbortSignal.timeout(15000) });
-  } catch { throw fail("ml_unavailable", 502); }
+  } catch (error) {
+    logger.warn("Mercado Livre indisponível", { path, cause: error.cause?.code || error.name || "" });
+    throw fail("ml_unavailable", 502);
+  }
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     if (path === "/oauth/token" && body?.error === "invalid_client") throw fail("ml_invalid_client", 409);
@@ -168,8 +170,9 @@ async function connection(user, sellerId) {
       if (!result.rowsAffected) throw fail("ml_connection_changed", 409);
       row.generation = generation;
     } finally {
+      // Não mascarar o erro original se a liberação do lease falhar.
       await execute("UPDATE ml_connections SET refresh_lock_until = 0 WHERE user_id = ? AND generation = ? AND refresh_lock_until = ?",
-        [user, row.generation, lease]);
+        [user, row.generation, lease]).catch(() => {});
     }
   }
   return { ...row, accessToken: tokens.access_token };
@@ -270,6 +273,11 @@ async function sync(user, input) {
     return orderRecord(item);
   });
   const timestamp = new Date().toISOString();
+  // Página curta no meio da janela: avançar por PAGE_SIZE pularia registros
+  // e o fechamento da janela apagaria os não vistos. Reinicia a janela.
+  if (source.length < PAGE_SIZE && offset + source.length < page.paging.total) {
+    throw fail("ml_sync_restart_required", 409);
+  }
   const nextOffset = offset + source.length < page.paging.total ? offset + PAGE_SIZE : null;
   await withTransaction(async tx => {
     const current = await tx.execute({ sql: "SELECT generation FROM ml_connections WHERE user_id = ? AND seller_id = ?", args: [user, account.seller_id] });
@@ -300,7 +308,7 @@ async function sync(user, input) {
   return { count: records.length, total: page.paging.total, nextOffset };
 }
 async function list(user, input) {
-  const dates = range(input);
+  const dates = range(input, 366);
   const { kind, offset } = paging(input);
   const account = await accountFor(user, input.sellerId);
   const args = [user, account.seller_id, kind, new Date(dates.start).toISOString(), new Date(dates.end).toISOString()];
@@ -334,6 +342,8 @@ async function disconnect(user, sellerId) {
     const analysisRuns = (await tx.execute({ sql: "SELECT id FROM ra_ml_runs WHERE user_id=? AND seller_id=?", args: [user, account.seller_id] })).rows;
     for (const run of analysisRuns) await tx.execute({ sql: "DELETE FROM ra_ml_stage WHERE run_id=?", args: [run.id] });
     await tx.execute({ sql: "DELETE FROM ra_ml_runs WHERE user_id=? AND seller_id=?", args: [user, account.seller_id] });
+    // ml_order_costs é preservado de propósito: custos manuais conferidos
+    // voltam a valer se a mesma conta for reconectada (ver teste em order-margins.test.js).
     for (const table of ["ml_auto_sync", "ml_connections", "ml_records", "ml_sync_windows", "ml_financials"]) {
       await tx.execute({ sql: `DELETE FROM ${table} WHERE user_id = ? AND seller_id = ?`, args: [user, account.seller_id] });
     }

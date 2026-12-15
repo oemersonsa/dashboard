@@ -4,6 +4,17 @@ module.exports = {
   async up(database) {
     const client = await database.transaction("write");
     try {
+      // Repetível: se o commit ocorreu mas o registro em schema_migrations
+      // não, a tabela já está no formato novo (PK composta) — só completa o resto.
+      const info = (await client.execute("PRAGMA table_info(ml_connections)")).rows;
+      if (info.filter(column => Number(column.pk) > 0).length > 1) {
+        const oauth = (await client.execute("PRAGMA table_info(ml_oauth_states)")).rows;
+        if (!oauth.some(column => column.name === "seller_id")) {
+          await client.execute("ALTER TABLE ml_oauth_states ADD COLUMN seller_id TEXT");
+        }
+        await client.commit();
+        return;
+      }
       await client.execute(`CREATE TABLE ml_connections_multi (
         user_id TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE,
         seller_id TEXT NOT NULL, nickname TEXT NOT NULL, tokens TEXT NOT NULL,

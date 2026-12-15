@@ -68,5 +68,3 @@ async function save() {
   renderAll();
   toastSuccess(`Devoluções salvas`);
 }
-
-export { render as renderReturns };

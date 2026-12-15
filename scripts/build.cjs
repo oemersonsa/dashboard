@@ -2,6 +2,11 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const zlib = require("zlib");
+const { execFileSync } = require("child_process");
+
+// Fonte única dos vendors: sempre regenera a partir de node_modules antes
+// de copiar public/ (evita drift entre npm e public/vendor commitado).
+execFileSync(process.execPath, [path.join(__dirname, "vendor.cjs")], { stdio: "inherit" });
 
 const publicDir = path.resolve(__dirname, "../public");
 const output = path.resolve(__dirname, "../dist");

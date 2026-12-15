@@ -159,15 +159,10 @@
   .platform-average-details { width:100%; }
   .daily-card-header,.daily-card-actions { flex-wrap:wrap; gap:14px; }
   .daily-card-actions { width:100%; }
-  .daily-compare-picker { flex:1; min-width:0; }
   .daily-platform-chips { overflow:auto; flex-wrap:nowrap; padding-bottom:4px; }
   .daily-platform-chips button { flex-shrink:0; min-height:38px; }
   .bdgrid,.wgrid { grid-template-columns:1fr; }
   .wbcon { height:64px; }
-  .week-card { padding:18px; }
-  .trends-header,.trends-controls { flex-wrap:wrap; gap:14px; }
-  .trends-controls { display:grid; grid-template-columns:1fr 1fr; width:100%; }
-  .trends-control { min-width:0; }
   .comparison-controls { grid-template-columns:1fr 1fr; gap:12px; }
   .comparison-mode { grid-column:1/-1; }
   .comparison-mode .btn { flex:1; font-size:12px; padding:10px 8px; }

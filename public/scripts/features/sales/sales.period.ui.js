@@ -45,7 +45,7 @@ export function renderTabs() {
 
   const opts = ys.map((y) => {
     const yo = am.filter((m) => getPeriodYear(m) === y)
-      .map((m) => `<option value="${m}"${m === state.currentMonth ? " selected" : ""}>${getPeriodLabel(m)}</option>`)
+      .map((m) => `<option value="${escapeAttribute(m)}"${m === state.currentMonth ? " selected" : ""}>${escapeHtml(getPeriodLabel(m))}</option>`)
       .join("");
     return `<optgroup label="${y}">${yo}</optgroup>`;
   }).join("");

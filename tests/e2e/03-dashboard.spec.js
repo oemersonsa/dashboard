@@ -833,7 +833,7 @@ test.describe("Dashboard", () => {
   });
 
   test("exportadores carregam ao exportar e o CSS de produção usa compressão e cache", async ({ page }) => {
-    const stylesheet = await page.locator('link[rel="stylesheet"]').getAttribute("href");
+    const stylesheet = await page.locator('link[rel="stylesheet"]').first().getAttribute("href");
     if (process.env.KANRI_E2E_PRODUCTION === "1") {
       expect(stylesheet).toMatch(/\/compiled\/app\.[a-f0-9]{12}\.css/);
       const response = await page.request.get(stylesheet, { headers: { "Accept-Encoding": "br" } });

@@ -64,7 +64,7 @@ function calculatePriceWithFeeConfig(profile, fc) {
   const fcst = bc + ff + sc;
   const tmr = Math.min(99, Math.max(0, Number(state.pricing.targetMargin || 0))) / 100;
 
-  let ip = 0;
+  let ip;
   if (state.pricing.mode === "profit") {
     const d = 1 - vr;
     if (d <= 0) return null;

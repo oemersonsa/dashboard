@@ -136,7 +136,7 @@ O fluxo de planilhas usa arquivos fornecidos pelo usuário. Para exportações r
 - Tokens criptografados com AES-256-GCM no banco, separados por usuário. Access tokens e refresh tokens não são enviados ao frontend nem incluídos nos backups de negócio.
 - Renovação de tokens com bloqueio compartilhado no banco para evitar o uso simultâneo do mesmo refresh token entre instâncias.
 - Sincronização manual de pedidos/vendas e de reclamações/devoluções, em consultas separadas por data de criação. Intervalos de até 31 dias, em UTC−03:00; páginas de 50 registros e até 9.950 resultados por consulta. Reduza o intervalo para volumes maiores.
-- Atualização pelo identificador do recurso: repetir a sincronização atualiza o registro existente. A atualização diária opcional revisa os últimos 31 dias. Para acompanhar mudanças em pedidos mais antigos, sincronize novamente seu intervalo de criação. Não há processamento de notificações/webhooks.
+- Atualização pelo identificador do recurso: repetir a sincronização atualiza o registro existente. Para acompanhar mudanças em pedidos mais antigos, sincronize novamente seu intervalo de criação. Não há processamento de notificações/webhooks.
 - Lista paginada com status, itens, SKU, valor dos produtos e reembolsos informados pelos pagamentos. Os totais consolidados somam somente BRL; valores individuais preservam a moeda do pedido. O total de produtos pagos considera apenas o status `paid` atual, sem descontar tarifas, custos ou impostos. Reembolsos podem incluir frete e não representam o valor exato de produtos devolvidos.
 - Reclamações mostram referência e motivo; devoluções associadas permitem consultar status e rastreamento pelo endpoint v2 de pós-venda. Reclamações não são tratadas automaticamente como reembolsos.
 - Após sincronizar todos os pedidos do intervalo, escolha a plataforma de destino e confira a prévia para atualizar o dashboard. Vendas brutas e quantidades incluem pedidos `paid` e `cancelled` em BRL, pelo dia de criação no horário de Brasília. A busca solicita explicitamente ambos os status. Pedidos originais desmembrados (`cancel_detail.code=pack_splitted`) são excluídos para não duplicar as vendas dos pedidos substitutos.
@@ -157,19 +157,9 @@ Para ativar a conexão:
 
 Desconectar remove credenciais, autorizações pendentes, configuração diária e histórico da API, preservando vendas já aplicadas ao dashboard. Para revogar a autorização no provedor, remova também a aplicação na conta do Mercado Livre. Dados de compradores e endereços não são persistidos nessa integração. A validação automatizada usa respostas simuladas: a autorização real exige credenciais e uma conta de vendedor.
 
-#### Atualização diária automática
+#### Sincronização automática (desativada)
 
-1. Na Vercel, configure `CRON_SECRET` em **Production** com um segredo aleatório de pelo menos 16 caracteres. Gere, por exemplo, com `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Não reutilize o Client Secret do Mercado Livre. Faça um novo deploy.
-2. Em **Minha conta → Mercado Livre**, selecione a plataforma de destino e clique em **Ativar atualização diária**. A ativação inicia uma consulta imediatamente. Depois, a rotina da Vercel funciona mesmo com o navegador fechado.
-3. O cron de produção chama `GET /api/cron/mercado-livre` diariamente às 09:00 UTC (6h de Brasília). No plano Hobby, a execução pode acontecer entre 6h e 6h59. Confira o agendamento habilitado em **Settings → Cron Jobs** na Vercel. A presença da variável no app confirma a configuração do segredo, mas não verifica o estado do agendador na Vercel.
-
-O cron exige o `Authorization: Bearer` enviado automaticamente pela Vercel com o valor de `CRON_SECRET`; sessões do Kanri não autorizam essa rota. O segredo não é exposto na interface nem nos resultados do cron. Outros ambientes precisam de um agendador externo chamando a mesma rota; abrir o app localmente não agenda tarefas.
-
-Cada execução consulta pedidos criados nos últimos 31 dias (incluindo hoje, pelo horário de Brasília) e substitui vendas brutas, quantidades e descontos diários da plataforma salva. Pedidos pagos e cancelados em reais entram no bruto; cancelamentos e reembolsos são descontados separadamente pela mesma regra da prévia manual. Os valores não são somados novamente. Outras plataformas, datas fora do intervalo, ajustes mensais manuais e custos dos pedidos são preservados. Não há consulta automática dos detalhes de faturamento/frete. Depois do deploy da migration 012, use **Atualizar vendas agora** para antecipar a correção do período; meses anteriores ao intervalo diário precisam de sincronização manual.
-
-Uma trava no banco impede dois trabalhadores automáticos para o mesmo usuário; a aplicação dos totais e o registro de sucesso ocorrem na mesma transação. Se o destino for arquivado, a conta mudar ou a rotina for pausada/desconectada durante a consulta, os totais não são aplicados. A rotina não retoma a autorização de uma loja diferente automaticamente.
-
-Paginação e falhas são salvas por usuário. O dashboard só muda depois da consulta completa. Ao se aproximar do limite de duração da função, a execução deixa páginas pendentes para a próxima chamada; use **Atualizar vendas agora** para antecipar a continuação. Em alto volume ou com muitas contas, a conclusão pode exigir mais de uma chamada. Erros de credenciais exigem reconexão; falhas transitórias são tentadas na próxima execução diária. A Vercel não repete automaticamente um cron que falhou. A interface mostra a última conclusão e a falha mais recente. Pausar preserva as vendas já importadas. Esta configuração não faz parte do backup JSON do dashboard.
+A integração é **manual**: pedidos são sincronizados pela tela de Conexões, página a página, e aplicados ao dashboard via prévia. O botão de atualização diária e a execução pelo cron foram removidos — as rotas `auto-sync` respondem `409 ml_manual_sync_only` para ativação e o endpoint `GET /api/cron/mercado-livre` é apenas um stub autenticado que responde `{ disabled: true }` (para schedulers já configurados não receberem 404), validado por `CRON_SECRET`. A tabela `ml_auto_sync` permanece apenas como vínculo conta→plataforma de destino. Para atualizar, sincronize manualmente o intervalo desejado.
 
 Referências: [autenticação e autorização](https://developers.mercadolivre.com.br/pt_br/autenticacao-e-autorizacao), [pedidos](https://developers.mercadolivre.com.br/pt_br/mercadolideres-lojas-oficiais/pedidos-e-opinioes), [reclamações](https://developers.mercadolivre.com.br/pt_br/atributos/gerenciar-reclamacoes) e [devoluções](https://developers.mercadolivre.com.br/pt_br/relatorios-de-faturamento/gerenciar-devolucoes).
 
@@ -216,10 +206,10 @@ Referências: [campos de pedidos](https://developers.mercadolivre.com.br/pt_br/i
 | Gráficos | Chart.js 4 |
 | Exportação de imagem | html2canvas |
 | Planilhas | SheetJS/XLSX |
-| Desktop | Electron 33 |
+| Desktop | Electron 45 |
 | Testes | Vitest, cobertura V8 e Playwright |
 | Automação | GitHub Actions em Windows e Linux |
-| Deploy | Vercel, Render e Railway |
+| Deploy | Render (canônico); Vercel (alternativo via `api/index.js`) |
 
 ```text
 Navegador                         Electron
@@ -243,10 +233,10 @@ public/ contém a interface compartilhada entre os dois modos.
 - As migrations em `src/db/migrations/` são executadas antes de o servidor começar a receber requisições.
 - Ambos os modos usam o banco configurado em `TURSO_DATABASE_URL`. Sem essa variável (fora de produção), o modo web usa automaticamente um banco libSQL local em `.data/dashboard-vendas.sqlite` e o desktop usa o diretório de dados do usuário. Com Turso remoto, os dois modos precisam de conexão para carregar e salvar dados.
 - Os testes usam bancos libSQL locais isolados; não dependem das credenciais do banco de produção.
-- Chart.js e html2canvas são copiados de `node_modules` para `public/vendor/` pelo `postinstall`. O leitor XLSX também está em `public/vendor/`.
+- Chart.js e html2canvas são regenerados de `node_modules` para `public/vendor/` a cada `npm run build` (e por `npm run prepare:assets`). O leitor XLSX (SheetJS 0.20.2) é vendorizado manualmente — versão e SHA-256 em `public/vendor/xlsx.manifest.json`.
 - Chart.js, html2canvas e XLSX são carregados conforme a funcionalidade utilizada; exportações Excel usam o arquivo local de XLSX.
 - Apenas o painel ativo é renderizado; gráficos existentes são atualizados e os totais são reutilizados durante cada renderização.
-- `npm run build` consolida o CSS em arquivo com hash e gera a saída completa em `dist/` (HTML de produção, estáticos e versões Brotli/gzip). Com `NODE_ENV=production`, o servidor usa `dist/`; os demais recursos mantêm revalidação por ETag. O build também roda no `postinstall`.
+- `npm run build` regenera os vendors, consolida o CSS em arquivo com hash e gera a saída completa em `dist/` (HTML de produção, estáticos e versões Brotli/gzip). Com `NODE_ENV=production`, o servidor usa `dist/`; os demais recursos mantêm revalidação por ETag. Não há `postinstall`: após `npm install`, rode `npm run prepare:assets` se precisar de `dist/`.
 
 ## Como rodar
 
@@ -301,7 +291,7 @@ turso db tokens create <nome-do-banco>
 | `TURSO_DATABASE_URL` | URL do banco. Obrigatória em produção; se ausente em desenvolvimento, usa o arquivo local `.data/dashboard-vendas.sqlite` |
 | `TURSO_AUTH_TOKEN` | Token de acesso ao banco remoto; dispensado pelos bancos locais de teste |
 
-O backend aceita URLs locais `file:` via libSQL, como as usadas nos testes. O nome da variável permanece `TURSO_DATABASE_URL`. A variável `TURSO_SYNC_URL` é lida pela configuração, mas não é usada para configurar sincronização de réplicas no cliente atual.
+O backend aceita URLs locais `file:` via libSQL, como as usadas nos testes. O nome da variável permanece `TURSO_DATABASE_URL`.
 ### Execução
 
 ```bash
@@ -338,7 +328,7 @@ No primeiro acesso, crie um usuário, cadastre as plataformas e comece os lança
 
 A instalação usa `npm ci --omit=dev`, dispensando o Electron e as ferramentas de teste no deploy. `npm run build:vercel` gera a interface otimizada em `dist/`, servida pela CDN. `/api/*` e os healthchecks usam a função `api/index.js`, que reaproveita o roteador existente sem abrir uma porta HTTP.
 
-O build executa `npm run db:migrate` antes da publicação. Falhas na conexão ou nas migrations interrompem o deploy. Configure as credenciais também no ambiente de build. Use um banco separado para **Preview**, pois esses deploys também executam migrations e permitem alterar dados. Evite deploys simultâneos contra um banco com migrations pendentes.
+O build executa `npm run db:migrate` antes da publicação, então o schema é atualizado antes de o deploy entrar no ar — nenhum passo manual é necessário ao fazer push com migration nova. Use um banco separado para **Preview**, pois esses deploys também executam migrations. No Render o servidor longo executa as migrations na subida.
 
 O banco deve ser remoto: arquivos SQLite locais não persistem entre instâncias da Vercel. O limite de corpo da Vercel Functions é **4,5 MB**, inferior aos 10 MB aceitos pelo servidor local; backups/importações enviados à API devem ficar abaixo desse limite. O rate limit atual fica na memória de cada instância e não é um limite global compartilhado.
 
@@ -369,7 +359,7 @@ As suítes verificam cálculos, validação, importação, exportação, autenti
 
 Os testes de API usam banco em memória. O Playwright inicia um servidor próprio na porta `37171` e cria um banco em `.data-e2e/`. Deixe essa porta livre ao executar os E2E.
 
-Os limites de cobertura são 80% de linhas e instruções, 75% de funções e 65% de ramificações. Aplicam-se aos módulos de cálculos, sincronização e validação de backup selecionados em `vitest.config.js`, e não ao aplicativo inteiro.
+Os limites de cobertura são 80% de linhas e instruções, 75% de funções e 65% de ramificações, medidos sobre os cálculos do frontend, a sincronização, a validação de backup **e todo o backend em `src/`** (exceto migrations e o processo Electron), conforme `vitest.config.js`. A interface (`public/scripts` fora dos `*.calc.*`) é exercida pelos testes e2e, sem cobertura medida.
 
 O workflow `.github/workflows/tests.yml` executa cobertura e E2E em Windows e Linux a cada push ou pull request, disponibilizando `coverage/` e `test-results/` como artefatos por sete dias.
 
@@ -392,7 +382,6 @@ Content-Type: application/json
 | `GET` | `/health/database` | Consulta ao banco; retorna `503` se indisponível |
 | `POST` | `/api/auth/register` | Cadastro com `username` e `password`; retorna `sessionToken` |
 | `POST` | `/api/auth/login` | Login com `username` e `password`; retorna `sessionToken` |
-| `POST` | `/api/auth/migrate-local` | Compatibilidade de migração de usuário local, com usuário e senha |
 | `POST` | `/api/auth/recover` | Redefine a senha com `username`, `recoveryCode` e `newPassword`; retorna um novo código |
 | `GET` | `/api/auth/session` | Valida o token e retorna o usuário; exige sessão válida |
 | `POST` | `/api/auth/logout` | Remove a sessão identificada pelo token enviado |
@@ -429,7 +418,7 @@ O PATCH aceita `platforms` (cadastro completo), `pricing`, `goals` (mapa de per�
 
 O arquivo `render.yaml` declara um serviço web Node com:
 
-- Build: `npm install`.
+- Build: `npm ci && npm run prepare:assets`.
 - Inicialização: `node src/server.js`.
 - Healthcheck: `/health`.
 - `NODE_ENV=production` e `HOST=0.0.0.0`.
@@ -438,9 +427,9 @@ O arquivo `render.yaml` declara um serviço web Node com:
 
 Configure a URL e o token do banco no serviço e ajuste `APP_ORIGIN` para a URL pública quando necessário. O servidor executa as migrations ao iniciar. A branch e a integração que acionam o deploy dependem das configurações do serviço no Render.
 
-### Railway
+### Railway (legado)
 
-O arquivo `railway.json` define healthcheck em `/health`, timeout de 30 segundos e reinício em caso de falha. Para executar o app, configure o comando `npm run start:web` e as variáveis do banco no serviço. O script padrão `npm start` inicia o Electron.
+Não há mais configuração de Railway no repositório. Para usar o Railway, crie um serviço com build `npm ci && npm run prepare:assets`, comando `npm run start:web`, healthcheck `/health` e as variáveis do banco. **Atenção:** o script padrão `npm start` inicia o Electron e não deve ser usado como comando de serviço web.
 
 Os limites e preços dos provedores devem ser consultados nos próprios serviços; não são definidos pelo projeto.
 
@@ -495,7 +484,6 @@ dashboard/
 ├── playwright.config.js
 ├── vitest.config.js
 ├── render.yaml
-├── railway.json
 └── README.md
 ```
 
@@ -508,4 +496,4 @@ dashboard/
 
 ## Licença
 
-O `package.json` declara licença MIT. Este checkout não contém um arquivo `LICENSE` com o texto da licença. As bibliotecas distribuídas em `public/vendor/` incluem seus respectivos arquivos de licença.
+Licenciado sob MIT — veja o arquivo `LICENSE`. As bibliotecas distribuídas em `public/vendor/` incluem seus respectivos arquivos de licença.

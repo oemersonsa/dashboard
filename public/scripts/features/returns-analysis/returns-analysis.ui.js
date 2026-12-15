@@ -263,6 +263,9 @@ function template() {
 }
 function openImport() { el("raImportBox").open = true; el("raImportBox").scrollIntoView({ block: "start", behavior: "smooth" }); el("raImportShop").focus({ preventScroll: true }); }
 function bind(root) {
+  // Listeners delegados no root persistente: ligar uma única vez.
+  if (!root.dataset.raBound) {
+    root.dataset.raBound = "1";
   root.addEventListener("change", event => {
     const id = event.target.id;
     if (id === "raProductMode") { if (latest) el("raProducts").innerHTML = bars(event.target.value === "sku" ? latest.skus : latest.products, true); return; }
@@ -272,13 +275,14 @@ function bind(root) {
       offset = 0; void run(refresh);
     }
   });
-  el("raImportShop").addEventListener("input", invalidatePreview);
-  el("raSearch").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { offset = 0; void run(refresh); }, 350); });
   root.addEventListener("click", event => {
     const open = event.target.closest("[data-ra-open]"); if (open) detail(Number(open.dataset.raOpen));
     const category = event.target.closest("[data-ra-category]"); if (category) { el("raCategory").value = category.dataset.raCategory; offset = 0; void run(refresh); }
     if (event.target.closest("[data-ra-import]")) openImport();
   });
+  }
+  el("raImportShop").addEventListener("input", invalidatePreview);
+  el("raSearch").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { offset = 0; void run(refresh); }, 350); });
   el("raOpenImport").onclick = openImport;
   el("raRefresh").onclick = () => { offset = 0; void run(refresh); };
   el("raPrepare").onclick = () => void run(prepare);

@@ -38,5 +38,3 @@
 @import url("./responsive.css");
 @import url("./layouts/mobile-workspace.css");
 
-/* ─── Temas visuais opcionais (liquid glass) ─── */
-@import url("./themes/liquid-glass.css");

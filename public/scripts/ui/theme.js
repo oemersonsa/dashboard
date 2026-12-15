@@ -95,6 +95,9 @@ function updateSkinChoices() {
 }
 
 function applyToDom() {
+  // O CSS dos temas liquid só é baixado/aplicado quando um deles está ativo.
+  const liquidLink = document.getElementById("liquidGlassStylesheet");
+  if (liquidLink) liquidLink.disabled = currentSkin === DEFAULT_SKIN;
   const effective = resolveEffectiveTheme();
   const isDark = effective === "dark";
 
@@ -158,10 +161,6 @@ export function getMode() {
 
 export function getSkin() {
   return currentSkin;
-}
-
-export function getEffectiveTheme() {
-  return resolveEffectiveTheme();
 }
 
 /* ═══ Bind (idempotente) ═══ */

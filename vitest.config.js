@@ -6,15 +6,18 @@ export default defineConfig({
     environment: "node",
     include: ["tests/**/*.test.js"],
     exclude: ["tests/e2e/**", "node_modules/**"],
-    // ⬇️ Cada arquivo roda em processo próprio
+    // Cada arquivo roda em processo próprio (bancos de teste isolados)
     pool: "forks",
-    poolOptions: {
-      forks: { singleFork: false }
-    },
-    fileParallelism: false,   // arquivos rodam em sequência, mas em processos diferentes
+    fileParallelism: false,
     coverage: {
       provider: "v8",
-      include: ["public/scripts/features/**/*.calc.{js,mjs}", "public/scripts/core/sync.js", "public/scripts/features/backup/backup.validation.js"],
+      include: [
+        "public/scripts/features/**/*.calc.{js,mjs}",
+        "public/scripts/core/sync.js",
+        "public/scripts/features/backup/backup.validation.js",
+        "src/**/*.js"
+      ],
+      exclude: ["src/db/migrations/**", "src/main/**"],
       reporter: ["text", "html", "json-summary"],
       thresholds: { lines: 80, statements: 80, functions: 75, branches: 65 }
     }

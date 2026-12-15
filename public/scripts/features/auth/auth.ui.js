@@ -194,12 +194,12 @@ async function handleRecover() {
     render();
     toastSuccess("Senha redefinida com sucesso");
   } catch (error) {
-    const message = error?.message === "recovery_not_configured"
-      ? "Este acesso ainda não tem código de recuperação. Entre e gere um em Minha conta → Segurança."
-      : error?.message === "invalid_recovery_code"
-        ? "Usuário ou código de recuperação inválido."
-        : error?.message === "password_too_short"
-          ? "A nova senha precisa ter pelo menos 12 caracteres."
+    const message = error?.message === "invalid_recovery_code"
+      ? "Usuário ou código de recuperação inválido. Se você nunca gerou um código, entre e crie um em Minha conta → Segurança."
+      : error?.message === "password_too_short"
+        ? "A nova senha precisa ter pelo menos 12 caracteres."
+        : error?.message === "too_many_requests"
+          ? "Muitas tentativas. Aguarde um minuto e tente novamente."
           : "Não foi possível redefinir a senha.";
     toastError(message);
   } finally {

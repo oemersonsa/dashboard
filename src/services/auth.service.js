@@ -52,13 +52,36 @@ async function saveUser(username, record) {
   return usersRepo.save(username, record);
 }
 
+async function createUser(username, record) {
+  return usersRepo.create(username, record);
+}
+
+async function updateUserFields(username, fields) {
+  return usersRepo.updateFields(username, fields);
+}
+
+async function consumeRecovery(username, expectedHash, passwordHash, newRecoveryHash) {
+  return usersRepo.consumeRecovery(username, expectedHash, passwordHash, newRecoveryHash);
+}
+
+// Hash fictício para equalizar o tempo de resposta quando o usuário não
+// existe (evita oráculo de timing na enumeração de contas).
+let dummyHashPromise = null;
+function dummyVerify(password) {
+  dummyHashPromise ||= hashPassword("dummy-password-for-timing-equalization");
+  return dummyHashPromise.then(hash => verifyPassword(password, hash));
+}
+
 module.exports = {
   hashPassword,
   verifyPassword,
+  dummyVerify,
   generateRecoveryCode,
-  normalizeRecoveryCode,
   hashRecoveryCode,
   verifyRecoveryCode,
   getUser,
-  saveUser
+  saveUser,
+  createUser,
+  updateUserFields,
+  consumeRecovery
 };

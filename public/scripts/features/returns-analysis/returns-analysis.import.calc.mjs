@@ -153,7 +153,7 @@ export function parseAnalysisFiles(files) {
       const subtype = /order\.cancelled/i.test(file.name) ? "cancelled" : t.kind;
       let records;
       try { records = t.kind === "orders" ? readOrders(t, source, subtype) : t.kind === "cases" ? readCases(t, source) : readStats(t, source, sheet.name); }
-      catch (error) { throw new Error(`${file.name} · ${sheet.name}: ${error.message}`); }
+      catch (error) { throw new Error(`${file.name} · ${sheet.name}: ${error.message}`, { cause: error }); }
       manifest.push({ file: file.name, sheet: sheet.name, kind: subtype, records: records.length });
       const sheetKeys = new Set();
       for (const entry of records) {

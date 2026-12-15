@@ -68,6 +68,10 @@ function renderProjectionChart(projection) {
   const closing = new Date(`${projection.closingDate}T12:00:00`);
   const labels = Array.from({ length }, (_, index) => index < monthDays ? String(index + 1) : `${String(index - monthDays + 1).padStart(2, "0")}/${String(closing.getMonth() + 1).padStart(2, "0")}`);
   const config = { type: "line", data: { labels, datasets }, options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { position: "top", labels: { color: muted, usePointStyle: true, boxWidth: 7, padding: 18 } }, tooltip: { callbacks: { label: item => `${item.dataset.label}: ${R(item.raw)}` } } }, scales: { x: { grid: { display: false }, ticks: { color: muted, maxTicksLimit: 12 } }, y: { beginAtZero: true, grid: { color: style.getPropertyValue("--border").trim() }, ticks: { color: muted, callback: value => value >= 1000 ? `R$ ${Math.round(value / 1000)} K` : R(value) } } } } };
+  if (projectionChart && (projectionChart.config.type !== config.type || projectionChart.canvas !== canvas)) {
+    projectionChart.destroy();
+    projectionChart = null;
+  }
   if (projectionChart) { projectionChart.data = config.data; projectionChart.options = config.options; projectionChart.update("none"); }
   else projectionChart = new window.Chart(canvas, config);
 }
@@ -147,7 +151,7 @@ function renderProjection(p) {
     if (!p2) return "";
     const bw = mp > 0 ? Math.max(4, (i.projectedGross / mp) * 100) : 0;
     return `<div class="projection-platform-row" data-projection-platform="${escapeAttribute(i.key)}">
-      <div class="projection-platform-main">${platformBadge(p2)}<div class="projection-platform-track"><div class="projection-platform-fill" style="width:${bw.toFixed(1)}%;background:${getPlatformVisualColor(p2)}"></div></div><div class="projection-sub">Devoluções até ${formatDate(i.closingDate)} · ${i.returnsClosed ? "Fechado" : "Em aberto"}</div></div>
+      <div class="projection-platform-main">${platformBadge(p2)}<div class="projection-platform-track"><div class="projection-platform-fill" style="width:${bw.toFixed(1)}%;background:${escapeAttribute(getPlatformVisualColor(p2))}"></div></div><div class="projection-sub">Devoluções até ${formatDate(i.closingDate)} · ${i.returnsClosed ? "Fechado" : "Em aberto"}</div></div>
       <div class="projection-platform-stats">
         <div><span>Vendas projetadas</span><strong>${RS(i.projectedGross)}</strong></div>
         <div><span>Devoluções projetadas</span><strong class="neg">${RS(i.projectedReturns)}</strong></div>

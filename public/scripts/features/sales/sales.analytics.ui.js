@@ -440,6 +440,11 @@ function renderChart(data) {
     }
   };
 
+  // Chart.js não troca type/escalas por atribuição: recria quando mudam.
+  if (chart && (chart.config.type !== config.type || chart.canvas !== canvas || !chart.config.options?.scales?.x?.stacked === !config.options?.scales?.x?.stacked)) {
+    chart.destroy();
+    chart = null;
+  }
   if (chart) {
     chart.data = config.data;
     chart.options = config.options;
@@ -473,7 +478,7 @@ function renderShare(data) {
       <div class="marketplace-data">
         <div><div class="sales-analytics-share-name"><span>${escapeHtml(platform.name)}</span>${platform.key === topKey ? `<span class="sales-analytics-top-badge" title="Plataforma que mais vendeu no período">${appIcon("award")}Mais vendeu</span>` : ""}</div><strong>${R(value)}</strong></div>
         <div class="marketplace-track">
-          <span><i style="width:${percent.toFixed(1)}%;background:${getPlatformVisualColor(platform)}"></i></span>
+          <span><i style="width:${percent.toFixed(1)}%;background:${escapeAttribute(getPlatformVisualColor(platform))}"></i></span>
           <small>${percent.toFixed(1).replace(".", ",")}%</small>
         </div>
       </div>

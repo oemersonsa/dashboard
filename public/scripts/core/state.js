@@ -36,7 +36,8 @@ export function getPeriodMonth(p) { return parsePeriodKey(p).month; }
 export function getPeriodYear(p) { return parsePeriodKey(p).year; }
 export function getPeriodLabel(p) {
   const x = parsePeriodKey(p);
-  return `${x.month} ${x.year}`;
+  // A chave interna é "Marco" (legado); a exibição usa a forma correta.
+  return `${x.month === "Marco" ? "Março" : x.month} ${x.year}`;
 }
 
 export function sortPeriodKeys(periods) {
@@ -79,7 +80,7 @@ export function normalizeMonthName(month) {
   const matched = ALL_MONTHS.find((m) =>
     m.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() === normalized
   );
-  return matched || raw || getDefaultMonth();
+  return matched || getDefaultMonth();
 }
 
 export function canonicalizePlatformKey(value) {

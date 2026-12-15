@@ -6,19 +6,33 @@ const MIME = { ".html": "text/html; charset=utf-8", ".js": "application/javascri
   ".json": "application/json; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
   ".webp": "image/webp", ".gif": "image/gif", ".ico": "image/x-icon", ".woff": "font/woff", ".woff2": "font/woff2" };
 const getContentType = file => MIME[path.extname(file).toLowerCase()] || "application/octet-stream";
-function sendText(res, status, text) { res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8" }); res.end(text); }
+function sendText(req, res, status, text) {
+  res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8" });
+  res.end(req.method === "HEAD" ? undefined : text);
+}
 async function serve(req, res, url) {
-  // Em produção, o build padronizado em dist/ é a raiz servida. Sem build,
-  // os fontes de public/ continuam valendo (desenvolvimento e testes).
   const production = process.env.NODE_ENV === "production";
   const root = production && fs.existsSync(path.join(DIST_DIR, "index.html")) ? DIST_DIR : PUBLIC_DIR;
-  const requested = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname).replace(/^\/+/, "");
-  let file = path.resolve(root, requested);
+  let decoded;
+  try {
+    decoded = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname).replace(/^\/+/, "");
+  } catch {
+    return sendText(req, res, 400, "Bad request");
+  }
+  const file = path.resolve(root, decoded);
   const relative = path.relative(root, file);
-  if (relative.startsWith("..") || path.isAbsolute(relative)) return sendText(res, 403, "Forbidden");
+  if (relative.startsWith("..") || path.isAbsolute(relative)) return sendText(req, res, 403, "Forbidden");
   let stat;
-  try { stat = await fs.promises.stat(file); if (!stat.isFile()) return sendText(res, 404, "Not found"); }
-  catch (error) { if (["ENOENT", "ENOTDIR"].includes(error.code)) return sendText(res, 404, "Not found"); throw error; }
+  try { stat = await fs.promises.stat(file); if (!stat.isFile()) return sendText(req, res, 404, "Not found"); }
+  catch (error) { if (["ENOENT", "ENOTDIR"].includes(error.code)) return sendText(req, res, 404, "Not found"); throw error; }
+  // Symlink dentro de public/ não pode apontar para fora da raiz.
+  try {
+    const [realRoot, realFile] = await Promise.all([
+      fs.promises.realpath(root), fs.promises.realpath(file)
+    ]);
+    const rel = path.relative(realRoot, realFile);
+    if (rel.startsWith("..") || path.isAbsolute(rel)) return sendText(req, res, 403, "Forbidden");
+  } catch { return sendText(req, res, 403, "Forbidden"); }
   let served = file; let encoding = "";
   const accepts = String(req.headers["accept-encoding"] || "");
   for (const [name, suffix] of [["br", ".br"], ["gzip", ".gz"]]) {
@@ -34,7 +48,8 @@ async function serve(req, res, url) {
     res.writeHead(304, headers); res.end(); return;
   }
   res.writeHead(200, headers);
+  if (req.method === "HEAD") { res.end(); return; }
   const stream = fs.createReadStream(served);
   stream.on("error", () => res.destroy()); stream.pipe(res);
 }
-module.exports = { serve, getContentType };
+module.exports = { serve };

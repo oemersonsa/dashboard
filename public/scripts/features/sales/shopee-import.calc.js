@@ -1,4 +1,4 @@
-const normalize = value => String(value ?? "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+import { normalize } from "../../core/sheet-utils.js";
 
 // O painel de vendas da Shopee exporta as abas "Pedido Feito" e/ou
 // "Produto Pago" com totais diários de vendas, pedidos, cancelamentos e

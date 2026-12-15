@@ -45,7 +45,14 @@ async function startServer({ port = config.PORT, host = config.HOST } = {}) {
 function stopServer() {
   return new Promise((resolve, reject) => {
     if (!server.listening) return resolve();
-    server.close((error) => (error ? reject(error) : resolve()));
+    // Prazo para requisições em andamento (ex.: step de RA-ML) encerrarem;
+    // depois disso, fecha as conexões restantes em vez de travar o SIGTERM.
+    const force = setTimeout(() => { server.closeAllConnections?.(); }, 5000);
+    force.unref?.();
+    server.close((error) => {
+      clearTimeout(force);
+      return error ? reject(error) : resolve();
+    });
   });
 }
 

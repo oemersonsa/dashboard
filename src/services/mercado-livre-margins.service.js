@@ -1,7 +1,8 @@
 const { queryOne, queryAll, withTransaction } = require("../db");
 const ml = require("./mercado-livre.service");
 const { calculate, COST_FIELDS, cents } = require("./order-margin.calc");
-const fail = (code, statusCode = 400) => { throw Object.assign(new Error(code), { code, statusCode }); };
+const { fail } = require("../utils/fail");
+const { nextVersionIso } = require("../utils/dates");
 const DAY = 86400000;
 const read = (path, headers, includeStatus = false) => ml.remote(path, { headers, signal: AbortSignal.timeout(8000) }, includeStatus);
 function validId(id) { if (!/^\d{1,24}$/.test(String(id))) fail("ml_invalid_resource"); }
@@ -32,7 +33,7 @@ async function detail(user, id, sellerId) {
   return analysis(row, await productsFor(user));
 }
 async function list(user, input) {
-  const dates = ml.range(input);
+  const dates = ml.range(input, 366);
   const offset = Number(input.offset || 0);
   const q = String(input.q || "").trim().toLocaleLowerCase("pt-BR");
   if (!Number.isInteger(offset) || offset < 0 || offset % 50 || offset > 9950 || q.length > 100 ||
@@ -129,7 +130,11 @@ async function refresh(user, id, sellerId) {
   try { shipping = await shippingData(user, account, order, headers); }
   catch (error) { shipping = { costCents: null, reason: error.code || "ml_unavailable" }; warnings.push("Não foi possível consultar o frete. Você pode informar o valor manualmente."); }
   let billing = cached.billing;
-  if (!billing?.checkedAt || Date.now() - Date.parse(billing.checkedAt) >= DAY) {
+  // unavailable/partial não ficam em cache por 24h: erro transitório não
+  // pode condenar o detalhe a "indisponível" até amanhã.
+  const billingStale = !billing?.checkedAt || Date.now() - Date.parse(billing.checkedAt) >= DAY ||
+    ["unavailable", "partial"].includes(billing.status);
+  if (billingStale) {
     try {
       const response = await read(`/billing/integration/group/ML/order/details?order_ids=${id}`, headers, true);
       billing = billingData(response.data, id, response.status);
@@ -167,7 +172,7 @@ async function saveCosts(user, id, input) {
     const financial = (await tx.execute({ sql: "SELECT payload FROM ml_financials WHERE user_id = ? AND seller_id = ? AND order_id = ?", args: [user, account.seller_id, id] })).rows[0];
     const allowed = new Set((parse(financial?.payload).billing?.charges || []).filter(charge => charge.selectable).map(charge => charge.id));
     if (settings.includedChargeIds.some(id => !allowed.has(id))) fail("ml_invalid_charges");
-    const timestamp = new Date(Math.max(Date.now(), (Date.parse(current?.updated_at) || 0) + 1)).toISOString();
+    const timestamp = nextVersionIso(current?.updated_at);
     await tx.execute({ sql: `INSERT INTO ml_order_costs (user_id, seller_id, order_id, payload, updated_at) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(user_id, seller_id, order_id) DO UPDATE SET payload=excluded.payload, updated_at=excluded.updated_at`,
       args: [user, account.seller_id, id, JSON.stringify(settings), timestamp] });
