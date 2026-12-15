@@ -64,6 +64,11 @@ export function alphaColor(color, alpha) {
   return `rgba(${rgb.r},${rgb.g},${rgb.b},${a})`;
 }
 
+/* Percentual formatado em pt-BR (1 casa, vírgula decimal). */
+export function percentBR(value, digits = 1) {
+  return Number(value || 0).toLocaleString("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
 /* Varição percentual em relação ao período anterior.
    `reverse` inverte a leitura de "bom/ruim" (ex.: devoluções menores = melhor). */
 export function varH(current, previous, reverse = false) {
@@ -73,7 +78,7 @@ export function varH(current, previous, reverse = false) {
   const good = reverse ? diff < 0 : diff >= 0;
   const cls = good ? "up" : "down";
   const arrow = increased ? "↑" : "↓";
-  return `<span class="${cls}">${arrow} ${Math.abs(diff).toFixed(1)}%</span>`;
+  return `<span class="${cls}">${arrow} ${percentBR(Math.abs(diff))}%</span>`;
 }
 
 export function formatSavedAt(v) {  if (!v) return "";

@@ -1,5 +1,5 @@
 import { state, getPeriodLabel, setGoal, getGoal } from "../../core/state.js";
-import { R, RS, escapeHtml, escapeAttribute, varH } from "../../core/format.js";
+import { R, RS, escapeHtml, escapeAttribute, varH, percentBR } from "../../core/format.js";
 import { platformBadge } from "../../ui/icons.js";
 import { getPlatformVisualColor } from "../../ui/charts.js";
 import {
@@ -81,7 +81,7 @@ function renderGoalCard() {
   const input = document.getElementById("goalInput");
   if (input) {
     const t = getGoal(state.currentMonth);
-    input.value = t > 0 ? t.toFixed(2).replace(".", ",") : "";
+    input.value = t > 0 ? t.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
   }
 
   const area = document.getElementById("goalProgressArea");
@@ -119,7 +119,7 @@ function renderGoalCard() {
       </div>
 
       <div class="goal-progress-stats">
-        <div><span>% atingido</span><strong>${p.percent.toFixed(1)}%</strong></div>
+        <div><span>% atingido</span><strong>${percentBR(p.percent)}%</strong></div>
         <div><span>Projeção</span><strong>${R(p.projected)}</strong></div>
         <div><span>Falta</span><strong>${R(p.remaining)}</strong></div>
         <div><span>Dias restantes</span><strong>${p.daysLeft}</strong></div>
@@ -158,7 +158,7 @@ function renderProjection(p) {
         <div><span>Ainda a prever</span><strong>${RS(i.pendingReturns)}</strong></div>
         <div><span>Após devoluções</span><strong>${RS(i.projectedNet)}</strong></div>
       </div>
-      <div class="projection-platform-note">Registrado: ${RS(i.realizedGross)} em vendas e ${RS(i.realizedReturns)} em devoluções. Histórico: ${i.salesHistoryMonths.length} mês(es) de vendas e ${i.returnHistoryMonths.length} de devoluções${i.historicalReturnRate !== null ? ` · taxa histórica ${(i.historicalReturnRate * 100).toFixed(1)}%` : " · sem taxa histórica disponível"}.</div>
+      <div class="projection-platform-note">Registrado: ${RS(i.realizedGross)} em vendas e ${RS(i.realizedReturns)} em devoluções. Histórico: ${i.salesHistoryMonths.length} mês(es) de vendas e ${i.returnHistoryMonths.length} de devoluções${i.historicalReturnRate !== null ? ` · taxa histórica ${percentBR(i.historicalReturnRate * 100)}%` : " · sem taxa histórica disponível"}.</div>
     </div>`;
   }).join("") : `<div class="projection-platform-empty">Cadastre vendas por plataforma para ver a projeção detalhada.</div>`;
 
@@ -181,7 +181,7 @@ function renderProjection(p) {
   details.innerHTML = `
     <div class="projection-card"><div class="projection-label">Projeção de Pedidos</div><div class="projection-value">${Math.round(p.projectedOrders)}</div><div class="projection-sub">Média diária: ${p.ordersDailyAverage.toFixed(1)} pedidos</div><div class="projection-meta">Realizado até agora: ${t.orders} pedidos</div></div>
     <div class="projection-card"><div class="projection-label">Projeção de Vendas</div><div class="projection-value">${RS(p.projectedGross)}</div><div class="projection-sub">Média diária atual: ${RS(p.salesDailyAverage)}</div><div class="projection-meta">${pt ? `vs bruto total de ${escapeHtml(cl)}: ${varH(p.projectedGross, pt.gross)}` : "Sem mês anterior para comparar"}</div></div>
-    <div class="projection-card"><div class="projection-label">Projeção de Devoluções</div><div class="projection-value neg">${RS(p.projectedReturns)}</div><div class="projection-sub">Registrado: ${RS(t.totalRet)} · ainda previsto: ${RS(p.pendingReturns)}</div><div class="projection-meta">Taxa projetada: ${p.projectedReturnRate.toFixed(1)}%${p.graceDays ? `<br>Reserva restante para os dias 1–9 seguintes: ${RS(p.lateWindowReturns)}` : ""}</div></div>
+    <div class="projection-card"><div class="projection-label">Projeção de Devoluções</div><div class="projection-value neg">${RS(p.projectedReturns)}</div><div class="projection-sub">Registrado: ${RS(t.totalRet)} · ainda previsto: ${RS(p.pendingReturns)}</div><div class="projection-meta">Taxa projetada: ${percentBR(p.projectedReturnRate)}%${p.graceDays ? `<br>Reserva restante para os dias 1–9 seguintes: ${RS(p.lateWindowReturns)}` : ""}</div></div>
     <div class="projection-card projection-platform-card">
       <div class="projection-platform-head"><div><div class="projection-label">Projeção por Plataforma</div><div class="projection-sub">Vendas, devoluções e reserva pelo histórico de cada canal</div></div><div class="projection-platform-total">${RS(ppt)}</div></div>
       <div class="projection-platform-list">${platformHtml}</div>
@@ -218,7 +218,7 @@ function bindEvents() {
       if (e.key === "Enter") { e.preventDefault(); commit(); input.blur(); }
       if (e.key === "Escape") {
         const t = getGoal(state.currentMonth);
-        input.value = t > 0 ? t.toFixed(2).replace(".", ",") : "";
+        input.value = t > 0 ? t.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
         input.blur();
       }
     });

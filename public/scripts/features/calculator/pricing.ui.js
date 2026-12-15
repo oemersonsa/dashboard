@@ -1,5 +1,5 @@
 import { state, saveState, normalizePricingProfile } from "../../core/state.js";
-import { R, escapeAttribute } from "../../core/format.js";
+import { R, escapeAttribute, percentBR } from "../../core/format.js";
 import { MARKETPLACE_PRICING_PRESETS } from "../../core/constants.js";
 import { platformBadge } from "../../ui/icons.js";
 import { toastSuccess, toastError } from "../../ui/toast.js";
@@ -96,7 +96,7 @@ function renderCards() {
       : tiers.length ? `<div class="pricing-note">Faixa aplicada: ${R(result.feeTier.min)}–${result.feeTier.max === null ? "sem limite" : R(result.feeTier.max)}.</div>` : "";
   container.innerHTML = `<article class="pricing-card pricing-selected-card" data-platform-card="${escapeAttribute(platform.key)}">
     <div class="pricing-card-head"><div><div class="pricing-platform">${platformBadge(platform)}</div><div class="pricing-source">${reviewed}${sourceUrl ? ` · ${sourceUrl}` : ""}</div></div><div class="pricing-result">${result ? R(result.idealPrice) : "Revise taxas"}<small>preço recomendado</small></div></div>
-    ${result ? `<div class="pricing-quick-results"><div><span>Lucro por unidade</span><strong>${R(result.profit)}</strong></div><div><span>Margem estimada</span><strong>${result.profitMargin.toFixed(1)}%</strong></div><div><span>Valor pago pelo cliente</span><strong>${R(result.paidPrice)}</strong></div></div>` : ""}
+    ${result ? `<div class="pricing-quick-results"><div><span>Lucro por unidade</span><strong>${R(result.profit)}</strong></div><div><span>Margem estimada</span><strong>${percentBR(result.profitMargin)}%</strong></div><div><span>Valor pago pelo cliente</span><strong>${R(result.paidPrice)}</strong></div></div>` : ""}
     ${tierMessage}${renderRounding(profile, result)}${renderManual(profile)}
     <details data-pricing-breakdown ${breakdownOpen ? "open" : ""}><summary>Ver composição do preço</summary>${renderBreakdown(result) || '<p class="pricing-help">Preencha os custos e as taxas para ver a composição.</p>'}</details>
     <details data-pricing-settings ${settingsOpen ? "open" : ""}><summary>Configurar taxas de ${escapeAttribute(platform.name)}</summary>
@@ -132,7 +132,7 @@ function renderBreakdown(result) {
     <div><span>Desconto da loja</span><strong>−${R(result.discountValue)}</strong></div><div><span>Valor pago pelo cliente</span><strong>${R(result.paidPrice)}</strong></div>
     <div><span>Custos por unidade</span><strong>−${R(result.baseCost)}</strong></div><div><span>Taxa fixa e frete do canal</span><strong>−${R(result.fixedFee + result.shippingCost)}</strong></div>
     <div><span>Comissão e outras taxas</span><strong>−${R(result.platformFees)}</strong></div><div><span>Imposto estimado</span><strong>−${R(result.taxes)}</strong></div>
-    <div><span>Reserva para devoluções</span><strong>−${R(result.returnsReserve)}</strong></div><div class="pricing-breakdown-total"><span>Lucro após os custos cadastrados</span><strong>${R(result.profit)} · margem ${result.profitMargin.toFixed(1)}%</strong></div>
+    <div><span>Reserva para devoluções</span><strong>−${R(result.returnsReserve)}</strong></div><div class="pricing-breakdown-total"><span>Lucro após os custos cadastrados</span><strong>${R(result.profit)} · margem ${percentBR(result.profitMargin)}%</strong></div>
   </div>`;
 }
 
@@ -142,7 +142,7 @@ function renderManual(profile) {
   const result = calculateSalePriceResult(profile, enteredPrice);
   if (!result) return '<div class="pricing-validation" role="status">O preço informado não está coberto por uma faixa de tarifa válida.</div>';
   const kind = result.profit < 0 ? "danger" : result.profitMargin < Number(state.pricing.targetMargin || 0) ? "warning" : "success";
-  return `<div class="pricing-manual ${kind}"><div><span>Preço anunciado informado: ${R(result.idealPrice)}</span><strong>${R(result.profit)} de lucro estimado</strong></div><div><span>Valor pago pelo cliente</span><strong>${R(result.paidPrice)} · margem ${result.profitMargin.toFixed(1)}%</strong></div></div>`;
+  return `<div class="pricing-manual ${kind}"><div><span>Preço anunciado informado: ${R(result.idealPrice)}</span><strong>${R(result.profit)} de lucro estimado</strong></div><div><span>Valor pago pelo cliente</span><strong>${R(result.paidPrice)} · margem ${percentBR(result.profitMargin)}%</strong></div></div>`;
 }
 
 function renderRounding(profile, result) {
@@ -151,7 +151,7 @@ function renderRounding(profile, result) {
   if (!options.length) return "";
   return `<div class="pricing-rounding"><span>Preços de referência que não ficam abaixo da meta calculada</span><div>${options.map((price) => {
     const sale = calculateSalePriceResult(profile, price);
-    return `<button class="pricing-round-button" type="button" data-pricing-manual-price="${price.toFixed(2)}"><span>${R(price)}</span><strong>${sale ? `${sale.profitMargin.toFixed(1)}% margem` : "fora da faixa"}</strong></button>`;
+    return `<button class="pricing-round-button" type="button" data-pricing-manual-price="${price.toFixed(2)}"><span>${R(price)}</span><strong>${sale ? `${percentBR(sale.profitMargin)}% margem` : "fora da faixa"}</strong></button>`;
   }).join("")}</div></div>`;
 }
 

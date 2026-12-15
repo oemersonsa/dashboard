@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  R, RS, escapeHtml, slugify, hexToRgb, alphaColor, formatSavedAt, parseMoney
+  R, RS, escapeHtml, slugify, hexToRgb, alphaColor, formatSavedAt, parseMoney, percentBR, varH
 } from "../../public/scripts/core/format.js";
 
 describe("format.js", () => {
@@ -102,6 +102,15 @@ describe("format.js", () => {
 
     it("retorna cor original se inválida", () => {
       expect(alphaColor("invalid", 0.5)).toBe("invalid");
+    });
+  });
+
+  describe("percentBR / varH", () => {
+    it("percentual usa vírgula decimal pt-BR", () => {
+      expect(percentBR(4.15)).toBe("4,2");
+      expect(percentBR(0)).toBe("0,0");
+      expect(varH(110, 100)).toContain("10,0%");
+      expect(varH(90, 100)).toContain("10,0%");
     });
   });
 

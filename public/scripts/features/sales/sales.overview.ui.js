@@ -8,7 +8,7 @@ import {
   state, getPeriodLabel, parsePeriodKey, getMonthDays, periodKeyForDate,
   activePlatforms, getGoal
 } from "../../core/state.js";
-import { R, RS, escapeHtml, escapeAttribute, varH } from "../../core/format.js";
+import { R, RS, escapeHtml, escapeAttribute, varH, percentBR } from "../../core/format.js";
 import { ALL_MONTHS } from "../../core/constants.js";
 import { appIcon } from "../../ui/app-icons.js";
 import { platformIcon } from "../../ui/icons.js";
@@ -395,7 +395,7 @@ function renderPlatformBars() {
     const wp = max > 0 ? (net / max) * 100 : 0;
     const returnRate = gross > 0 ? (returns / gross) * 100 : 0;
     return `
-      <div class="marketplace-item" title="Vendas brutas: ${R(gross)} · Devoluções: ${R(returns)} (${returnRate.toFixed(1)}%)">${platformIcon(platform)}<div class="marketplace-data"><div><span>${escapeHtml(platform.name)}</span><strong>${R(net)}</strong></div><div class="marketplace-track"><span><i style="width:${wp.toFixed(1)}%;background:${escapeAttribute(getPlatformVisualColor(platform))}"></i></span><small>${totals.net > 0 ? (net / totals.net * 100).toFixed(1) : "0,0"}%</small></div></div></div>
+      <div class="marketplace-item" title="Vendas brutas: ${R(gross)} · Devoluções: ${R(returns)} (${percentBR(returnRate)}%)">${platformIcon(platform)}<div class="marketplace-data"><div><span>${escapeHtml(platform.name)}</span><strong>${R(net)}</strong></div><div class="marketplace-track"><span><i style="width:${wp.toFixed(1)}%;background:${escapeAttribute(getPlatformVisualColor(platform))}"></i></span><small>${totals.net > 0 ? (net / totals.net * 100).toFixed(1) : "0,0"}%</small></div></div></div>
     `;
   }).join("")}</div>
     <p class="marketplace-note">Vendas após devoluções · total ${R(totalGross - totalReturns)}</p>

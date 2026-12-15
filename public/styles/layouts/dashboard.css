@@ -1729,7 +1729,7 @@ body.dark-theme .metric-icon { background:var(--icon-blue-bg); }
 .sidebar-nav { flex-shrink:0; }
 .sidebar-footer { flex-shrink:0; }
 @media(min-width:861px) and (max-width:1450px) {
-  body { --sidebar-w:208px; }
+  body { --sidebar-w:232px; }
   .dashboard-screen .topbar { min-height:80px; padding:20px 22px 12px; }
   .dashboard-screen .header-right { padding-top:16px; }
   .dashboard-main { padding:0 22px 14px; gap:12px; }

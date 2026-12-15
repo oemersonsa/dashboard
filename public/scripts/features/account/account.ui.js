@@ -69,6 +69,8 @@ function renderPhoto(profile) {
   const hasImage = Boolean(profile.avatarData);
   image.hidden = !hasImage;
   initial.hidden = hasImage;
+  const removeButton = document.getElementById("accountRemovePhotoButton");
+  if (removeButton) removeButton.hidden = !hasImage;
   if (hasImage) image.src = profile.avatarData;
   else image.removeAttribute("src");
   initial.textContent = avatarInitial(profile.displayName);
