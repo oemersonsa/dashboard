@@ -10,7 +10,7 @@ import { syncMonthPickers } from "./month-picker.js";
 
 const media = matchMedia("(max-width: 860px)");
 const utilityScreens = new Set(["more", "backups", "reports"]);
-const titles = { hub: "Kanri", more: "Mais", backups: "Backups", reports: "Relatórios", connections: "Conexões", account: "Minha conta", setup: "Plataformas",
+const titles = { hub: "Kanri", more: "Mais", backups: "Backups", reports: "Relatórios", account: "Minha conta", setup: "Plataformas",
   overview: "Visão geral", entries: "Registrar vendas", analytics: "Análise de vendas", orders: "Pedidos e margens", returnsAnalysis: "Análise de devoluções", projection: "Metas e projeção", calculator: "Preço de venda", roas: "Calculadora de ROAS" };
 const analyses = [["overview", "Visão geral", "bars"], ["entries", "Lançamentos", "clipboard"], ["analytics", "Análise de vendas", "trend"], ["orders", "Pedidos e margens", "orders"], ["returnsAnalysis", "Devoluções", "returns"], ["projection", "Metas e projeção", "target"]];
 let api, visible = false, queued = false, historySignature = "", hubSignature = "", reportSignature = "", user = "";
@@ -40,7 +40,7 @@ export function initMobileWorkspace(callbacks) {
   app.append(screen);
   const nav = document.createElement("nav");
   nav.id = "mobileBottomNav"; nav.className = "mobile-only mobile-bottom-nav"; nav.hidden = true; nav.setAttribute("aria-label", "Navegação principal mobile");
-  nav.innerHTML = [["hub", "Início", "home"], ["panel", "Painel", "bars"], ["register", "Registrar", "plus"], ["connections", "Conexões", "link"], ["more", "Mais", "more"]].map(([action, label, icon]) => `<button type="button" data-mobile-nav="${action}" aria-label="${action === "register" ? "Registrar vendas" : label}"><span class="mobile-nav-icon">${appIcon(icon)}</span><span>${label}</span></button>`).join("");
+  nav.innerHTML = [["hub", "Início", "home"], ["panel", "Painel", "bars"], ["register", "Registrar", "plus"], ["more", "Mais", "more"]].map(([action, label, icon]) => `<button type="button" data-mobile-nav="${action}" aria-label="${action === "register" ? "Registrar vendas" : label}"><span class="mobile-nav-icon">${appIcon(icon)}</span><span>${label}</span></button>`).join("");
   app.append(nav);
   const account = document.querySelector(".account-main");
   const accountTabs = document.createElement("div"); accountTabs.className = "mobile-only mobile-account-tabs"; accountTabs.setAttribute("role", "group"); accountTabs.setAttribute("aria-label", "Configurações da conta");
@@ -158,7 +158,7 @@ export function refreshMobileWorkspace() {
   const title = screen === "dashboard" ? tab === "entries" && el("dashboard-panel-entries").dataset.mobileEntry === "history" ? "Lançamentos" : titles[tab] : titles[screen];
   setText(el("mobilePageTitle"), title || "Kanri");
   document.querySelector(".mobile-finish-setup").hidden = screen !== "setup";
-  document.querySelector(".mobile-back").hidden = ["hub", "more", "connections"].includes(screen);
+  document.querySelector(".mobile-back").hidden = ["hub", "more"].includes(screen);
   const avatar = document.querySelector(".mobile-avatar"); setText(avatar.querySelector("span"), Array.from(name)[0]?.toUpperCase() || "U");
   const image = avatar.querySelector("img"); image.hidden = !profile.avatarData;
   if (profile.avatarData && image.getAttribute("src") !== profile.avatarData) image.src = profile.avatarData;
@@ -171,7 +171,7 @@ export function refreshMobileWorkspace() {
   if (select.innerHTML !== options) select.innerHTML = options;
   select.value = state.currentMonth;
   syncMonthPickers();
-  const selected = screen === "hub" ? "hub" : screen === "connections" ? "connections" : screen === "dashboard" && tab === "entries" && el("dashboard-panel-entries").dataset.mobileEntry === "register" ? "register" : screen === "dashboard" && !["calculator", "roas"].includes(tab) || screen === "reports" ? "panel" : "more";
+  const selected = screen === "hub" ? "hub" : screen === "dashboard" && tab === "entries" && el("dashboard-panel-entries").dataset.mobileEntry === "register" ? "register" : screen === "dashboard" && !["calculator", "roas"].includes(tab) || screen === "reports" ? "panel" : "more";
   document.querySelectorAll("[data-mobile-nav]").forEach(button => {
     const active = button.dataset.mobileNav === selected;
     button.classList.toggle("active", active);

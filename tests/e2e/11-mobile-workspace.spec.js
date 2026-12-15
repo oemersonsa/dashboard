@@ -16,16 +16,6 @@ test("mobile: navegação inferior, telas, lançamentos e retorno ao desktop", a
     localStorage.setItem("dashboard-vendas-session-v1", JSON.stringify({ username, provider: "local", serverSessionToken: sessionToken, expiresAt: Date.now() + 86400000 }));
     localStorage.setItem("dashboard-vendas-auth-v2", JSON.stringify({ auth: { username, provider: "local" }, currentScreen: "hub" }));
   }, { username, sessionToken });
-  const base = "/api/integrations/mercado-livre";
-  await page.route(`**${base}**`, async route => {
-    const url = new URL(route.request().url());
-    let response;
-    if (url.pathname === base) response = { configured: true, connected: true, accounts: [{ sellerId: "123", nickname: "Loja principal" }, { sellerId: "456", nickname: "Loja secundária" }], configuration: { issues: [], appOrigin: url.origin } };
-    else if (url.pathname.endsWith("/auto-sync")) response = { enabled: true, schedulerConfigured: true, platformKey: url.searchParams.get("sellerId") === "123" ? "mercado-livre" : "shopee", lastSuccessAt: "2026-10-20T09:02:00Z" };
-    else if (url.pathname.endsWith("/records")) response = { records: [], total: 0, nextOffset: null, summary: { paidCents: 0, refundedCents: 0 } };
-    else return route.abort();
-    await route.fulfill({ contentType: "application/json", body: JSON.stringify(response) });
-  });
   const errors = []; page.on("pageerror", error => errors.push(error.message));
   const nav = name => page.locator(`#mobileBottomNav [data-mobile-nav="${name}"]`);
   const capture = async name => {
@@ -39,7 +29,7 @@ test("mobile: navegação inferior, telas, lançamentos e retorno ao desktop", a
   await page.goto("/#/hub?month=2026-Outubro");
   await expect(page.locator("#mobileHubSummary")).toContainText("20 de 31");
   await expect(page.locator("#dashboardSidebar")).toBeHidden();
-  await expect(page.locator("#mobileBottomNav button")).toHaveCount(5);
+  await expect(page.locator("#mobileBottomNav button")).toHaveCount(4);
   await capture("inicio");
   await nav("panel").click();
   await expect(page.locator("#dashboard-panel-overview")).toBeVisible();
@@ -81,8 +71,6 @@ test("mobile: navegação inferior, telas, lançamentos e retorno ao desktop", a
     await capture(tab);
   }
   await more(); await capture("mais");
-  await nav("connections").click(); await expect(page.locator(".ml-account-card")).toHaveCount(2); await capture("conexoes");
-  await page.locator("#mlManual summary").click(); await capture("sincronizacao-manual");
   await more(); await page.locator('#mobileMore [data-mobile-screen="reports"]').click();
   await expect(page.locator("#mobileReports")).toContainText("Gerar relatório"); await capture("relatorios");
   await page.locator('[data-mobile-action="report"]').click(); await expect(page.locator("#reportModal")).toHaveClass(/open/);

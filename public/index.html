@@ -474,54 +474,6 @@
     </div>
   </section>
   <!-- ACCOUNT SETTINGS -->
-  <section class="screen connections-screen" id="connectionsScreen" hidden>
-    <header class="topbar account-topbar">
-      <div class="header-left"><button class="icon-btn menu-toggle" data-workspace-menu type="button" aria-label="Abrir menu" aria-controls="dashboardSidebar" aria-expanded="false">☰</button></div>
-      <div class="workspace-heading"><h1>Conexões</h1><p>Gerencie suas integrações e a sincronização das vendas</p></div>
-      <div class="header-right"><button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Alternar tema" title="Alternar tema"><span data-theme-icon></span></button></div>
-    </header>
-    <main class="connections-main">
-      <section class="card ml-integration" id="mlIntegration" aria-labelledby="mlHeading">
-        <div class="ml-connections-header">
-          <div class="ml-brand"><img src="/assets/marketplaces/mercado-livre.png" alt="" width="64" height="64"><div><h2 id="mlHeading">Mercado Livre</h2><p>Gerencie suas contas e sincronize suas vendas manualmente.</p></div></div>
-          <div class="ml-header-actions"><span class="ml-count" id="mlAccountCount">0 contas conectadas</span><button class="btn btn-primary" id="mlConnect" type="button" disabled><span aria-hidden="true">＋</span> Conectar Mercado Livre</button></div>
-        </div>
-        <p id="mlNotice" role="status" aria-live="polite"></p>
-        <ul id="mlConfigurationIssues" class="card-sub" hidden></ul>
-        <div id="mlAccounts" class="ml-account-list"></div>
-        <div id="mlEmpty" class="ml-empty" hidden><h3>Conecte sua primeira conta</h3><p>Autorize o acesso ao Mercado Livre para sincronizar suas vendas manualmente.</p></div>
-        <div id="mlData" hidden>
-          <p class="ml-info"><span aria-hidden="true">ⓘ</span> Cada conta sincroniza suas vendas na plataforma de destino selecionada.</p>
-          <details class="ml-manual" id="mlManual">
-            <summary><span class="ml-manual-icon" aria-hidden="true">▦</span><span><strong>Sincronização manual por período</strong><small>Selecione uma conta para consultar pedidos e devoluções.</small></span><span class="ml-chevron" aria-hidden="true">⌄</span></summary>
-            <div class="ml-manual-content">
-          <div class="ml-filters"><label class="fg"><span class="flabel">Conta do Mercado Livre</span><select class="finput" id="mlAccount"></select></label>
-            <label class="fg"><span class="flabel">Período de sincronização</span><select class="finput" id="mlPeriod"><option value="month">Mês atual</option><option value="31">Últimos 31 dias</option><option value="custom">Período personalizado</option></select></label>
-            <label class="fg"><span class="flabel">Data inicial</span><input class="finput" id="mlFrom" type="date"></label>
-            <label class="fg"><span class="flabel">Data final</span><input class="finput" id="mlTo" type="date"></label>
-            <label class="fg"><span class="flabel">Consultar</span><select class="finput" id="mlKind"><option value="orders">Pedidos e vendas</option><option value="claims">Reclamações e devoluções</option></select></label>
-          </div>
-          <div class="ml-actions"><button class="btn btn-primary" id="mlSync" type="button">Sincronizar intervalo</button><button class="btn btn-secondary" id="mlRefresh" type="button">Consultar dados salvos</button></div>
-          <p class="card-sub">Escolha as datas para sincronizar quantos dias precisar, incluindo a data inicial e a final. Períodos maiores são consultados em blocos de até 31 dias, no horário de Brasília. Sincronize pedidos e reclamações separadamente. Repita a sincronização para atualizar status antigos. Os reembolsos informados podem incluir frete e não equivalem ao valor de produtos devolvidos.</p>
-          <p id="mlSummary" aria-live="polite"></p>
-          <div class="ml-filters"><label class="fg"><span class="flabel">Plataforma de destino no dashboard</span><select class="finput" id="mlPlatform"><option value="">Selecione a plataforma de destino</option></select></label></div>
-          <div class="ml-actions"><button class="btn btn-secondary" id="mlPrepareDashboard" type="button">Prévia para o dashboard</button></div>
-          <section id="mlDashboardPreview" aria-labelledby="mlDashboardHeading" hidden>
-            <h3 id="mlDashboardHeading">Conferir vendas para o dashboard</h3>
-            <p id="mlDashboardTotals" aria-live="polite"></p>
-            <p class="card-sub">Ao confirmar, vendas brutas, quantidades e devoluções/cancelamentos da API serão substituídos nas datas selecionadas, sem duplicação. Pedidos cancelados entram no bruto e são descontados integralmente; reembolsos de pedidos pagos são limitados ao valor dos produtos e podem incluir frete (estimativa). Pedidos sem pagamento, moedas diferentes de BRL e pedidos originais desmembrados são excluídos. Outras datas, plataformas e ajustes manuais mensais são preservados. Não repita no ajuste manual um reembolso que já veio da API.</p>
-            <div class="ml-table-wrap"><table><thead><tr><th scope="col">Data</th><th scope="col">Vendas atuais</th><th scope="col">Vendas brutas da API</th><th scope="col">Devoluções/cancelamentos atuais</th><th scope="col">Devoluções/cancelamentos da API</th><th scope="col">Pedidos atuais</th><th scope="col">Pedidos da API</th></tr></thead><tbody id="mlDashboardDays"></tbody></table></div>
-            <div class="ml-actions"><button class="btn btn-primary" id="mlApplyDashboard" type="button" disabled>Confirmar substituição no dashboard</button></div>
-          </section>
-          <div class="ml-table-wrap"><table class="ml-records-table"><thead><tr><th scope="col">Identificador</th><th scope="col">Criação</th><th scope="col">Status</th><th scope="col">Itens / referência</th><th scope="col" id="mlValueHeading">Produtos / reembolsos</th></tr></thead><tbody id="mlRows"></tbody></table></div>
-          <div class="ml-actions"><button class="btn btn-secondary" id="mlPrevious" type="button" disabled>Anterior</button><span id="mlPage"></span><button class="btn btn-secondary" id="mlNext" type="button" disabled>Próxima</button></div>
-
-            </div>
-          </details>
-        </div>
-      </section>
-    </main>
-  </section>
 
   <section class="screen account-screen" id="accountScreen" hidden>
     <header class="topbar account-topbar">
@@ -529,7 +481,7 @@
         <button class="icon-btn menu-toggle" id="accountMenuButton" data-workspace-menu type="button" aria-label="Abrir menu" aria-controls="dashboardSidebar" aria-expanded="false">☰</button>
         <button class="btn btn-secondary" id="accountBackButton" type="button">Voltar ao dashboard</button>
       </div>
-      <div class="workspace-heading"><h1>Minha conta</h1><p>Gerencie seu perfil, segurança, integrações e aparência</p></div>
+      <div class="workspace-heading"><h1>Minha conta</h1><p>Gerencie seu perfil, segurança e aparência</p></div>
       <div class="header-right">
         <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Alternar tema" title="Alternar tema"><span data-theme-icon></span></button>
       </div>
@@ -588,7 +540,7 @@
         </div>
       </section>
       <section class="card account-card account-settings" aria-labelledby="accountSettingsHeading">
-        <div class="card-header"><div><h2 class="card-title" id="accountSettingsHeading">Configurações</h2><div class="card-sub">Acesse as áreas de plataformas, backups e integrações.</div></div></div>
+        <div class="card-header"><div><h2 class="card-title" id="accountSettingsHeading">Configurações</h2><div class="card-sub">Acesse as áreas de plataformas e backups.</div></div></div>
         <div class="account-settings-grid">
           <button class="account-setting-card" id="accountManagePlatformsButton" type="button">
             <span class="account-setting-icon" data-app-icon="settings"></span>
@@ -597,10 +549,6 @@
           <button class="account-setting-card" id="accountBackupsButton" type="button">
             <span class="account-setting-icon" data-app-icon="backup"></span>
             <span class="account-setting-text"><strong>Backups</strong><span>Importe, exporte e restaure seus dados.</span></span>
-          </button>
-          <button class="account-setting-card" id="accountConnectionsButton" data-screen-nav="connections" type="button">
-            <span class="account-setting-icon" data-app-icon="link"></span>
-            <span class="account-setting-text"><strong>Conexões</strong><span>Gerencie integrações e contas conectadas.</span></span>
           </button>
         </div>
       </section>

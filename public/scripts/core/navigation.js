@@ -1,4 +1,4 @@
-const screens = new Set(["hub", "dashboard", "connections", "account", "more", "backups", "reports"]);
+const screens = new Set(["hub", "dashboard", "account", "more", "backups", "reports"]);
 const tabs = new Set(["overview", "analytics", "entries", "projection", "calculator", "roas", "orders", "returnsAnalysis"]);
 
 /* Telas antigas de evolução foram consolidadas na análise de vendas. */

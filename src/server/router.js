@@ -12,8 +12,7 @@ const authRoutes = require("../routes/auth.routes");
 const stateRoutes = require("../routes/state.routes");
 const returnsAnalysisRoutes = require("../routes/returns-analysis.routes");
 const orderMarginsRoutes = require("../routes/order-margins.routes");
-const mercadoLivreRoutes = require("../routes/mercado-livre.routes");
-const cronRoutes = require("../routes/cron.routes");
+
 
 let healthCache = { at: 0, ok: false };
 
@@ -43,7 +42,6 @@ async function handleRequest(req, res) {
   }
 
   try {
-    if (req.method === "GET" && url.pathname === "/api/cron/mercado-livre") return await cronRoutes.handle(req, res);
     // ─── Healthcheck ───────────────────────────────────────────────────
     if (req.method === "GET" && url.pathname === "/health") {
       return sendJson(res, 200, { status: "ok" });
@@ -67,9 +65,6 @@ async function handleRequest(req, res) {
     }
 
     // ─── Public auth routes ────────────────────────────────────────────
-    if (req.method === "GET" && url.pathname === `${mercadoLivreRoutes.BASE}/callback`) {
-      return await mercadoLivreRoutes.callback(req, res, url);
-    }
     if (req.method === "POST" && url.pathname === "/api/auth/register") {
       return await authRoutes.register(req, res);
     }
@@ -111,9 +106,6 @@ async function handleRequest(req, res) {
     if (url.pathname.startsWith("/api/")) {
       if (!authenticatedUser) return sendJson(res, 401, { error: "unauthorized" });
 
-      if (url.pathname === mercadoLivreRoutes.BASE || url.pathname.startsWith(`${mercadoLivreRoutes.BASE}/`)) {
-        return await mercadoLivreRoutes.handle(req, res, authenticatedUser, url);
-      }
       if (url.pathname === returnsAnalysisRoutes.BASE || url.pathname.startsWith(`${returnsAnalysisRoutes.BASE}/`)) {
         return await returnsAnalysisRoutes.handle(req, res, authenticatedUser, url);
       }

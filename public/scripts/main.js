@@ -1,5 +1,4 @@
 import { initMobileWorkspace, refreshMobileWorkspace, renderMobileScreen, isMobileScreen, isMobile } from "./ui/mobile-workspace.js";
-import { init as initConnections } from "./features/integrations/mercado-livre.ui.js";
 /* ═══════════════════════════════════════════════════════════════
    main.js — entrypoint do frontend
    ═══════════════════════════════════════════════════════════════ */
@@ -105,7 +104,7 @@ async function openReport() {
 }
 
 // ─── Roteador ───────────────────────────────────────────────────────────────
-const KNOWN_SCREENS = ["hub", "dashboard", "calculator", "connections", "account", "more", "backups", "reports"];
+const KNOWN_SCREENS = ["hub", "dashboard", "calculator", "account", "more", "backups", "reports"];
 let activeScreen = "hub";
 let lastScreenAnimationKey = null;
 let lastAnimatedDashboardTab = null;
@@ -117,7 +116,6 @@ const SCREEN_ELEMENT_IDS = {
   setup: "setupScreen",
   hub: "hubScreen",
   dashboard: "dashboardScreen",
-  connections: "connectionsScreen",
   account: "accountScreen",
   mobile: "mobileUtilityScreen"
 };
@@ -153,7 +151,7 @@ export function setActiveScreen(screen) {
   }
   if (isMobileScreen(screen) && !isMobile()) screen = "hub";
   activeScreen = KNOWN_SCREENS.includes(screen) ? screen : "hub";
-  state.currentScreen = ["account", "connections", "more", "backups", "reports"].includes(activeScreen) ? "dashboard" : activeScreen;
+  state.currentScreen = ["account", "more", "backups", "reports"].includes(activeScreen) ? "dashboard" : activeScreen;
   saveNavigation();
 }
 
@@ -200,12 +198,6 @@ export function renderScreen() {
     void loadAccountProfile().then(syncDashboardUserProfile);
     initSales();
     switchDashboardTab(state.activeTab || "overview", { animate: !entering });
-    return;
-  }
-
-  if (activeScreen === "connections") {
-    revealScreen(screens.connections, "connections");
-    initConnections();
     return;
   }
 

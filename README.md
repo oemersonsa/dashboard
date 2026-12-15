@@ -128,40 +128,7 @@ Os perfis iniciais de tarifas são estimativas editáveis. Ajuste os valores às
 - Magalu: usar o **relatório de pacotes** (uma linha por pacote), não o relatório de pedidos. Vendas brutas = valor total dos produtos do pacote menos o desconto, sem frete; pedidos únicos por `Número do pedido` (pacotes do mesmo pedido são consolidados); cancelamentos/devoluções pelo status e valor dos produtos dos pacotes correspondentes. O relatório de pedidos mistura frete ao valor bruto e não separa o desconto, por isso é recusado no fluxo de vendas.
 - Shopee: painel de vendas com vendas de `Vendas (BRL)`, pedidos de `Pedidos`, cancelamentos de `Vendas Canceladas` e devoluções/reembolsos de `Vendas Devolvidas / Reembolsadas`. A linha de resumo mensal é ignorada. A aba **Produto Pago** (somente pedidos pagos, sem os cancelados antes do pagamento) é a preferida quando o arquivo traz as duas; **Pedido Feito** fica como alternativa e inclui pedidos cancelados antes do pagamento. Importe apenas uma das abas por mês para não duplicar os valores.
 
-O fluxo de planilhas usa arquivos fornecidos pelo usuário. Para exportações reconhecidas, a plataforma correspondente deve estar cadastrada e ativa; confira a prévia e as regras exibidas antes de aplicar. A conexão pela API do Mercado Livre está disponível separadamente em Minha conta.
-
-### API do Mercado Livre
-
-- Minha conta → Mercado Livre: conexão por OAuth Authorization Code com PKCE S256, estado de uso único e cookie HttpOnly para vincular o retorno ao navegador.
-- Tokens criptografados com AES-256-GCM no banco, separados por usuário. Access tokens e refresh tokens não são enviados ao frontend nem incluídos nos backups de negócio.
-- Renovação de tokens com bloqueio compartilhado no banco para evitar o uso simultâneo do mesmo refresh token entre instâncias.
-- Sincronização manual de pedidos/vendas e de reclamações/devoluções, em consultas separadas por data de criação. Intervalos de até 31 dias, em UTC−03:00; páginas de 50 registros e até 9.950 resultados por consulta. Reduza o intervalo para volumes maiores.
-- Atualização pelo identificador do recurso: repetir a sincronização atualiza o registro existente. Para acompanhar mudanças em pedidos mais antigos, sincronize novamente seu intervalo de criação. Não há processamento de notificações/webhooks.
-- Lista paginada com status, itens, SKU, valor dos produtos e reembolsos informados pelos pagamentos. Os totais consolidados somam somente BRL; valores individuais preservam a moeda do pedido. O total de produtos pagos considera apenas o status `paid` atual, sem descontar tarifas, custos ou impostos. Reembolsos podem incluir frete e não representam o valor exato de produtos devolvidos.
-- Reclamações mostram referência e motivo; devoluções associadas permitem consultar status e rastreamento pelo endpoint v2 de pós-venda. Reclamações não são tratadas automaticamente como reembolsos.
-- Após sincronizar todos os pedidos do intervalo, escolha a plataforma de destino e confira a prévia para atualizar o dashboard. Vendas brutas e quantidades incluem pedidos `paid` e `cancelled` em BRL, pelo dia de criação no horário de Brasília. A busca solicita explicitamente ambos os status. Pedidos originais desmembrados (`cancel_detail.code=pack_splitted`) são excluídos para não duplicar as vendas dos pedidos substitutos.
-- O dashboard mostra **Devoluções e cancelamentos** juntos: um pedido cancelado entra no bruto e é descontado integralmente pelo valor dos produtos, uma única vez. Para pedidos ainda `paid`, o reembolso informado nos pagamentos é limitado ao valor dos produtos; como pode incluir frete, recebe aviso de estimativa na prévia e na descrição da atualização diária. Uma reclamação ou pedido de devolução aberto, sem reembolso financeiro, não gera desconto por si só. Não há promessa de igualdade com métricas comerciais que usem descontos promocionais ou critérios de período diferentes.
-- A confirmação substitui vendas, quantidades e descontos diários da plataforma escolhida no intervalo. O bruto não é reduzido antes da importação: `saldo = bruto − devoluções/cancelamentos da API − ajustes manuais mensais`. Outras plataformas e datas são preservadas. Os descontos da API são salvos em `sales.refund_amount`, expostos como `refunds_<plataforma>` em cada dia e incluídos no backup, na normalização e nos salvamentos completos/parciais. Isso evita acumular novamente o desconto em sincronizações repetidas e permite corrigir só o intervalo consultado.
-- A aba Devoluções permite **ajustes manuais adicionais** e exibe o total diário importado separadamente. Não preencha manualmente um reembolso já importado: os ajustes mensais continuam sendo somados aos descontos da API. Em comparações parciais, os valores da API usam as datas reais das vendas; apenas os ajustes manuais mensais são distribuídos proporcionalmente.
-- Apenas sincronizações completas podem ser aplicadas. Se os pedidos, a plataforma ou os lançamentos mudarem após a prévia, a gravação é rejeitada e uma nova prévia deve ser preparada. A atualização ocorre numa transação e altera a versão do estado para proteger outras sessões. Esta integração não executa cancelamentos, reembolsos ou revisões de devoluções no marketplace.
-
-Para ativar a conexão:
-
-1. Cadastre uma aplicação no [portal de desenvolvedores do Mercado Livre](https://developers.mercadolivre.com.br/), habilite PKCE e conceda os acessos de leitura a pedidos e pós-venda, com acesso offline para renovação.
-2. Defina `ML_CLIENT_ID`, `ML_CLIENT_SECRET`, `ML_REDIRECT_URI` e `ML_TOKEN_ENCRYPTION_KEY` no ambiente do servidor (veja `.env.example`). A chave deve conter 32 bytes em base64; gere uma vez com `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` e preserve-a entre deploys. Alterar a chave exige reconectar as contas.
-3. Cadastre exatamente a mesma redirect URI no portal: `https://seu-dominio.com/api/integrations/mercado-livre/callback`. `APP_ORIGIN` deve apontar para essa mesma origem. Use um domínio HTTPS estável para conectar contas reais; o backend também aceita HTTP em localhost para testes, sujeito às regras do portal. O fluxo começa e termina no mesmo navegador e origem. No Electron, use o modo web no domínio configurado para autorizar a conta.
-4. Execute as migrations (`npm run db:migrate`; no servidor web também rodam ao iniciar), reinicie o servidor e abra Minha conta → Mercado Livre → Conectar.
-   O botão permanece visível e desabilitado enquanto houver pendências. A tela informa as variáveis ausentes ou inválidas e as divergências entre a origem do app, o retorno OAuth e o endereço aberto no navegador, sem exibir segredos.
-5. Selecione o intervalo e o tipo de consulta e clique em Sincronizar. Páginas concluídas permanecem salvas se uma consulta falhar. Se houver limite de requisições, aguarde um minuto e use Continuar sincronização na mesma tela; após recarregar a página, inicie novamente (os registros não duplicam).
-6. Para atualizar os totais, selecione **Pedidos e vendas** e a **Plataforma de destino no dashboard**. Ao concluir a sincronização, a prévia aparece automaticamente se uma plataforma estiver selecionada. Também é possível usar **Prévia para o dashboard** para consultar o intervalo já sincronizado. Confira as substituições e clique em **Confirmar substituição no dashboard**; o app abre o mês correspondente com os novos totais. Apenas conectar a conta não importa vendas. Após a migration 012, sincronize os intervalos antigos novamente: snapshots anteriores não garantem a inclusão dos cancelados e não podem ser aplicados com a nova regra.
-
-Desconectar remove credenciais, autorizações pendentes, configuração diária e histórico da API, preservando vendas já aplicadas ao dashboard. Para revogar a autorização no provedor, remova também a aplicação na conta do Mercado Livre. Dados de compradores e endereços não são persistidos nessa integração. A validação automatizada usa respostas simuladas: a autorização real exige credenciais e uma conta de vendedor.
-
-#### Sincronização automática (desativada)
-
-A integração é **manual**: pedidos são sincronizados pela tela de Conexões, página a página, e aplicados ao dashboard via prévia. O botão de atualização diária e a execução pelo cron foram removidos — as rotas `auto-sync` respondem `409 ml_manual_sync_only` para ativação e o endpoint `GET /api/cron/mercado-livre` é apenas um stub autenticado que responde `{ disabled: true }` (para schedulers já configurados não receberem 404), validado por `CRON_SECRET`. A tabela `ml_auto_sync` permanece apenas como vínculo conta→plataforma de destino. Para atualizar, sincronize manualmente o intervalo desejado.
-
-Referências: [autenticação e autorização](https://developers.mercadolivre.com.br/pt_br/autenticacao-e-autorizacao), [pedidos](https://developers.mercadolivre.com.br/pt_br/mercadolideres-lojas-oficiais/pedidos-e-opinioes), [reclamações](https://developers.mercadolivre.com.br/pt_br/atributos/gerenciar-reclamacoes) e [devoluções](https://developers.mercadolivre.com.br/pt_br/relatorios-de-faturamento/gerenciar-devolucoes).
+O fluxo de planilhas usa arquivos fornecidos pelo usuário. Para exportações reconhecidas, a plataforma correspondente deve estar cadastrada e ativa; confira a prévia e as regras exibidas antes de aplicar. Não há integração via API de marketplaces: vendas e pedidos entram exclusivamente por planilha.
 
 ### Pedidos e margens
 
@@ -397,16 +364,14 @@ Content-Type: application/json
 | `GET` | `/api/state` | Retorna o estado de negócio em `{ state }` |
 | `POST` | `/api/state` | Substitui o estado validado; aceita `expectedUpdatedAt` para verificar a versão |
 | `PATCH` | `/api/state` | Aplica apenas as alterações informadas em `changes`; exige `expectedUpdatedAt` e retorna `{ ok, updatedAt }` |
-| `GET` | `/api/integrations/mercado-livre` | Status e operações da integração do Mercado Livre |
 | `GET` | `/api/return-analysis` | Consulta, prévia, importação e exportação da análise de devoluções |
 | `GET` | `/api/order-margins` | Importação, consulta, custos e exclusão dos pedidos analisados por planilha |
-| `GET` | `/api/cron/mercado-livre` | Stub de cron autenticado; a sincronização é manual (`disabled: true`) |
 
 As plataformas, vendas, devoluções, metas e configurações são persistidas exclusivamente por `/api/state` (`POST` para substituição completa, `PATCH` para alterações incrementais). As antigas rotas `/api/platforms`, `/api/sales`, `/api/returns`, `/api/settings`, `/api/month/:month` e `/api/dashboard/:month` foram removidas.
 
 As chaves atuais de período combinam ano e nome do mês, por exemplo `2026-Outubro`. O estado de negócio reúne `platforms`, `db`, `goals`, `currentMonth`, `currentScreen`, `activeTab`, `pricing` e `updatedAt`.
 
-A substituição do estado verifica `expectedUpdatedAt` quando enviado e retorna `409` com `state_conflict` se outra gravação alterou a versão. As rotas `/api/` possuem limite de 30 requisições por minuto por IP, com exceção dos endereços de loopback locais; o corpo das requisições é limitado a 10 MiB. Erros são retornados em JSON com o campo `error`.
+A substituição do estado verifica `expectedUpdatedAt` quando enviado e retorna `409` com `state_conflict` se outra gravação alterou a versão. As rotas `/api/` possuem limite de 30 requisições por minuto por IP (atrás de proxy, defina `TRUST_PROXY_HOPS`); o corpo das requisições é limitado a 10 MiB. Erros são retornados em JSON com o campo `error`.
 
 `GET /api/state?initial=1&month=2026-Outubro` retorna os períodos necessários para a tela inicial, a lista `periods` e os `loadedPeriods`. `GET /api/state?periods=2026-Janeiro,2026-Fevereiro&version=...` busca períodos específicos e rejeita uma versão desatualizada. Sem parâmetros, a resposta continua contendo o histórico completo para compatibilidade.
 
