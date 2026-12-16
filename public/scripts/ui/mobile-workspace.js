@@ -11,8 +11,8 @@ import { syncMonthPickers } from "./month-picker.js";
 const media = matchMedia("(max-width: 860px)");
 const utilityScreens = new Set(["more", "backups", "reports"]);
 const titles = { hub: "Kanri", more: "Mais", backups: "Backups", reports: "Relatórios", account: "Minha conta", setup: "Plataformas",
-  overview: "Visão geral", entries: "Registrar vendas", analytics: "Análise de vendas", orders: "Pedidos e margens", returnsAnalysis: "Análise de devoluções", projection: "Metas e projeção", calculator: "Preço de venda", roas: "Calculadora de ROAS" };
-const analyses = [["overview", "Visão geral", "bars"], ["entries", "Lançamentos", "clipboard"], ["analytics", "Análise de vendas", "trend"], ["orders", "Pedidos e margens", "orders"], ["returnsAnalysis", "Devoluções", "returns"], ["projection", "Metas e projeção", "target"]];
+  overview: "Visão geral", entries: "Registrar vendas", analytics: "Análise de vendas", orders: "Vendas", returnsAnalysis: "Análise de devoluções", projection: "Metas e projeção", calculator: "Preço de venda", roas: "Calculadora de ROAS" };
+const analyses = [["overview", "Visão geral", "bars"], ["entries", "Lançamentos", "clipboard"], ["analytics", "Análise de vendas", "trend"], ["orders", "Vendas", "orders"], ["returnsAnalysis", "Devoluções", "returns"], ["projection", "Metas e projeção", "target"]];
 let api, visible = false, queued = false, historySignature = "", hubSignature = "", reportSignature = "", user = "";
 const el = id => document.getElementById(id);
 const setText = (element, text) => { if (element && element.textContent !== text) element.textContent = text; };

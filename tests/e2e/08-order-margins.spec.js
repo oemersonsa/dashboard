@@ -36,15 +36,16 @@ test("importa a planilha de vendas e calcula a margem de cada pedido", async ({ 
   const headers = await account(page, request), errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.goto("/#/dashboard/orders?month=2026-Outubro");
-  await expect(page.locator("#dashboardPageTitle")).toHaveText("Pedidos e margens");
+  await expect(page.locator("#dashboardPageTitle")).toHaveText("Vendas");
   await expect(page.locator("#orderMarginRows > tr")).toHaveCount(1);
   await expect(page.locator("#orderMarginRows")).toContainText("Nenhum pedido encontrado");
   await page.locator("#orderMarginFrom").fill("2026-10-01");
   await page.locator("#orderMarginTo").fill("2026-10-31");
   await page.locator("#orderMarginFile").setInputFiles({ name: "vendas.csv", mimeType: "text/csv", buffer: Buffer.from(salesCsv()) });
+  await page.locator("#orderMarginPreviewConfirm").click();
   await expect(page.locator("#orderMarginRows > tr")).toHaveCount(3, { timeout: 20000 });
   await expect(page.locator("#orderMarginNotice")).toContainText("Planilha importada");
-  await expect(page.locator("#orderMarginRows")).toContainText("Custos pendentes");
+  await expect(page.locator("#orderMarginRows")).toContainText("Aguardando apuração");
   await expect(page.locator("#orderMarginRows")).toContainText("Cancelado");
   await expect(page.locator("#orderMarginRows script")).toHaveCount(0);
   expect((await (await request.get(`${BASE}?from=2026-10-01&to=2026-10-31`, { headers })).json()).total).toBe(3);
@@ -68,7 +69,7 @@ test("importa a planilha de vendas e calcula a margem de cada pedido", async ({ 
 
   await page.setViewportSize({ width: 1586, height: 1000 });
   await page.getByRole("button", { name: "Analisar pedido 111", exact: true }).click();
-  await expect(page.locator("#orderMarginResult")).toHaveText("Margem pendente");
+  await expect(page.locator("#orderMarginResult")).toHaveText("Aguardando apuração");
   await expect(page.locator("#orderMarginBreakdown")).toContainText("15,00");
   await expect(page.locator("#orderMarginBreakdown")).toContainText("5,00");
   await page.locator("#orderCost-productCostCents").fill("20,00");
@@ -107,7 +108,7 @@ test("importa a planilha de vendas e calcula a margem de cada pedido", async ({ 
   await expect(page.locator("#orderMarginRows")).toContainText("222");
 
   await page.reload();
-  await expect(page.locator("#dashboardPageTitle")).toHaveText("Pedidos e margens");
+  await expect(page.locator("#dashboardPageTitle")).toHaveText("Vendas");
   await expect(page.locator("#orderMarginRows > tr")).toHaveCount(3);
   await page.getByRole("button", { name: "Analisar pedido 111", exact: true }).click();
   await expect(page.locator("#orderMarginResult")).toContainText("53%");
@@ -118,5 +119,100 @@ test("importa a planilha de vendas e calcula a margem de cada pedido", async ({ 
   await page.locator("#orderMarginClear").click();
   await expect(page.locator("#orderMarginRows > tr")).toHaveCount(1);
   await expect(page.locator("#orderMarginRows")).toContainText("Nenhum pedido encontrado");
+  expect(errors).toEqual([]);
+});
+
+test("pedido de outra plataforma usa produto cadastrado e custos padrão da plataforma", async ({ page, request }) => {
+  test.setTimeout(90000);
+  const headers = await account(page, request), errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const saved = await request.post("/api/state", { headers, data: {
+    state: { platforms: [
+      { key: "mercado-livre", name: "Mercado Livre", icon: "ML", color: "#ffff00" },
+      { key: "tiktok", name: "TikTok", icon: "TT", color: "#25f4ee" }
+    ], db: {}, goals: {}, currentMonth: "2026-Outubro", currentScreen: "dashboard", activeTab: "orders" }
+  } });
+  expect(saved.ok()).toBeTruthy();
+
+  const tiktokCsv = [
+    "Order ID,Order Status,Quantity,Seller SKU,Product Name,SKU Subtotal After Discount,Order Amount,Order Refund Amount,Shipping Fee After Discount,Taxes,Created Time",
+    "123456,Completed,1,TT1,Camiseta,100.00,109.90,0.00,9.90,5.00,10/03/2026 2:09:26 PM"
+  ].join("\n");
+
+  await page.goto("/#/dashboard/orders?month=2026-Outubro");
+  await expect(page.locator("#dashboardPageTitle")).toHaveText("Vendas");
+  await page.locator("#orderMarginFrom").fill("2026-10-01");
+  await page.locator("#orderMarginTo").fill("2026-10-31");
+  await page.locator("#orderMarginImportPlatform").selectOption("tiktok");
+  await page.locator("#orderMarginFile").setInputFiles({ name: "tiktok.csv", mimeType: "text/csv", buffer: Buffer.from(tiktokCsv) });
+  await page.locator("#orderMarginPreviewConfirm").click();
+  await expect(page.locator("#orderMarginRows > tr")).toHaveCount(1, { timeout: 20000 });
+  await expect(page.locator("#orderMarginRows")).toContainText("TikTok");
+  await expect(page.locator("#orderMarginRows")).toContainText("100,00");
+
+  await page.locator("#orderProductName").fill("Camiseta");
+  // Pedido traz o SKU "TT1"; o cadastro completo "TT1-PTO-M" casa pelo modelo
+  await page.locator("#orderProductSku").fill("TT1-PTO-M");
+  await page.locator("#orderProductCost").fill("40,00");
+  await page.locator("#orderProductPackaging").fill("2,00");
+  await page.locator("#orderProductSave").click();
+  await expect(page.locator("#orderProductList")).toContainText("Camiseta");
+
+  await page.locator("#orderMarginProfilePlatform").selectOption("tiktok");
+  await page.locator("#orderProfileCommission").fill("6");
+  await page.locator("#orderProfileTransaction").fill("6");
+  await page.locator("#orderProfileFixedFee").fill("4,00");
+  await page.locator("#orderProfileAdsRate").fill("10");
+  await page.locator("#orderProfileAffiliateRate").fill("5");
+  await page.locator("#orderProfileSave").click();
+
+  await page.getByRole("button", { name: "Analisar pedido 123456", exact: true }).click();
+  await expect(page.locator("#orderMarginBreakdown")).toContainText("Publicidade atribuída");
+  await expect(page.locator("#orderMarginBreakdown")).toContainText("10,00");
+  await expect(page.locator("#orderMarginBreakdown")).toContainText("5,00");
+  await page.locator("#orderCost-otherCents").fill("0,00");
+  await page.locator("#orderMarginReviewed").check();
+  await page.getByRole("button", { name: "Salvar e calcular margem", exact: true }).click();
+  await expect(page.locator("#orderMarginResult")).toContainText("12,10");
+
+  await page.reload();
+  await expect(page.locator("#orderProductList")).toContainText("Camiseta");
+  await expect(page.locator("#orderProductsToggle")).toContainText("Encolher lista");
+  await page.locator("#orderProductsToggle").click();
+  await expect(page.locator("#orderProductList")).toBeHidden();
+  await expect(page.locator("#orderProductsToggle")).toContainText("Expandir lista");
+  await expect(page.locator("#orderProductsToggle")).toHaveAttribute("aria-expanded", "false");
+  await page.locator("#orderProductsToggle").click();
+  await expect(page.locator("#orderProductList")).toBeVisible();
+  await expect(page.locator("#orderProductList")).toContainText("Camiseta");
+  await page.locator("#orderMarginProfilePlatform").selectOption("tiktok");
+  await expect(page.locator("#orderProfileAdsRate")).toHaveValue("10,00");
+  await expect(page.locator("#orderMarginRows")).toContainText("Apurado");
+  expect(errors).toEqual([]);
+});
+
+test("erro ao analisar mostra o motivo no painel do pedido", async ({ page, request }) => {
+  test.setTimeout(90000);
+  const headers = await account(page, request), errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto("/#/dashboard/orders?month=2026-Outubro");
+  await page.locator("#orderMarginFrom").fill("2026-10-01");
+  await page.locator("#orderMarginTo").fill("2026-10-31");
+  await page.locator("#orderMarginFile").setInputFiles({ name: "vendas.csv", mimeType: "text/csv", buffer: Buffer.from(salesCsv()) });
+  await page.locator("#orderMarginPreviewConfirm").click();
+  await expect(page.locator("#orderMarginRows > tr")).toHaveCount(3, { timeout: 20000 });
+
+  // O pedido some do servidor antes do clique: o detalhe deve explicar o motivo.
+  const cleared = await request.delete(`${BASE}?platform=mercado-livre`, { headers });
+  expect(cleared.ok()).toBeTruthy();
+  await page.getByRole("button", { name: "Analisar pedido 111", exact: true }).click();
+  await expect(page.locator("#orderMarginDetail")).toBeVisible();
+  await expect(page.locator("#orderMarginResult")).toContainText("Não foi possível abrir o pedido");
+  await expect(page.locator("#orderMarginMissing")).toContainText("não encontrado");
+
+  // Falha de rede ao abrir outro pedido: o motivo é a falta de conexão.
+  await page.route("**/api/order-margins/**", route => route.request().method() === "GET" ? route.abort() : route.continue());
+  await page.getByRole("button", { name: "Analisar pedido 222", exact: true }).click();
+  await expect(page.locator("#orderMarginMissing")).toContainText("Sem conexão com o servidor");
   expect(errors).toEqual([]);
 });

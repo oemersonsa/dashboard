@@ -393,9 +393,9 @@ function renderPreview() {
   if (button) button.disabled = false;
   if (sourceMarketplace === "shein") el.insertAdjacentHTML("afterbegin", '<p class="card-sub">Shein: somente pedidos do mês selecionado. Vendas brutas = preço do produto × quantidade, antes de cupons, descontos, comissões e taxas. Pedidos contados uma vez por número; devoluções e cancelamentos identificados pelo status do item.</p>');
   if (sourceMarketplace === "mercado livre") el.insertAdjacentHTML("afterbegin", `<p class="card-sub">Mercado Livre: somente vendas do mês selecionado. Vendas brutas usam “Receita por produtos (BRL)” ou, quando ausente, preço unitário × unidades (${sourceImportDetails.estimatedSales} linha(s) no arquivo). Resumos de pacotes foram conciliados com os itens e não somados em dobro (${sourceImportDetails.packageRows ?? sourceImportDetails.skippedRows}); linhas sem produto foram ignoradas (${sourceImportDetails.emptyRows ?? 0}). Devoluções e cancelamentos usam “Cancelamentos e reembolsos (BRL)”, em valor absoluto, inclusive o reembolso informado no resumo do pacote. Valores ausentes não foram estimados.</p>`);
-  if (sourceMarketplace === "mercado livre" && sourceOrderImport && sourcePlatformKey) {
+  if (sourceOrderImport && sourcePlatformKey) {
     const orders = ordersForPeriod(), returns = returnsForPeriod();
-    el.insertAdjacentHTML("afterbegin", `<p class="card-sub">Além dos totais diários, esta importação atualiza ${orders.length} pedido(s) em Pedidos e margens e ${returns.cases.length} ocorrência(s) de devolução/cancelamento na análise de Devoluções. Como a exportação de vendas não traz rastreamento nem motivo, essas ocorrências ficam para conferência em “Todas para conferência”, sem serem tratadas como devolução física finalizada.</p>`);
+    el.insertAdjacentHTML("afterbegin", `<p class="card-sub">Além dos totais diários, esta importação atualiza ${orders.length} pedido(s) em Vendas (com valor da venda e frete/tarifa/impostos que a planilha trouxer) e ${returns.cases.length} ocorrência(s) de devolução/cancelamento na análise de Devoluções. Como a exportação de vendas não traz rastreamento nem motivo, essas ocorrências ficam para conferência em “Todas para conferência”, sem serem tratadas como devolução física finalizada.</p>`);
   }
   if (sourceMarketplace === "tiktok") el.insertAdjacentHTML("afterbegin", `<p class="card-sub">TikTok: somente pedidos do mês selecionado, pela data de criação. Vendas brutas = “SKU Subtotal After Discount” dos itens; pedidos contados uma vez por “Order ID”${sourceImportDetails.multiSkuOrders ? ` (${sourceImportDetails.multiSkuOrders} pedido(s) com vários itens consolidados)` : ""}. Devoluções e cancelamentos usam “Order Refund Amount”${sourceImportDetails.returnedOrders ? `, com ${sourceImportDetails.returnedOrders} pedido(s) devolvido(s)/reembolsado(s)` : ""}${sourceImportDetails.cancelledOrders ? ` e ${sourceImportDetails.cancelledOrders} cancelado(s)` : ""}. Valores ausentes não foram estimados.</p>`);
   if (sourceMarketplace === "nuvemshop") el.insertAdjacentHTML("afterbegin", `<p class="card-sub">Nuvemshop: somente pedidos do mês selecionado, pela data do pedido. Vendas brutas = Subtotal dos produtos menos o Desconto do pedido, sem frete; pedidos contados uma vez por “Número do Pedido”${sourceImportDetails.multiItemOrders ? ` (${sourceImportDetails.multiItemOrders} pedido(s) com vários itens consolidados)` : ""}. Devoluções e cancelamentos usam “Estorno”${sourceImportDetails.returnedOrders ? `, com ${sourceImportDetails.returnedOrders} pedido(s) devolvido(s)/reembolsado(s)` : ""}${sourceImportDetails.cancelledOrders ? ` e ${sourceImportDetails.cancelledOrders} cancelado(s)` : ""}. Valores ausentes não foram estimados.</p>`);
@@ -407,17 +407,19 @@ function renderPreview() {
 }
 
 async function importRelatedData(period) {
-  if (sourceMarketplace !== "mercado livre" || !sourceOrderImport || !sourcePlatformKey) return null;
+  if (!sourceMarketplace || !sourceOrderImport || !sourcePlatformKey) return null;
   const orders = ordersForPeriod(period);
   if (!orders.length) return { orders: 0, cases: 0 };
   const platform = state.platforms.find(item => item.key === sourcePlatformKey);
   const saved = await apiRequest("/api/order-margins/import", {
-    method: "POST", body: JSON.stringify({ orders: orders.map(order => ({ ...order, source: sourceFileName })) })
+    method: "POST", body: JSON.stringify({ orders: orders.map(order => ({
+      ...order, source: sourceFileName, platformKey: sourcePlatformKey, shopName: platform?.name || ""
+    })) })
   });
   const data = returnsDataFromOrders(orders, { platformKey: sourcePlatformKey, fileName: sourceFileName, sheet: ordersSheet() });
   let cases = 0;
   if (data.orders.length) {
-    const body = { platformKey: sourcePlatformKey, shopName: `${platform?.name || "Mercado Livre"} (planilha de vendas)`, data };
+    const body = { platformKey: sourcePlatformKey, shopName: `${platform?.name || sourceMarketplace} (planilha de vendas)`, data };
     const send = async () => {
       const preview = await apiRequest("/api/return-analysis/preview", { method: "POST", body: JSON.stringify(body) });
       await apiRequest("/api/return-analysis/import", { method: "POST", body: JSON.stringify({ ...body, fingerprint: preview.fingerprint }) });
@@ -479,12 +481,12 @@ async function applyImport() {
     if (state.currentMonth === pendingPeriod) renderAll();
 
     const preview = document.getElementById("salesSheetPreview");
-    if (preview && sourceMarketplace === "mercado livre" && sourceOrderImport) preview.innerHTML = '<p class="card-sub">Atualizando pedidos, margens e devoluções do mês…</p>';
+    if (preview && sourceOrderImport) preview.innerHTML = '<p class="card-sub">Atualizando pedidos, margens e devoluções do mês…</p>';
     try { extra = await importRelatedData(pendingPeriod); }
     catch (error) { extraError = error.message || "erro ao atualizar pedidos e devoluções"; }
 
     closeModal("salesSheetImportModal");
-    const related = extra ? ` ${extra.orders} pedido(s) em Pedidos e margens; ${extra.cases} ocorrência(s) enviadas para Devoluções.` : "";
+    const related = extra ? ` ${extra.orders} pedido(s) em Vendas; ${extra.cases} ocorrência(s) enviadas para Devoluções.` : "";
     toastSuccess(`Importação concluída: ${added} combinações atualizadas; ${returnsUpdated} total(is) de devoluções registrado(s)${skipped ? `; ${skipped} duplicadas ignoradas` : ""}.${related}`);
     if (extraError) toastError(`Os totais de vendas foram salvos, mas os pedidos/devoluções da planilha não foram totalmente atualizados: ${extraError}`);
     if (extra?.cases) toastSuccess("Na análise de Devoluções, os cancelamentos e reembolsos da planilha ficam em “Conferir / contestação” ou “Solicitação cancelada/rejeitada”; eles não são somados como devolução física finalizada.");

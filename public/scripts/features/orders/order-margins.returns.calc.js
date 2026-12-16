@@ -17,9 +17,9 @@ function itemsOf(order) {
   }));
 }
 
-// A exportação de vendas do Mercado Livre informa reembolsos/cancelamentos,
-// mas não traz rastreamento, motivo nem data do reembolso. Criamos as
-// ocorrências para conferência, sem presumir devolução física finalizada.
+// As exportações de vendas informam reembolsos/cancelamentos, mas não
+// trazem rastreamento, motivo nem data do reembolso. Criamos as ocorrências
+// para conferência, sem presumir devolução física finalizada.
 export function returnsDataFromOrders(orders, options = {}) {
   const from = validDay(options.from), to = validDay(options.to);
   const fileName = options.fileName, sheet = options.sheet;

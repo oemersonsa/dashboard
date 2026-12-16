@@ -354,8 +354,8 @@ test.describe("Dashboard", () => {
     const netFooter = kpi.locator(".kpi-card--net .kpi-net-footer");
     await expect(netFooter).toContainText("Vendas brutas:");
     await expect(netFooter).toContainText("R$ 2.250,00");
-    await expect(netFooter).toContainText("Devoluções:");
-    await expect(netFooter).toContainText("R$ 0,00");
+    await expect(netFooter.locator(".kpi-net-foot-item")).toHaveCount(1);
+    await expect(netFooter).not.toContainText("Devoluções:");
     expect(await kpi.locator(".kpi-card--net").evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 
     const goal = page.locator("#goalAlertBanner .goal-projection");
@@ -776,7 +776,7 @@ test.describe("Dashboard", () => {
       "333,05 de outubro de 2026 12:00,Cancelada pelo comprador,1,50.00,50.00,-50.00,Calça,SKU-C"
     ].join("\n"), "utf8") });
     await expect(page.locator("#salesImportPeriod")).toHaveValue("2026-Outubro");
-    await expect(page.locator("#salesSheetPreview")).toContainText("3 pedido(s) em Pedidos e margens");
+    await expect(page.locator("#salesSheetPreview")).toContainText("3 pedido(s) em Vendas");
     await expect(page.locator("#salesSheetPreview")).toContainText("2 ocorrência(s)");
     await page.click("#salesSheetImportButton");
     await expect.poll(() => page.evaluate(() => window.dashboard.state.db["2026-Outubro"]?.days.find(day => day.d === "03/10")?.["mercado-livre"])).toBe(100);
@@ -792,6 +792,34 @@ test.describe("Dashboard", () => {
     expect(returns.scopes.map(scope => scope.shopName)).toContain("Mercado Livre (planilha de vendas)");
     expect(returns.groups.cancelled.cases).toBe(1);
     expect(returns.groups.review.cases).toBe(1);
+  });
+
+  test("importação da TikTok pelo hub também alimenta Pedidos e margens", async ({ page, request }) => {
+    test.setTimeout(60000);
+    await page.evaluate(async () => {
+      const app = window.dashboard;
+      if (!app.state.platforms.some(platform => platform.key === "tiktok")) {
+        app.state.platforms.push({ key: "tiktok", name: "TikTok", icon: "TT", color: "#25f4ee" });
+      }
+      await app.saveNow();
+    });
+    const token = await page.evaluate(() => JSON.parse(localStorage.getItem("dashboard-vendas-session-v1"))?.serverSessionToken);
+    const headers = { Authorization: `Bearer ${token}` };
+    await page.click('#hubScreen [data-open-sales-import]');
+    await expect(page.locator("#salesSheetImportModal")).toHaveClass(/open/);
+    await page.locator("#salesSheetFileInput").setInputFiles({ name: "tiktok.csv", mimeType: "text/csv", buffer: Buffer.from([
+      "Order ID,Order Status,Quantity,Seller SKU,Product Name,SKU Subtotal After Discount,Order Amount,Order Refund Amount,Shipping Fee After Discount,Taxes,Created Time",
+      "123456,Completed,1,TT1,Camiseta,100.00,109.90,0.00,9.90,5.00,10/03/2026 2:09:26 PM"
+    ].join("\n"), "utf8") });
+    await expect(page.locator("#salesImportPeriod")).toHaveValue("2026-Outubro");
+    await expect(page.locator("#salesSheetPreview")).toContainText("1 pedido(s) em Vendas");
+    await page.click("#salesSheetImportButton");
+    await expect.poll(async () => {
+      const response = await request.get("/api/order-margins?from=2026-10-01&to=2026-10-31&platform=tiktok", { headers });
+      return response.ok() ? (await response.json()).total : -1;
+    }).toBe(1);
+    const orders = await (await request.get("/api/order-margins?from=2026-10-01&to=2026-10-31&platform=tiktok", { headers })).json();
+    expect(orders.records[0].order).toMatchObject({ id: "123456", platformKey: "tiktok", grossCents: 10000, shippingCents: 990, taxCents: 500 });
   });
 
   test("carrega outro mês sob demanda e mantém o backup completo", async ({ page }) => {

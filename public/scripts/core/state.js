@@ -155,6 +155,15 @@ function normalizeAuth(auth) {
   return { provider, username, password: String(auth.password || "") };
 }
 
+// Custos opcionais do perfil da plataforma (embalagem padrão, ads, afiliados
+// e imposto usados em Pedidos e margens): null = não configurado, para não
+// transformar custo desconhecido em zero.
+function safeNullableNonNegative(value, max = Infinity) {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.min(max, Math.max(0, number)) : null;
+}
+
 export function normalizePricingProfile(platform, profile = {}, presetMap) {
   const preset = presetMap[slugify(platform?.name)] || {};
   const isCustom = profile.sourceType === "custom";
@@ -166,6 +175,13 @@ export function normalizePricingProfile(platform, profile = {}, presetMap) {
     extraShippingCost: safeNonNegative(source.extraShippingCost),
     sellerDiscountRate: Math.min(99.9, safeNonNegative(source.sellerDiscountRate)),
     feeTiers: normalizeFeeTiers(source.feeTiers),
+    packagingDefaultCost: safeNullableNonNegative(source.packagingDefaultCost),
+    adsRate: safeNullableNonNegative(source.adsRate, 100),
+    adsFixedFee: safeNullableNonNegative(source.adsFixedFee),
+    affiliateRate: safeNullableNonNegative(source.affiliateRate, 100),
+    affiliateFixedFee: safeNullableNonNegative(source.affiliateFixedFee),
+    taxRate: safeNullableNonNegative(source.taxRate, 100),
+    marginGoalPercent: safeNullableNonNegative(source.marginGoalPercent, 100),
     sourceType: String(source.sourceType || "custom"),
     note: String(source.note || "Informe as taxas da sua conta e revise as condições antes de publicar."),
     sourceUrl: String(source.sourceUrl || ""),
@@ -189,6 +205,19 @@ function safeNonNegative(value) {
   return Number.isFinite(number) ? Math.max(0, number) : 0;
 }
 
+function normalizeCostHistory(history) {
+  if (!Array.isArray(history)) return [];
+  return history
+    .filter((entry) => entry && typeof entry === "object" && /^\d{4}-\d{2}-\d{2}$/.test(entry.effectiveFrom || ""))
+    .map((entry) => ({
+      effectiveFrom: entry.effectiveFrom,
+      productCost: safeNonNegative(entry.productCost),
+      packagingCost: safeNonNegative(entry.packagingCost)
+    }))
+    .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : 1))
+    .slice(0, 50);
+}
+
 function normalizePricing(pricing = {}, platforms, presetMap) {
   const rawProducts = Array.isArray(pricing.products) ? pricing.products : [];
   const products = rawProducts.filter((product) => product && typeof product === "object").map((product, index) => ({
@@ -197,6 +226,7 @@ function normalizePricing(pricing = {}, platforms, presetMap) {
     sku: String(product.sku || "").slice(0, 40),
     productCost: safeNonNegative(product.productCost),
     packagingCost: safeNonNegative(product.packagingCost),
+    costHistory: normalizeCostHistory(product.costHistory),
     extraCost: safeNonNegative(product.extraCost),
     shippingSubsidy: safeNonNegative(product.shippingSubsidy),
     taxRate: Math.min(100, safeNonNegative(product.taxRate)),
@@ -210,6 +240,7 @@ function normalizePricing(pricing = {}, platforms, presetMap) {
       sku: "",
       productCost: safeNonNegative(pricing.productCost),
       packagingCost: safeNonNegative(pricing.packagingCost),
+      costHistory: [],
       extraCost: safeNonNegative(pricing.extraCost),
       shippingSubsidy: safeNonNegative(pricing.shippingSubsidy),
       taxRate: Math.min(100, safeNonNegative(pricing.taxRate)),

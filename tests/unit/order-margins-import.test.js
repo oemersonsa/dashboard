@@ -44,6 +44,66 @@ describe("importação de pedidos e margens", () => {
     expect(result.packageRows).toBe(1);
   });
 
+  it("lê o formato real do ML: tarifa/frete negativos, tarifa com impostos, bônus e pacote rateado", () => {
+    // Cabeçalhos e sinais do relatório "Vendas BR" real (16/12/2026).
+    const realHeaders = ["N.º de venda", "Data de venda", "Estado", "Unidades", "Receita por produtos (BRL)",
+      "Receita por acréscimo no preço (pago pelo comprador)", "Taxa de parcelamento equivalente ao acréscimo",
+      "Tarifa de venda e impostos (BRL)", "Receita por envio (BRL)", "Tarifas de envio (BRL)",
+      "Custo de envio com base nas medidas e peso declarados", "Custo por diferenças nas medidas e no peso do pacote",
+      "Descontos e bônus", "Cancelamentos e reembolsos (BRL)", "Total (BRL)", "Pacote de diversos produtos",
+      "Venda por publicidade", "SKU", "# de anúncio", "Título do anúncio", "Variação",
+      "Preço unitário de venda do anúncio (BRL)"];
+    const row = (overrides) => {
+      const base = realHeaders.map(() => "");
+      const set = (name, value) => { base[realHeaders.indexOf(name)] = value; };
+      for (const [name, value] of Object.entries(overrides)) set(name, value);
+      return base;
+    };
+    const result = parseOrderMarginOrders(realHeaders, [
+      // Venda entregue comum + bônus de R$ 0,45 (coluna assinada positiva).
+      row({ "N.º de venda": "2001", "Data de venda": date, "Estado": "Entregue", "Unidades": 1,
+        "Receita por produtos (BRL)": 290.03, "Tarifa de venda e impostos (BRL)": -34.8,
+        "Tarifas de envio (BRL)": -24.45, "Descontos e bônus": 0.45, "Total (BRL)": 231.23,
+        "Pacote de diversos produtos": "Sim", "SKU": "VC-AZM-M", "# de anúncio": "MLB1",
+        "Título do anúncio": "Vestido Longo", "Preço unitário de venda do anúncio (BRL)": 290.03 }),
+      // Acrescimo do comprador e taxa de parcelamento se anulam; ambos entram
+      // (receita e tarifa), sem efeito líquido.
+      row({ "N.º de venda": "2002", "Data de venda": "29 de setembro de 2026 21:00 hs.", "Estado": "Entregue", "Unidades": 1,
+        "Receita por produtos (BRL)": 100, "Receita por acréscimo no preço (pago pelo comprador)": 10,
+        "Taxa de parcelamento equivalente ao acréscimo": -10, "Tarifa de venda e impostos (BRL)": -15,
+        "Tarifas de envio (BRL)": -5, "Total (BRL)": 90,
+        "Pacote de diversos produtos": "Não", "SKU": "VC-ROY-P", "Título do anúncio": "Vestido Royal",
+        "Preço unitário de venda do anúncio (BRL)": 100 }),
+      // Resumo de pacote no mesmo horário dos itens, sem receita/tarifa/frete.
+      row({ "N.º de venda": "PKG", "Data de venda": "28 de setembro de 2026 10:00 hs.", "Estado": "Pacote de 2 produtos",
+        "Receita por produtos (BRL)": 340.94, "Tarifa de venda e impostos (BRL)": -44.47,
+        "Tarifas de envio (BRL)": -32.6, "Total (BRL)": 264.32 }),
+      row({ "N.º de venda": "2003", "Data de venda": "28 de setembro de 2026 10:00 hs.", "Estado": "Entregue", "Unidades": 1,
+        "Pacote de diversos produtos": "Sim", "SKU": "A-1", "Título do anúncio": "Item A",
+        "Preço unitário de venda do anúncio (BRL)": 170.47 }),
+      row({ "N.º de venda": "2004", "Data de venda": "28 de setembro de 2026 10:00 hs.", "Estado": "Entregue", "Unidades": 1,
+        "Pacote de diversos produtos": "Sim", "SKU": "B-1", "Título do anúncio": "Item B",
+        "Preço unitário de venda do anúncio (BRL)": 170.47 }),
+      // Devolução em andamento: estado financeiro aguardando apuração.
+      row({ "N.º de venda": "2005", "Data de venda": "27 de setembro de 2026 09:00 hs.", "Estado": "Devolução a caminho", "Unidades": 1,
+        "Receita por produtos (BRL)": 50, "Tarifa de venda e impostos (BRL)": -7.5,
+        "Tarifas de envio (BRL)": -5, "Pacote de diversos produtos": "Não", "SKU": "C-1",
+        "Título do anúncio": "Item C", "Preço unitário de venda do anúncio (BRL)": 50 })
+    ], 7);
+    const byId = id => result.orders.find(order => order.id === id);
+    expect(byId("2001")).toMatchObject({ grossCents: 29003, saleFeeCents: 3480, shippingCents: 2445,
+      taxIncludedInFee: true, taxCents: null, marketplaceCreditCents: 45, marketplaceTotalCents: 23123, returnState: "none" });
+    expect(byId("2001").items[0]).toMatchObject({ sku: "VC-AZM-M", listingId: "MLB1" });
+    expect(byId("2002")).toMatchObject({ grossCents: 11000, saleFeeCents: 2500, shippingCents: 500, taxIncludedInFee: true });
+    expect(byId("PKG")).toBeUndefined();
+    expect(byId("2003").grossCents + byId("2004").grossCents).toBe(34094);
+    expect(byId("2003").saleFeeCents + byId("2004").saleFeeCents).toBe(4447);
+    expect(byId("2003").shippingCents + byId("2004").shippingCents).toBe(3260);
+    expect(byId("2003").taxIncludedInFee).toBe(true);
+    expect(byId("2005").returnState).toBe("in_progress");
+    expect(result.packageRows).toBe(1);
+  });
+
   it("rejeita um arquivo sem as colunas necessárias", () => {
     expect(() => parseOrderMarginSheet([{ name: "Planilha1", rows: [["Data", "Total"], ["30/09/2026", 10]] }]))
       .toThrow("exportação de vendas do Mercado Livre");

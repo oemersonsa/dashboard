@@ -1,35 +1,73 @@
 import { apiRequest } from "../../core/api.js";
-import { state } from "../../core/state.js";
+import { state, saveState, normalizePricingProfile } from "../../core/state.js";
+import { MARKETPLACE_PRICING_PRESETS } from "../../core/constants.js";
 import { parseMoney } from "../../core/format.js";
+import { platformMatchesMarketplace } from "../sales/sales-sheet.calc.js";
 import { toastSuccess, toastError } from "../../ui/toast.js";
 
 const BASE = "/api/order-margins";
 const fields = {
   productCostCents: "Custo total dos produtos", packagingCents: "Embalagem", taxCents: "Impostos",
   otherCents: "Outros custos", feeOverrideCents: "Tarifa do pedido — ajuste opcional",
-  shippingOverrideCents: "Frete — ajuste opcional", productRefundCents: "Reembolso dos produtos"
+  shippingOverrideCents: "Frete — ajuste opcional", adsCents: "Ads — ajuste opcional",
+  affiliateCents: "Programa de afiliados — ajuste opcional", productRefundCents: "Reembolso dos produtos"
 };
 const missingLabels = { productCostCents: "produto", packagingCents: "embalagem", taxCents: "impostos", otherCents: "outros custos",
-  feeCents: "tarifa", shippingCents: "frete", productRefundCents: "reembolso dos produtos", review: "conferência dos custos" };
-const sourceLabels = { manual: "Informado por você", billing: "Planilha", order: "Planilha", shipment: "Planilha", allocated: "Planilha", sku: "Cadastro por SKU" };
+  feeCents: "tarifa", shippingCents: "frete", adsCents: "ads", affiliateCents: "afiliados", productRefundCents: "reembolso dos produtos",
+  review: "conferência dos custos", returnInProgress: "devolução em andamento (aguardando o desfecho)", charges: "despesas selecionadas" };
+const sourceLabels = { manual: "Informado por você", billing: "Planilha", order: "Planilha", shipment: "Planilha", allocated: "Planilha",
+  sku: "Cadastro do produto", platform: "Estimativa da plataforma", none: "Sem custo", "included-in-fee": "Inclusos na tarifa da planilha" };
 const statusLabels = { paid: "Pago", cancelled: "Cancelado" };
+const marketplaceLabels = { "mercado livre": "Mercado Livre", shein: "Shein", tiktok: "TikTok", nuvemshop: "Nuvemshop", magalu: "Magalu", shopee: "Shopee" };
 const errors = {
   om_invalid_order: "A planilha gerou pedidos com campos inválidos. Confira o arquivo e tente novamente.",
   om_empty_import: "Nenhum pedido válido foi encontrado para importar.",
   om_invalid_date_range: "Escolha um intervalo válido de até 367 dias.",
   om_invalid_filters: "Confira os filtros informados.",
   om_range_too_large: "Há muitos pedidos neste intervalo. Reduza o período ou use a busca.",
-  om_invalid_costs: "Confira os custos: use valores positivos ou zero. Campos vazios ficam pendentes ou usam o valor da planilha/SKU.",
+  om_invalid_costs: "Confira os custos: use valores positivos ou zero. Campos vazios ficam pendentes ou usam o valor da planilha, da plataforma ou do produto.",
   om_cost_conflict: "Os custos deste pedido mudaram em outra sessão. Descarte o rascunho e abra o pedido novamente antes de salvar.",
-  om_order_not_found: "Pedido não encontrado. Importe a planilha novamente.",
+  om_order_not_found: "Pedido não encontrado no servidor. Ele pode ter sido excluído ou a importação não foi concluída. Reimporte a planilha e tente novamente.",
+  not_found: "O servidor não encontrou este pedido (404). Verifique se o sistema está atualizado, reimporte a planilha e tente novamente.",
+  unauthorized: "Sessão expirada. Entre novamente na conta e tente novamente.",
   too_many_requests: "Limite de consultas atingido. Aguarde um minuto e tente novamente."
 };
-let owner = "", busy = false, bound = false, offset = 0, next = null, selected = null, dirty = false;
+// Traduz o motivo real da falha (código do servidor, status HTTP ou erro de
+// rede) em mensagem legível, em vez de um genérico "tente novamente".
+function formatError(error) {
+  const code = String(error?.message || "");
+  if (errors[code]) return errors[code];
+  const failed = code.match(/^backend_request_failed_(\d+)$/);
+  if (failed) {
+    const statusCode = failed[1];
+    if (statusCode === "404") return "O servidor não encontrou o pedido (404). Ele pode ter sido excluído ou a importação não foi concluída. Reimporte a planilha e tente novamente.";
+    if (statusCode === "401") return errors.unauthorized;
+    if (statusCode === "413") return "A requisição é grande demais para o servidor (413). Importe um período menor por vez.";
+    if (statusCode === "429") return errors.too_many_requests;
+    if (Number(statusCode) >= 500) return `Erro interno do servidor (${statusCode}). Tente novamente em instantes; se repetir, avise o suporte.`;
+    return `A requisição falhou no servidor (${statusCode}). Tente novamente.`;
+  }
+  if (!error?.status && /fetch|network|load failed/i.test(code)) {
+    return `Sem conexão com o servidor. Verifique sua internet e tente novamente.${code && code !== "Failed to fetch" ? ` (detalhe: ${code})` : ""}`;
+  }
+  if (code && code.length <= 90) return `Não foi possível concluir a operação (${code}). Tente novamente.`;
+  return "Não foi possível concluir a operação. Tente novamente.";
+}
+let owner = "", busy = false, bound = false, offset = 0, next = null, selected = null, dirty = false, productsExpanded = true;
+let pendingImports = [];
 
 const el = id => document.getElementById(id);
 const money = value => value === null || value === undefined ? "Pendente" : (value / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const percent = value => value === null ? "—" : `${value.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 const dateText = value => new Date(value).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+const platformByKey = key => (state.platforms || []).find(platform => platform.key === key);
+function platformLabelOf(order) {
+  return order?.shopName || platformByKey(order?.platformKey)?.name || marketplaceLabels[order?.platformKey] || order?.platformKey || "Mercado Livre";
+}
+function orderPath(order) {
+  const key = encodeURIComponent(order?.platformKey || "mercado-livre");
+  return `${BASE}/${key}/${encodeURIComponent(order?.id || "")}`;
+}
 function status(text) { el("orderMarginNotice").textContent = text; }
 function controls() {
   el("dashboard-panel-orders").setAttribute("aria-busy", String(busy));
@@ -44,13 +82,18 @@ async function run(action) {
   const requestedOwner = owner;
   busy = true; controls();
   try { await action(requestedOwner); }
-  catch (error) { if (state.auth?.username === requestedOwner) { const text = errors[error.message] || "Não foi possível concluir a operação. Tente novamente."; status(text); toastError(text); } }
+  catch (error) { if (state.auth?.username === requestedOwner) { const text = formatError(error); status(text); toastError(text); } }
   finally { busy = false; controls(); if (requestedOwner !== owner) void run(load); }
 }
 function active(user) { return user === owner && user === state.auth?.username; }
+async function flushState() {
+  try { await window.dashboard?.saveNow?.(); } catch { /* o sync em segundo plano continua tentando */ }
+}
 function input() {
   return { from: el("orderMarginFrom").value, to: el("orderMarginTo").value,
-    q: el("orderMarginQuery").value.trim(), status: el("orderMarginStatus").value, margin: el("orderMarginFilter").value };
+    q: el("orderMarginQuery").value.trim(), status: el("orderMarginStatus").value, margin: el("orderMarginFilter").value,
+    sort: el("orderMarginSort")?.value || "date",
+    platform: el("orderMarginPlatform")?.value || "all" };
 }
 function cell(row, text, className = "") { const td = document.createElement("td"); td.textContent = text; td.className = className; row.append(td); return td; }
 function summaryCard(label, value, sub) {
@@ -67,72 +110,122 @@ async function load(user) {
   next = data.nextOffset;
   const s = data.summary;
   el("orderMarginKpis").replaceChildren(
-    summaryCard("Vendas com cálculo", money(s.salesCents), `${s.calculated} pedidos com custos conferidos`),
-    summaryCard("Resultado dos pedidos", money(s.profitCents), "Depois dos custos e reembolsos informados"),
-    summaryCard("Margem sobre vendas", percent(s.marginPercent), "Resultado ÷ vendas dos pedidos com cálculo"),
-    summaryCard("Precisam de atenção", String(s.pending), "Pedidos pagos com custos pendentes")
+    summaryCard("Receita líquida apurada", money(s.netSalesCents ?? s.salesCents), `${s.calculated} pedidos com custos conferidos · bruta ${money(s.salesCents)}`),
+    summaryCard("Lucro de contribuição", money(s.profitCents), "Depois de tarifa, frete, produto, embalagem, impostos, ads, afiliados e reembolsos"),
+    summaryCard("Margem média", percent(s.marginPercent), "Lucro ÷ receita líquida dos pedidos apurados"),
+    summaryCard("Pedidos com prejuízo", String(s.lossCount ?? 0), "Apurados com resultado negativo"),
+    summaryCard("Abaixo da meta", String(s.belowGoalCount ?? 0), "Apurados com margem abaixo da meta da plataforma"),
+    summaryCard("Aguardando apuração", String(s.pending), "Pedidos pagos com custos ou devolução pendentes")
   );
   const body = el("orderMarginRows"); body.replaceChildren();
   for (const item of data.records) {
     const { order: o, calculation: c } = item;
     const row = document.createElement("tr");
-    const first = cell(row, `${o.id}\n${dateText(o.dateCreated)} · ${o.statusText || statusLabels[o.status] || o.status}`);
+    const first = cell(row, `${o.id}\n${platformLabelOf(o)}\n${dateText(o.dateCreated)} · ${o.statusText || statusLabels[o.status] || o.status}`);
     first.className = "order-reference";
     cell(row, o.items.map(p => `${p.quantity} × ${p.title}${p.sku ? ` · ${p.sku}` : ""}`).join("\n"), "order-products");
     cell(row, money(o.grossCents), "order-number");
-    cell(row, money(c.costs.feeCents), "order-number"); cell(row, money(c.costs.shippingCents), "order-number"); cell(row, money(c.costs.productCostCents), "order-number");
+    cell(row, money(c.netRevenueCents), "order-number");
+    cell(row, money(c.costs.feeCents), "order-number"); cell(row, money(c.costs.shippingCents), "order-number");
+    cell(row, money(c.costs.productCostCents), "order-number"); cell(row, money(c.costs.packagingCents), "order-number");
+    cell(row, money(c.costs.taxCents), "order-number");
     cell(row, money(c.profitCents), `order-number${c.profitCents < 0 ? " margin-negative" : ""}`); cell(row, percent(c.marginPercent), "order-number");
-    const stateCell = cell(row, !c.eligible ? "Fora do cálculo" : !c.ready ? "Custos pendentes" : "Conferido");
+    const stateText = !c.eligible ? "Fora do cálculo" : !c.ready
+      ? (o.returnState === "in_progress" ? "Aguardando apuração — devolução em andamento" : "Aguardando apuração")
+      : c.profitCents < 0 ? "Prejuízo" : c.belowGoal ? "Apurado · abaixo da meta" : "Apurado";
+    const stateCell = cell(row, stateText);
     stateCell.className = !c.ready ? "margin-pending" : "";
     const action = document.createElement("button"); action.className = "btn btn-secondary"; action.type = "button"; action.textContent = "Analisar";
     action.setAttribute("aria-label", `Analisar pedido ${o.id}`);
     action.addEventListener("click", () => void run(async user => {
       if (dirty) { status("Salve ou descarte as alterações do pedido aberto antes de analisar outro."); return; }
-      const details = await apiRequest(`${BASE}/${encodeURIComponent(o.id)}`);
+      let details;
+      try { details = await apiRequest(orderPath(o)); }
+      catch (error) {
+        if (active(user)) showDetailError(o, formatError(error));
+        return;
+      }
       if (!active(user)) return;
       renderDetail(details);
       el("orderMarginDetail").scrollIntoView({ behavior: "smooth", block: "start" });
     }));
     const td = document.createElement("td"); td.append(action); row.append(td); body.append(row);
   }
-  if (!data.records.length) { const row = document.createElement("tr"); cell(row, "Nenhum pedido encontrado. Importe a planilha ou ajuste os filtros.").colSpan = 10; body.append(row); }
+  if (!data.records.length) { const row = document.createElement("tr"); cell(row, "Nenhum pedido encontrado. Importe a planilha ou ajuste os filtros.").colSpan = 13; body.append(row); }
   el("orderMarginPage").textContent = `${data.total} pedidos · página ${offset / 50 + 1}`;
   status(data.importedAt ? `Planilha importada em ${new Date(data.importedAt).toLocaleString("pt-BR")}. Os indicadores consideram todos os pedidos do filtro com custos preenchidos e conferidos.`
-    : "Importe a exportação de vendas do Mercado Livre para analisar os pedidos.");
+    : "Importe a planilha de vendas de um marketplace para analisar os pedidos.");
 }
 function fieldHelp(field, data) {
   const c = data.calculation;
-  const fallbacks = { productCostCents: [c.catalog.productCostCents, "Custo atual do cadastro por SKU"], packagingCents: [c.catalog.packagingCents, "Embalagem atual do cadastro por SKU"],
-    feeOverrideCents: [data.order.saleFeeCents, "Tarifa informada na planilha"], shippingOverrideCents: [data.order.shippingCents, "Frete informado na planilha"],
+  const platformFallback = (costField, source) => c.sources[source] === "platform" ? c.costs[costField] : null;
+  const fallbacks = {
+    productCostCents: [c.catalog.productCostCents, "Custo atual do cadastro do produto (SKU, modelo ou título)"],
+    packagingCents: [c.catalog.packagingCents ?? platformFallback("packagingCents", "packaging"), c.catalog.packagingCents !== null && c.catalog.packagingCents !== undefined ? "Embalagem atual do cadastro do produto (SKU, modelo ou título)" : "Embalagem padrão da plataforma"],
+    taxCents: [data.order.taxCents ?? platformFallback("taxCents", "tax"), data.order.taxCents !== null && data.order.taxCents !== undefined ? "Imposto informado na planilha" : "Imposto padrão da plataforma (% sobre a venda)"],
+    feeOverrideCents: [data.order.saleFeeCents ?? platformFallback("feeCents", "fee"), data.order.saleFeeCents !== null && data.order.saleFeeCents !== undefined ? "Tarifa informada na planilha" : "Tarifa padrão da plataforma (comissão + taxa + fixa)"],
+    shippingOverrideCents: [data.order.shippingCents ?? platformFallback("shippingCents", "shipping"), data.order.shippingCents !== null && data.order.shippingCents !== undefined ? "Frete informado na planilha" : "Frete padrão da plataforma"],
+    adsCents: [platformFallback("adsCents", "ads"), "Ads padrão da plataforma (% sobre a venda + fixo)"],
+    affiliateCents: [platformFallback("affiliateCents", "affiliate"), "Afiliados padrão da plataforma (% sobre a venda + fixo)"],
     productRefundCents: [data.order.refundsKnown && data.order.refundedCents === 0 ? 0 : null, "Reembolso dos produtos"] };
+  if (field === "taxCents" && data.order.taxIncludedInFee) {
+    return "A tarifa desta planilha já inclui os impostos (ex.: tarifa de venda e impostos do Mercado Livre): o imposto não é somado de novo. Informe um valor só se houver imposto separado não incluído na tarifa.";
+  }
   if (field === "productRefundCents" && data.order.refundedCents > 0) {
     return `A planilha informa ${money(data.order.refundedCents)} em cancelamentos/reembolsos, que podem incluir frete. Informe abaixo apenas a parcela dos produtos.`;
   }
   const fallback = fallbacks[field];
   if (!fallback) return "Informe o valor total deste pedido; use 0 se não houver custo.";
   return fallback[0] !== null && fallback[0] !== undefined ? `${fallback[1]}: ${money(fallback[0])}. Vazio usa esse valor.`
-    : "Sem valor na planilha. Informe o total deste pedido; use 0 se não houver custo.";
+    : "Sem valor na planilha nem padrão na plataforma. Informe o total deste pedido; use 0 se não houver custo.";
+}
+function showDetailError(order, reason) {
+  selected = null; dirty = false;
+  el("orderMarginDetail").hidden = false;
+  el("orderMarginDetailTitle").textContent = `Pedido ${order.id}`;
+  el("orderMarginDetailSub").textContent = `${platformLabelOf(order)} · ${dateText(order.dateCreated)} · ${order.statusText || statusLabels[order.status] || order.status}`;
+  el("orderMarginResult").textContent = "Não foi possível abrir o pedido";
+  el("orderMarginMissing").textContent = reason;
+  el("orderMarginBreakdown").replaceChildren();
+  el("orderMarginCostFields").replaceChildren();
+  el("orderMarginSourceNote").textContent = `Motivo: ${reason}`;
+  el("orderMarginDirty").hidden = true;
+  status(reason);
+  controls();
+  el("orderMarginDetail").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 function renderDetail(data) {
   selected = data; dirty = false;
   const { order: o, calculation: c, settings: s } = data;
   el("orderMarginDetail").hidden = false;
   el("orderMarginDetailTitle").textContent = `Pedido ${o.id}`;
-  el("orderMarginDetailSub").textContent = `${dateText(o.dateCreated)} · ${o.statusText || statusLabels[o.status] || o.status} · ${o.items.map(item => `${item.quantity} × ${item.title}`).join("; ")}`;
-  el("orderMarginResult").textContent = c.ready ? `${money(c.profitCents)} · margem ${percent(c.marginPercent)}` : "Margem pendente";
-  el("orderMarginMissing").textContent = !c.eligible ? "O cálculo considera somente pedidos pagos em BRL." : c.missing.length
-    ? `Falta conferir: ${c.missing.map(field => missingLabels[field] || field).join(", ")}.` : "Cálculo baseado nos custos conferidos. Despesas fixas só entram se você as incluir em outros custos.";
+  el("orderMarginDetailSub").textContent = `${platformLabelOf(o)} · ${dateText(o.dateCreated)} · ${o.statusText || statusLabels[o.status] || o.status} · ${o.items.map(item => `${item.quantity} × ${item.title}`).join("; ")}`;
+  el("orderMarginResult").textContent = c.ready ? `Lucro de contribuição ${money(c.profitCents)} · margem ${percent(c.marginPercent)} sobre a receita líquida` : "Aguardando apuração";
+  el("orderMarginMissing").textContent = !c.eligible ? "Pedido cancelado ou fora do BRL: não entra como venda válida nem no lucro." : c.missing.length
+    ? `Falta conferir: ${c.missing.map(field => missingLabels[field] || field).join(", ")}. Sem esses dados o pedido fica aguardando apuração — nenhum custo é inventado.` : "Apurado com os custos conferidos. Lucro de contribuição não é lucro líquido (não inclui despesas fixas não lançadas aqui).";
+  const productSource = `${sourceLabels[c.sources.product] || ""}${c.catalog?.effectiveFrom ? ` · custo vigente desde ${dateText(`${c.catalog.effectiveFrom}T12:00:00-03:00`)}` : ""}`;
   const breakdown = [
-    ["Venda de produtos", money(o.grossCents)], ["Tarifa", `${money(c.costs.feeCents)} · ${sourceLabels[c.sources.fee] || ""}`],
-    ["Frete do vendedor", `${money(c.costs.shippingCents)} · ${sourceLabels[c.sources.shipping] || ""}`],
-    ["Produtos", `${money(c.costs.productCostCents)} · ${sourceLabels[c.sources.product] || ""}`], ["Embalagem", money(c.costs.packagingCents)],
-    ["Impostos", money(c.costs.taxCents)], ["Outros custos", money(c.costs.otherCents)], ["Reembolso dos produtos", money(c.costs.productRefundCents)]
+    ["Receita bruta da venda", money(o.grossCents)],
+    ["Descontos do vendedor (−)", `${money(c.sellerDiscountCents)} · ${sourceLabels[c.sources.discount] || ""}`],
+    ["Reembolso de produtos (−)", money(c.costs.productRefundCents)],
+    ["Receita líquida de venda", money(c.netRevenueCents)],
+    ["Tarifa/comissão (−)", `${money(c.costs.feeCents)} · ${sourceLabels[c.sources.fee] || ""}`],
+    ["Frete pago pelo vendedor (−)", `${money(c.costs.shippingCents)} · ${sourceLabels[c.sources.shipping] || ""}`],
+    ["Custo dos produtos (−)", `${money(c.costs.productCostCents)} · ${productSource}`],
+    ["Embalagem (−)", `${money(c.costs.packagingCents)} · ${sourceLabels[c.sources.packaging] || ""}`],
+    ["Impostos (−)", `${money(c.costs.taxCents)} · ${sourceLabels[c.sources.tax] || ""}`],
+    ["Publicidade atribuída (−)", `${money(c.costs.adsCents)} · ${sourceLabels[c.sources.ads] || ""}`],
+    ["Comissão de afiliados (−)", `${money(c.costs.affiliateCents)} · ${sourceLabels[c.sources.affiliate] || ""}`],
+    ["Outras despesas (−)", money(c.costs.otherCents)],
+    ["Créditos/bônus e receita de envio (+)", `${money(c.creditCents)} · ${sourceLabels[c.sources.credit] || ""}`],
+    ["Lucro de contribuição", money(c.profitCents)],
+    ["Margem sobre a receita líquida", percent(c.marginPercent)]
   ];
   const dl = el("orderMarginBreakdown"); dl.replaceChildren();
   for (const [label, value] of breakdown) { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = label; dd.textContent = value; dl.append(dt, dd); }
   el("orderMarginSourceNote").textContent = [
-    o.source ? `Importado da planilha ${o.source}.` : "Importado de planilha.",
-    "A tarifa e o frete não fazem parte da exportação de vendas: informe-os nos campos abaixo quando a planilha não os trouxer.",
+    `${platformLabelOf(o)}${o.source ? ` · Importado da planilha ${o.source}` : ""}.`,
+    "Tarifa, frete e impostos vêm da planilha quando ela os traz; o que faltar usa os custos padrão da plataforma ou o ajuste manual abaixo.",
     o.refundedCents > 0 ? `A planilha informa ${money(o.refundedCents)} em reembolsos, que podem incluir frete. Confirme abaixo apenas a parcela referente aos produtos.` : ""
   ].filter(Boolean).join(" ");
   const container = el("orderMarginCostFields"); container.replaceChildren();
@@ -143,6 +236,30 @@ function renderDetail(data) {
     input.id = `orderCost-${field}`; input.value = s[field] === null || s[field] === undefined ? "" : (s[field] / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const help = document.createElement("small"); help.className = "card-sub"; help.id = `${input.id}-help`; help.textContent = fieldHelp(field, data); input.setAttribute("aria-describedby", help.id);
     wrapper.append(caption, input, help); container.append(wrapper);
+  }
+  const links = el("orderMarginItemLinks");
+  if (links) {
+    links.replaceChildren();
+    const associations = s.itemAssociations || {};
+    (o.items || []).forEach((item, index) => {
+      const wrapper = document.createElement("label"); wrapper.className = "fg";
+      const caption = document.createElement("span"); caption.className = "flabel";
+      caption.textContent = `Produto do item ${index + 1}: ${item.quantity} × ${item.title}${item.sku ? ` · ${item.sku}` : ""}`;
+      const select = document.createElement("select");
+      select.className = "finput"; select.id = `orderItemProduct-${index}`; select.dataset.itemIndex = String(index);
+      const automatic = document.createElement("option");
+      automatic.value = ""; automatic.textContent = "Automático (SKU/modelo/título)";
+      select.append(automatic);
+      for (const product of state.pricing.products || []) {
+        const option = document.createElement("option");
+        option.value = product.id;
+        option.textContent = `${product.name}${product.sku ? ` · ${product.sku}` : ""} · ${money(Math.round((product.productCost || 0) * 100))}/un`;
+        if (associations[String(index)] === product.id) option.selected = true;
+        select.append(option);
+      }
+      wrapper.append(caption, select);
+      links.append(wrapper);
+    });
   }
   el("orderMarginReviewed").checked = Boolean(s.reviewed); el("orderMarginNote").value = s.note || "";
   el("orderMarginDirty").hidden = true;
@@ -158,30 +275,306 @@ function readCosts() {
   }
   costs.note = el("orderMarginNote").value.trim(); costs.reviewed = el("orderMarginReviewed").checked;
   costs.includedChargeIds = [];
+  costs.itemAssociations = {};
+  document.querySelectorAll("[data-item-index]").forEach(select => {
+    if (select.value) costs.itemAssociations[select.dataset.itemIndex] = select.value;
+  });
   return costs;
 }
+
+/* ─── Plataformas: filtro da lista, destino da importação e perfil de custos ─── */
+function fillPlatformSelect(select, { includeAll = false, onlyActive = false } = {}) {
+  if (!select) return;
+  const current = select.value;
+  select.replaceChildren();
+  if (includeAll) {
+    const option = document.createElement("option");
+    option.value = "all"; option.textContent = "Todas as plataformas";
+    select.append(option);
+  }
+  for (const platform of state.platforms || []) {
+    if (onlyActive && platform.archived) continue;
+    const option = document.createElement("option");
+    option.value = platform.key;
+    option.textContent = platform.archived ? `${platform.name} (arquivada)` : platform.name;
+    select.append(option);
+  }
+  if ([...select.options].some(option => option.value === current)) select.value = current;
+  select.disabled = busy || !select.options.length;
+}
+function refreshPlatformSelects() {
+  fillPlatformSelect(el("orderMarginPlatform"), { includeAll: true });
+  fillPlatformSelect(el("orderMarginImportPlatform"), { onlyActive: true });
+  fillPlatformSelect(el("orderMarginProfilePlatform"), { onlyActive: true });
+  updateClearLabel();
+}
+function updateClearLabel() {
+  const button = el("orderMarginClear");
+  if (!button) return;
+  const filter = el("orderMarginPlatform")?.value || "all";
+  button.textContent = filter === "all" ? "Excluir pedidos" : "Excluir desta plataforma";
+}
+function profileFor(platformKey) {
+  const platform = platformByKey(platformKey);
+  if (!platform) return null;
+  state.pricing.profiles ||= {};
+  return state.pricing.profiles[platformKey] ||= normalizePricingProfile(platform, {}, MARKETPLACE_PRICING_PRESETS);
+}
+const formatDecimal = value => value === null || value === undefined ? "" : Number(value).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function renderProfileForm() {
+  const select = el("orderMarginProfilePlatform");
+  if (!select) return;
+  const profile = profileFor(select.value);
+  const setValue = (id, value) => { const input = el(id); if (input) input.value = formatDecimal(value); };
+  setValue("orderProfileCommission", profile?.commissionRate);
+  setValue("orderProfileTransaction", profile?.transactionRate);
+  setValue("orderProfileFixedFee", profile?.fixedFee);
+  setValue("orderProfileExtraShipping", profile?.extraShippingCost);
+  setValue("orderProfilePackaging", profile?.packagingDefaultCost);
+  setValue("orderProfileTaxRate", profile?.taxRate);
+  setValue("orderProfileGoal", profile?.marginGoalPercent);
+  setValue("orderProfileAdsRate", profile?.adsRate);
+  setValue("orderProfileAdsFixed", profile?.adsFixedFee);
+  setValue("orderProfileAffiliateRate", profile?.affiliateRate);
+  setValue("orderProfileAffiliateFixed", profile?.affiliateFixedFee);
+}
+// null quando vazio (não configurado); NaN sinaliza valor inválido quando
+// allowBlankNull é false quem decide é o chamador.
+function readProfileValue(id, { nullable = false, rate = false } = {}) {
+  const raw = el(id)?.value.trim() || "";
+  if (!raw) return nullable ? null : 0;
+  const parsed = parseMoney(raw);
+  if (!Number.isFinite(parsed) || parsed < 0 || (rate && parsed > 100)) throw new Error("om_invalid_costs");
+  return parsed;
+}
+function saveProfileForm() {
+  const key = el("orderMarginProfilePlatform")?.value;
+  const platform = platformByKey(key);
+  if (!platform) { status("Cadastre uma plataforma antes de configurar os custos padrão."); return false; }
+  const profile = profileFor(key);
+  const values = {
+    commissionRate: readProfileValue("orderProfileCommission", { rate: true }),
+    transactionRate: readProfileValue("orderProfileTransaction", { rate: true }),
+    fixedFee: readProfileValue("orderProfileFixedFee"),
+    extraShippingCost: readProfileValue("orderProfileExtraShipping"),
+    packagingDefaultCost: readProfileValue("orderProfilePackaging", { nullable: true }),
+    taxRate: readProfileValue("orderProfileTaxRate", { nullable: true, rate: true }),
+    marginGoalPercent: readProfileValue("orderProfileGoal", { nullable: true, rate: true }),
+    adsRate: readProfileValue("orderProfileAdsRate", { nullable: true, rate: true }),
+    adsFixedFee: readProfileValue("orderProfileAdsFixed", { nullable: true }),
+    affiliateRate: readProfileValue("orderProfileAffiliateRate", { nullable: true, rate: true }),
+    affiliateFixedFee: readProfileValue("orderProfileAffiliateFixed", { nullable: true })
+  };
+  Object.assign(profile, values, { sourceType: "custom", lastReviewedAt: "" });
+  state.pricing.profiles[key] = profile;
+  saveState();
+  return platform;
+}
+
+/* ─── Cadastro simples de produtos (reaproveita state.pricing.products) ─── */
+function mirrorActiveProduct() {
+  const products = state.pricing.products || [];
+  if (!products.some(product => product.id === state.pricing.activeProductId)) {
+    state.pricing.activeProductId = products[0]?.id || "";
+  }
+  const activeProduct = products.find(product => product.id === state.pricing.activeProductId);
+  if (!activeProduct) return;
+  for (const field of ["productCost", "packagingCost", "extraCost", "shippingSubsidy", "taxRate", "returnReserveRate", "manualPrice"]) {
+    state.pricing[field] = activeProduct[field] ?? 0;
+  }
+}
+function resetProductForm() {
+  el("orderProductId").value = "";
+  el("orderProductName").value = "";
+  el("orderProductSku").value = "";
+  el("orderProductCost").value = "";
+  el("orderProductPackaging").value = "";
+}
+function productsExpandedKey() { return `order-margins-products-expanded:${state.auth?.username || ""}`; }
+function loadProductsExpanded() {
+  try { return localStorage.getItem(productsExpandedKey()) !== "0"; } catch { return true; }
+}
+function updateProductsToggle() {
+  const toggle = el("orderProductsToggle");
+  if (!toggle) return;
+  const count = (state.pricing.products || []).length;
+  toggle.setAttribute("aria-expanded", String(productsExpanded));
+  toggle.textContent = productsExpanded ? `Encolher lista (${count}) ▴` : `Expandir lista (${count}) ▾`;
+}
+function setProductsExpanded(expanded, { save = true } = {}) {
+  productsExpanded = expanded;
+  const list = el("orderProductList");
+  if (list) list.hidden = !expanded;
+  updateProductsToggle();
+  if (save) {
+    try { localStorage.setItem(productsExpandedKey(), expanded ? "1" : "0"); } catch { /* preferência só em memória */ }
+  }
+}
+function renderProducts() {
+  const container = el("orderProductList");
+  if (!container) return;
+  container.replaceChildren();
+  const products = state.pricing.products || [];
+  updateProductsToggle();
+  if (!products.length) {
+    const empty = document.createElement("p");
+    empty.className = "card-sub";
+    empty.textContent = "Nenhum produto cadastrado ainda.";
+    container.append(empty);
+    return;
+  }
+  for (const product of products) {
+    const row = document.createElement("div"); row.className = "order-product-row";
+    const info = document.createElement("div");
+    const name = document.createElement("strong"); name.textContent = product.name;
+    const detail = document.createElement("small");
+    const history = Array.isArray(product.costHistory) ? product.costHistory : [];
+    const latest = history.length ? history[history.length - 1] : null;
+    detail.textContent = `${product.sku ? `SKU ${product.sku} · ` : ""}Produto ${money(Math.round((product.productCost || 0) * 100))}/un · Embalagem ${money(Math.round((product.packagingCost || 0) * 100))}/un${latest && latest.effectiveFrom > "1970-01-01" ? ` · custo atual desde ${dateText(`${latest.effectiveFrom}T12:00:00-03:00`)} (pedidos antigos mantêm o custo da época)` : ""}`;
+    info.append(name, detail);
+    const actions = document.createElement("div"); actions.className = "order-margin-actions order-product-actions";
+    const edit = document.createElement("button");
+    edit.type = "button"; edit.className = "btn btn-secondary"; edit.textContent = "Editar";
+    edit.dataset.productAction = "edit"; edit.dataset.productId = product.id;
+    const remove = document.createElement("button");
+    remove.type = "button"; remove.className = "btn btn-secondary"; remove.textContent = "Excluir";
+    remove.dataset.productAction = "remove"; remove.dataset.productId = product.id;
+    actions.append(edit, remove);
+    row.append(info, actions);
+    container.append(row);
+  }
+}
+function readProductForm() {
+  const name = el("orderProductName").value.trim().slice(0, 80);
+  const sku = el("orderProductSku").value.trim().slice(0, 40);
+  const costRaw = el("orderProductCost").value.trim();
+  const packagingRaw = el("orderProductPackaging").value.trim();
+  const productCost = costRaw ? parseMoney(costRaw) : 0;
+  const packagingCost = packagingRaw ? parseMoney(packagingRaw) : 0;
+  return { id: el("orderProductId").value, name, sku, productCost, packagingCost };
+}
+
 function mount() {
   el("dashboard-panel-orders").innerHTML = `
-    <section class="card order-margin-intro"><div><span class="order-margin-eyebrow">PLANILHA · RESULTADO POR PEDIDO</span><h2>Saiba quanto sobra de cada venda</h2><p class="card-sub">Importe a exportação de vendas do Mercado Livre. Venda menos tarifa, frete, produto, embalagem, impostos e demais custos. Margem = resultado ÷ valor da venda.</p></div><div class="order-margin-actions"><input type="file" id="orderMarginFile" accept=".xlsx,.xls,.csv" hidden><button class="btn btn-primary" id="orderMarginImport" type="button">Importar planilha</button><button class="btn btn-secondary" id="orderMarginClear" type="button">Excluir pedidos</button></div></section>
+    <section class="card order-margin-intro"><div><span class="order-margin-eyebrow">CENTRAL DE IMPORTAÇÃO · LUCRO POR PEDIDO</span><h2>Quanto cada pedido gerou de lucro ou prejuízo</h2><p class="card-sub">Importe a exportação de vendas do Mercado Livre ou o relatório de pedidos/renda do pedido da Shopee (além de Shein, TikTok, Nuvemshop e Magalu). O arquivo é lido e mostrado em prévia antes de gravar: tarifa, frete, impostos, descontos e créditos vêm da planilha do pedido; o custo do produto vem do cadastro (com o custo vigente na data da venda). Pedido sem informação suficiente fica <strong>aguardando apuração</strong> — nenhum custo é inventado. O relatório de estatísticas da loja da Shopee (totais por dia/produto) não traz pedidos linha a linha e é recusado com explicação. Margem = lucro de contribuição ÷ receita líquida.</p></div><div class="order-margin-actions"><label class="fg order-margin-import-platform"><span class="flabel">Plataforma dos pedidos</span><select class="finput" id="orderMarginImportPlatform" aria-label="Plataforma de destino da importação"></select></label><input type="file" id="orderMarginFile" accept=".xlsx,.xls,.csv" multiple hidden><button class="btn btn-primary" id="orderMarginImport" type="button">Importar planilha</button><button class="btn btn-secondary" id="orderMarginClear" type="button">Excluir pedidos</button></div></section>
+    <section class="card" id="orderMarginImportPreview" hidden><h2>Prévia da importação</h2><p class="card-sub">Confira antes de confirmar. Nada é gravado até a confirmação; reimportar atualiza os pedidos pelo número (plataforma + pedido), sem duplicar vendas nem despesas.</p><div id="orderMarginPreviewList"></div><div class="order-margin-actions"><button class="btn btn-primary" type="button" id="orderMarginPreviewConfirm">Confirmar importação</button><button class="btn btn-secondary" type="button" id="orderMarginPreviewCancel">Cancelar</button></div></section>
+    <section class="card"><h2 class="order-margin-section-title">Histórico de importações</h2><div id="orderMarginImportHistory"><p class="card-sub">Nenhuma importação registrada.</p></div></section>
     <section class="card"><form id="orderMarginFilters" class="order-margin-filters">
       <label class="fg"><span class="flabel">De</span><input class="finput" id="orderMarginFrom" type="date" required></label>
       <label class="fg"><span class="flabel">Até</span><input class="finput" id="orderMarginTo" type="date" required></label>
       <label class="fg order-margin-search"><span class="flabel">Pedido, produto ou SKU</span><input class="finput" id="orderMarginQuery" maxlength="100" placeholder="Buscar pedidos"></label>
+      <label class="fg"><span class="flabel">Plataforma</span><select class="finput" id="orderMarginPlatform" aria-label="Filtrar por plataforma"></select></label>
       <label class="fg"><span class="flabel">Status</span><select class="finput" id="orderMarginStatus"><option value="all">Todos</option><option value="paid">Pagos</option><option value="cancelled">Cancelados</option></select></label>
-      <label class="fg"><span class="flabel">Resultado</span><select class="finput" id="orderMarginFilter"><option value="all">Todos</option><option value="pending">Custos pendentes</option><option value="profit">Resultado ≥ 0</option><option value="loss">Prejuízo</option></select></label>
+      <label class="fg"><span class="flabel">Resultado</span><select class="finput" id="orderMarginFilter"><option value="all">Todos</option><option value="pending">Aguardando apuração</option><option value="profit">Lucro (≥ 0)</option><option value="loss">Prejuízo</option><option value="below_goal">Margem abaixo da meta</option></select></label>
+      <label class="fg"><span class="flabel">Ordenar por</span><select class="finput" id="orderMarginSort"><option value="date">Data</option><option value="profit">Lucro</option><option value="margin">Margem</option><option value="sales">Faturamento</option></select></label>
       <button class="btn btn-primary" type="submit">Consultar</button>
-    </form><p class="card-sub">Importe o relatório de vendas do Mercado Livre (.xlsx, .xls ou .csv). Reimportar atualiza os pedidos pelo número da venda, sem duplicar. Os custos de produto e embalagem podem vir do cadastro da calculadora quando o SKU corresponde a um único produto.</p><p id="orderMarginNotice" role="status" aria-live="polite">Carregando pedidos…</p></section>
+    </form><p class="card-sub">Importe a exportação de vendas do marketplace (.xlsx, .xls ou .csv) de qualquer página: os pedidos entram aqui já identificados pela plataforma, sem misturar lojas. Reimportar atualiza os pedidos pelo número, sem duplicar. Os custos de produto e embalagem vêm do cadastro abaixo quando o SKU completo, só o modelo (parte antes do primeiro hífen, ex.: VST no SKU VST-OLV-M) ou o título do anúncio corresponde a um único produto.</p><p id="orderMarginNotice" role="status" aria-live="polite">Carregando pedidos…</p></section>
+    <section class="card order-margin-products"><header class="order-margin-section-head"><div><h2>Produtos</h2><p class="card-sub">Cadastro simples por nome, SKU e custo. O custo do produto e a embalagem são por unidade e passam a valer para os pedidos correspondentes — pelo SKU completo ou só pelo modelo (parte antes do primeiro hífen).</p></div><button class="btn btn-secondary order-products-toggle" type="button" id="orderProductsToggle" aria-expanded="true" aria-controls="orderProductList">Encolher lista ▴</button></header>
+      <form id="orderProductForm" class="order-margin-costs-grid">
+        <input type="hidden" id="orderProductId">
+        <label class="fg"><span class="flabel">Nome do produto</span><input class="finput" id="orderProductName" maxlength="80" placeholder="Ex.: Vestido longo" required></label>
+        <label class="fg"><span class="flabel">SKU (opcional)</span><input class="finput" id="orderProductSku" maxlength="40" placeholder="Ex.: VEST-AZUL-M"></label>
+        <label class="fg"><span class="flabel">Custo do produto (R$/un)</span><input class="finput" id="orderProductCost" type="text" inputmode="decimal" placeholder="0,00"></label>
+        <label class="fg"><span class="flabel">Custo de embalagem (R$/un)</span><input class="finput" id="orderProductPackaging" type="text" inputmode="decimal" placeholder="0,00"></label>
+        <div class="order-margin-actions"><button class="btn btn-primary" type="submit" id="orderProductSave">Salvar produto</button><button class="btn btn-secondary" type="button" id="orderProductNew">Novo produto</button></div>
+      </form>
+      <div id="orderProductList" class="order-product-list"></div>
+    </section>
+    <section class="card order-margin-profile"><header class="order-margin-section-head"><div><h2>Custos padrão por plataforma</h2><p class="card-sub">Tarifa, frete padrão, embalagem, impostos, ads e afiliados de cada plataforma. Valem quando a planilha não traz o valor do pedido; valores da planilha e ajustes manuais do pedido têm prioridade. Deixe em branco o que não se aplica.</p></div></header>
+      <form id="orderMarginProfileForm">
+        <label class="fg"><span class="flabel">Plataforma</span><select class="finput" id="orderMarginProfilePlatform" aria-label="Plataforma dos custos padrão"></select></label>
+        <div class="order-margin-costs-grid order-margin-profile-grid">
+          <label class="fg"><span class="flabel">Comissão (% sobre a venda)</span><input class="finput" id="orderProfileCommission" type="text" inputmode="decimal" placeholder="0"></label>
+          <label class="fg"><span class="flabel">Taxa de pagamento (% sobre a venda)</span><input class="finput" id="orderProfileTransaction" type="text" inputmode="decimal" placeholder="0"></label>
+          <label class="fg"><span class="flabel">Taxa fixa por pedido (R$)</span><input class="finput" id="orderProfileFixedFee" type="text" inputmode="decimal" placeholder="0,00"></label>
+          <label class="fg"><span class="flabel">Frete padrão (R$/pedido)</span><input class="finput" id="orderProfileExtraShipping" type="text" inputmode="decimal" placeholder="0,00"></label>
+          <label class="fg"><span class="flabel">Embalagem padrão (R$/un)</span><input class="finput" id="orderProfilePackaging" type="text" inputmode="decimal" placeholder="0,00"></label>
+          <label class="fg"><span class="flabel">Impostos (% sobre a venda)</span><input class="finput" id="orderProfileTaxRate" type="text" inputmode="decimal" placeholder="0"></label>
+          <label class="fg"><span class="flabel">Meta de margem (%)</span><input class="finput" id="orderProfileGoal" type="text" inputmode="decimal" placeholder="Ex.: 20"></label>
+          <label class="fg"><span class="flabel">Ads (% sobre a venda)</span><input class="finput" id="orderProfileAdsRate" type="text" inputmode="decimal" placeholder="0"></label>
+          <label class="fg"><span class="flabel">Ads fixo (R$/pedido)</span><input class="finput" id="orderProfileAdsFixed" type="text" inputmode="decimal" placeholder="0,00"></label>
+          <label class="fg"><span class="flabel">Afiliados (% sobre a venda)</span><input class="finput" id="orderProfileAffiliateRate" type="text" inputmode="decimal" placeholder="0"></label>
+          <label class="fg"><span class="flabel">Afiliados fixo (R$/pedido)</span><input class="finput" id="orderProfileAffiliateFixed" type="text" inputmode="decimal" placeholder="0,00"></label>
+        </div>
+        <div class="order-margin-actions"><button class="btn btn-primary" type="submit" id="orderProfileSave">Salvar custos da plataforma</button></div>
+      </form>
+    </section>
     <div class="order-margin-kpis" id="orderMarginKpis"></div>
-    <section class="card"><div class="order-margin-table"><table aria-label="Resultado por pedido"><thead><tr><th>Pedido</th><th>Produtos</th><th>Venda</th><th>Tarifa</th><th>Frete</th><th>Custo produto</th><th>Resultado</th><th>Margem</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="orderMarginRows"></tbody></table></div><div class="order-margin-actions"><button class="btn btn-secondary" id="orderMarginPrevious" type="button">Anterior</button><span id="orderMarginPage"></span><button class="btn btn-secondary" id="orderMarginNext" type="button">Próxima</button></div></section>
+    <section class="card"><div class="order-margin-table"><table aria-label="Resultado por pedido"><thead><tr><th>Pedido</th><th>Produtos</th><th>Venda bruta</th><th>Receita líquida</th><th>Tarifa</th><th>Frete</th><th>Custo produto</th><th>Embalagem</th><th>Impostos</th><th>Lucro de contribuição</th><th>Margem</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="orderMarginRows"></tbody></table></div><div class="order-margin-actions"><button class="btn btn-secondary" id="orderMarginPrevious" type="button">Anterior</button><span id="orderMarginPage"></span><button class="btn btn-secondary" id="orderMarginNext" type="button">Próxima</button></div></section>
     <section class="card order-margin-detail" id="orderMarginDetail" aria-labelledby="orderMarginDetailTitle" hidden>
       <header class="order-margin-detail-header"><div><h2 id="orderMarginDetailTitle"></h2><p class="card-sub" id="orderMarginDetailSub"></p></div></header>
       <p id="orderMarginSourceNote" class="card-sub"></p>
       <div class="order-margin-detail-grid"><div class="order-margin-calculation"><span class="flabel">RESULTADO DO PEDIDO</span><strong id="orderMarginResult"></strong><p id="orderMarginMissing" class="card-sub"></p><dl id="orderMarginBreakdown"></dl></div>
-      <form id="orderMarginCostForm"><h3>Custos deste pedido</h3><p class="card-sub">Os campos são totais do pedido, não valores por unidade. Valores digitados substituem a origem indicada abaixo do campo. Deixar vazio volta a usar a planilha ou o cadastro por SKU, quando disponível.</p><div class="order-margin-cost-fields" id="orderMarginCostFields"></div>
+      <form id="orderMarginCostForm"><h3>Custos deste pedido</h3><p class="card-sub">Os campos são totais do pedido, não valores por unidade. Valores digitados substituem a origem indicada abaixo do campo. Deixar vazio volta a usar a planilha, o padrão da plataforma ou o cadastro do produto, quando disponível.</p><div class="order-margin-cost-fields" id="orderMarginCostFields"></div>
+      <h3>Produto de cada item</h3><p class="card-sub">O casamento automático usa SKU completo, modelo ou título. Se não casar (ou casar errado), associe manualmente ao produto cadastrado — o custo usado é o vigente na data da venda.</p><div class="order-margin-cost-fields" id="orderMarginItemLinks"></div>
       <label class="fg"><span class="flabel">Observações</span><textarea class="finput" id="orderMarginNote" maxlength="1000" rows="2"></textarea></label>
       <label class="order-margin-review"><input id="orderMarginReviewed" type="checkbox">Conferi os custos e os valores informados, sem repetir despesas.</label><p class="card-sub" id="orderMarginDirty" hidden>Há alterações não salvas. Salve para recalcular a margem.</p>
       <div class="order-margin-actions"><button class="btn btn-primary" type="submit">Salvar e calcular margem</button><button class="btn btn-secondary" id="orderMarginDiscard" type="button">Descartar alterações</button></div></form></div>
     </section>`;
+}
+function renderImportPreview() {
+  const list = el("orderMarginPreviewList");
+  list.replaceChildren();
+  for (const { parsed, destination } of pendingImports) {
+    const detected = marketplaceLabels[parsed.marketplace] || parsed.marketplace || "marketplace";
+    const days = parsed.orders.map(order => order.day).sort();
+    const grossCents = parsed.orders.reduce((sum, order) => sum + (order.grossCents || 0), 0);
+    const cancelled = parsed.orders.filter(order => order.status === "cancelled").length;
+    const refunded = parsed.orders.filter(order => (order.refundedCents || 0) > 0).length;
+    const block = document.createElement("div");
+    block.className = "order-margin-preview-item";
+    const title = document.createElement("strong");
+    title.textContent = `${parsed.fileName} → ${destination.name}`;
+    const detail = document.createElement("p");
+    detail.className = "card-sub";
+    detail.textContent = `${detected} · ${parsed.orders.length} pedido(s)${days.length ? ` · ${days[0]} a ${days[days.length - 1]}` : ""} · valor bruto ${money(grossCents)}${cancelled ? ` · ${cancelled} cancelado(s)` : ""}${refunded ? ` · ${refunded} com reembolso` : ""}`;
+    block.append(title, detail);
+    for (const warning of parsed.warnings || []) {
+      const note = document.createElement("p");
+      note.className = "card-sub"; note.textContent = warning;
+      block.append(note);
+    }
+    list.append(block);
+  }
+  el("orderMarginImportPreview").hidden = false;
+  el("orderMarginImportPreview").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+async function loadImports(user) {
+  const container = el("orderMarginImportHistory");
+  if (!container) return;
+  try {
+    const rows = await apiRequest(`${BASE}/imports`);
+    if (!active(user)) return;
+    container.replaceChildren();
+    if (!rows.length) {
+      const empty = document.createElement("p");
+      empty.className = "card-sub"; empty.textContent = "Nenhuma importação registrada.";
+      container.append(empty);
+      return;
+    }
+    const table = document.createElement("table");
+    table.className = "order-import-history-table";
+    const head = document.createElement("thead");
+    head.innerHTML = "<tr><th>Data</th><th>Arquivo</th><th>Plataforma</th><th>Pedidos</th><th>Novos</th><th>Atualizados</th></tr>";
+    const body = document.createElement("tbody");
+    for (const row of rows) {
+      const tr = document.createElement("tr");
+      const label = platformByKey(row.platformKey)?.name || row.platformKey;
+      const cells = [
+        new Date(row.importedAt).toLocaleString("pt-BR"),
+        row.fileName || "—",
+        label,
+        String(row.orders), String(row.created), String(row.updated)
+      ];
+      for (const text of cells) { const td = document.createElement("td"); td.textContent = text; tr.append(td); }
+      body.append(tr);
+    }
+    table.append(head, body);
+    const wrap = document.createElement("div");
+    wrap.className = "order-import-history-wrap";
+    wrap.append(table);
+    container.append(wrap);
+  } catch { /* histórico é complementar; a lista de pedidos segue funcionando */ }
 }
 function readSheet(file) {
   if (file.size > 20 * 1024 * 1024) return Promise.reject(new Error("A planilha deve ter no máximo 20 MB."));
@@ -200,36 +593,81 @@ function bind() {
   el("orderMarginImport").addEventListener("click", () => el("orderMarginFile").click());
   el("orderMarginFile").addEventListener("change", () => void run(async user => {
     if (dirty) { status("Salve ou descarte as alterações do pedido aberto antes de importar outra planilha."); return; }
-    const file = el("orderMarginFile").files?.[0];
-    if (!file) return;
-    status("Lendo a planilha de vendas…");
-    const parsed = await readSheet(file);
-    if (!active(user)) return;
-    status(`Importando ${parsed.orders.length} pedido(s) da planilha ${parsed.fileName}…`);
-    const saved = await apiRequest(`${BASE}/import`, { method: "POST", body: JSON.stringify({ orders: parsed.orders.map(order => ({ ...order, source: parsed.fileName })) }) });
-    if (!active(user)) return;
-    el("orderMarginFile").value = "";
-    offset = 0; selected = null; dirty = false; el("orderMarginDetail").hidden = true;
-    const days = parsed.orders.map(order => order.day).sort();
-    if (days.length && (Date.parse(days[days.length - 1]) - Date.parse(days[0])) / 86400000 <= 367) {
-      el("orderMarginFrom").value = days[0];
-      el("orderMarginTo").value = days[days.length - 1];
+    const files = [...(el("orderMarginFile").files || [])];
+    if (!files.length) return;
+    const chosen = platformByKey(el("orderMarginImportPlatform")?.value);
+    if (!chosen) { status("Cadastre uma plataforma antes de importar pedidos."); return; }
+    pendingImports = [];
+    for (const file of files) {
+      status(`Lendo a planilha ${file.name}…`);
+      let parsed;
+      try { parsed = await readSheet(file); }
+      catch (error) {
+        if (active(user)) { status(`Não foi possível ler ${file.name}: ${formatError(error)}`); toastError(formatError(error)); }
+        continue;
+      }
+      if (!active(user)) return;
+      // Se a exportação identifica um único marketplace cadastrado, ela define
+      // a plataforma de destino mesmo que o seletor estivesse em outra.
+      const suggested = (state.platforms || []).filter(platform =>
+        !platform.archived && parsed.marketplace && platformMatchesMarketplace(parsed.marketplace, platform.name));
+      const destination = suggested.length === 1 ? suggested[0] : chosen;
+      pendingImports.push({ parsed, destination });
     }
+    el("orderMarginFile").value = "";
+    if (!pendingImports.length) return;
+    renderImportPreview();
+    status(`${pendingImports.length} planilha(s) lida(s). Confira a prévia e confirme para gravar.`);
+  }));
+  el("orderMarginPreviewCancel").addEventListener("click", () => {
+    pendingImports = [];
+    el("orderMarginImportPreview").hidden = true;
+    status("Importação cancelada. Nada foi gravado.");
+  });
+  el("orderMarginPreviewConfirm").addEventListener("click", () => void run(async user => {
+    if (!pendingImports.length) return;
+    const toImport = pendingImports;
+    pendingImports = [];
+    el("orderMarginImportPreview").hidden = true;
+    const results = [];
+    for (const { parsed, destination } of toImport) {
+      const detected = marketplaceLabels[parsed.marketplace] || parsed.marketplace || "marketplace";
+      status(`Importando ${parsed.orders.length} pedido(s) da planilha ${parsed.fileName} para ${destination.name}…`);
+      const saved = await apiRequest(`${BASE}/import`, { method: "POST", body: JSON.stringify({
+        fileName: parsed.fileName, reportType: parsed.reportType || "sales", marketplace: parsed.marketplace || "",
+        orders: parsed.orders.map(order => ({ ...order, source: parsed.fileName, platformKey: destination.key, shopName: destination.name }))
+      }) });
+      if (!active(user)) return;
+      results.push(`${detected}: ${saved.created ?? saved.imported} novo(s), ${saved.updated ?? 0} atualizado(s)`);
+      const platformFilter = el("orderMarginPlatform");
+      if (platformFilter && [...platformFilter.options].some(option => option.value === destination.key)) platformFilter.value = destination.key;
+      const days = parsed.orders.map(order => order.day).sort();
+      if (days.length && (Date.parse(days[days.length - 1]) - Date.parse(days[0])) / 86400000 <= 367) {
+        el("orderMarginFrom").value = days[0];
+        el("orderMarginTo").value = days[days.length - 1];
+      }
+    }
+    offset = 0; selected = null; dirty = false; el("orderMarginDetail").hidden = true;
+    updateClearLabel();
     await load(user);
-    toastSuccess(`${saved.imported} pedido(s) importados. ${parsed.warnings.join(" ")}`.trim());
+    await loadImports(user);
+    toastSuccess(`Importação concluída — ${results.join(" · ")}.`);
   }));
   el("orderMarginClear").addEventListener("click", () => void run(async user => {
-    if (!window.confirm("Excluir todos os pedidos importados desta análise? Os custos informados também serão removidos.")) return;
-    await apiRequest(BASE, { method: "DELETE" });
+    const filter = el("orderMarginPlatform")?.value || "all";
+    const scope = filter === "all" ? "todos os pedidos importados desta análise" : `os pedidos de ${platformByKey(filter)?.name || filter} nesta análise`;
+    if (!window.confirm(`Excluir ${scope}? Os custos informados também serão removidos.`)) return;
+    await apiRequest(`${BASE}?platform=${encodeURIComponent(filter)}`, { method: "DELETE" });
     if (!active(user)) return;
     offset = 0; selected = null; dirty = false; next = null; el("orderMarginDetail").hidden = true; el("orderMarginKpis").replaceChildren();
     await load(user); toastSuccess("Pedidos importados excluídos.");
   }));
   el("orderMarginFilters").addEventListener("submit", event => { event.preventDefault(); offset = 0; void run(load); });
+  el("orderMarginPlatform").addEventListener("change", () => { offset = 0; updateClearLabel(); void run(load); });
   el("orderMarginPrevious").addEventListener("click", () => { offset = Math.max(0, offset - 50); void run(load); });
   el("orderMarginNext").addEventListener("click", () => { offset = next ?? 0; void run(load); });
   el("orderMarginDetail").addEventListener("input", event => {
-    if (!event.target.matches("input, textarea")) return;
+    if (!event.target.matches("input, textarea, select")) return;
     dirty = true; el("orderMarginDirty").hidden = false;
     el("orderMarginResult").textContent = "Alterações não salvas";
     el("orderMarginMissing").textContent = "Salve os custos para atualizar o resultado deste pedido.";
@@ -238,16 +676,105 @@ function bind() {
   });
   el("orderMarginDiscard").addEventListener("click", () => void run(async user => {
     if (!selected) return;
-    const details = await apiRequest(`${BASE}/${encodeURIComponent(selected.order.id)}`);
+    const details = await apiRequest(orderPath(selected.order));
     if (active(user)) renderDetail(details);
   }));
   el("orderMarginCostForm").addEventListener("submit", event => {
     event.preventDefault(); void run(async user => {
       const costs = readCosts();
       status("Salvando os custos e recalculando a margem…");
-      const details = await apiRequest(`${BASE}/${encodeURIComponent(selected.order.id)}/costs`, { method: "POST", body: JSON.stringify({ costs, expectedUpdatedAt: selected.updatedAt }) });
+      const details = await apiRequest(`${orderPath(selected.order)}/costs`, { method: "POST", body: JSON.stringify({ costs, expectedUpdatedAt: selected.updatedAt }) });
       if (!active(user)) return;
       renderDetail(details); await load(user); toastSuccess("Custos salvos e margem recalculada.");
+    });
+  });
+  el("orderMarginProfilePlatform").addEventListener("change", renderProfileForm);
+  el("orderMarginProfileForm").addEventListener("submit", event => {
+    event.preventDefault(); void run(async user => {
+      const platform = saveProfileForm();
+      if (!platform) return;
+      renderProfileForm();
+      await flushState();
+      await load(user);
+      toastSuccess(`Custos padrão de ${platform.name} salvos. Pedidos sem valor na planilha passam a usar esses padrões.`);
+    });
+  });
+  el("orderProductNew").addEventListener("click", () => { resetProductForm(); el("orderProductName").focus(); });
+  el("orderProductsToggle").addEventListener("click", () => setProductsExpanded(!productsExpanded));
+  el("orderProductList").addEventListener("click", event => {
+    const button = event.target.closest("[data-product-action]");
+    if (!button) return;
+    const product = (state.pricing.products || []).find(item => item.id === button.dataset.productId);
+    if (!product) return;
+    if (button.dataset.productAction === "edit") {
+      el("orderProductId").value = product.id;
+      el("orderProductName").value = product.name || "";
+      el("orderProductSku").value = product.sku || "";
+      el("orderProductCost").value = formatDecimal(product.productCost);
+      el("orderProductPackaging").value = formatDecimal(product.packagingCost);
+      el("orderProductName").focus();
+      return;
+    }
+    if (button.dataset.productAction === "remove") {
+      if ((state.pricing.products || []).length <= 1) { status("Mantenha ao menos um produto cadastrado."); return; }
+      if (!window.confirm(`Excluir o produto ${product.name}? Os pedidos correspondentes voltarão a ficar com custo pendente.`)) return;
+      void run(async user => {
+        state.pricing.products = state.pricing.products.filter(item => item.id !== product.id);
+        mirrorActiveProduct();
+        if (el("orderProductId").value === product.id) resetProductForm();
+        saveState();
+        renderProducts();
+        await flushState();
+        await load(user);
+      });
+      toastSuccess(`Produto ${product.name} excluído.`);
+    }
+  });
+  el("orderProductForm").addEventListener("submit", event => {
+    event.preventDefault(); void run(async user => {
+      const values = readProductForm();
+      if (!values.name) { status("Informe o nome do produto."); return; }
+      if (!Number.isFinite(values.productCost) || values.productCost < 0 || !Number.isFinite(values.packagingCost) || values.packagingCost < 0) {
+        status("Confira os custos do produto: use valores positivos ou zero."); return;
+      }
+      const duplicate = (state.pricing.products || []).some(product =>
+        product.id !== values.id && values.sku && String(product.sku || "").trim().toLocaleLowerCase("pt-BR") === values.sku.toLocaleLowerCase("pt-BR"));
+      if (duplicate) { status("Já existe um produto com este SKU. Use um SKU único para o casamento com os pedidos funcionar."); return; }
+      state.pricing.products ||= [];
+      // Histórico de custos: a mudança vale a partir de hoje; pedidos
+      // anteriores continuam com o custo da vigência deles. Na primeira
+      // alteração, o custo anterior é semeado como vigente desde sempre.
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+      if (values.id && state.pricing.products.some(product => product.id === values.id)) {
+        const product = state.pricing.products.find(item => item.id === values.id);
+        const changed = Number(product.productCost || 0) !== values.productCost || Number(product.packagingCost || 0) !== values.packagingCost;
+        if (changed) {
+          product.costHistory = Array.isArray(product.costHistory) ? product.costHistory : [];
+          if (!product.costHistory.length) {
+            product.costHistory.push({ effectiveFrom: "1970-01-01", productCost: Number(product.productCost || 0), packagingCost: Number(product.packagingCost || 0) });
+          }
+          const existingToday = product.costHistory.findIndex(entry => entry.effectiveFrom === today);
+          const entry = { effectiveFrom: today, productCost: values.productCost, packagingCost: values.packagingCost };
+          if (existingToday >= 0) product.costHistory[existingToday] = entry; else product.costHistory.push(entry);
+          product.costHistory.sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : 1));
+        }
+        Object.assign(product, { name: values.name, sku: values.sku, productCost: values.productCost, packagingCost: values.packagingCost });
+        if (product.id === state.pricing.activeProductId) mirrorActiveProduct();
+      } else {
+        state.pricing.products.push({
+          id: `produto-${Date.now()}`, name: values.name, sku: values.sku,
+          productCost: values.productCost, packagingCost: values.packagingCost,
+          costHistory: [{ effectiveFrom: "1970-01-01", productCost: values.productCost, packagingCost: values.packagingCost }],
+          extraCost: 0, shippingSubsidy: 0, taxRate: 0, returnReserveRate: 0, manualPrice: 0
+        });
+      }
+      saveState();
+      resetProductForm();
+      setProductsExpanded(true);
+      renderProducts();
+      await flushState();
+      await load(user);
+      toastSuccess("Produto salvo. Pedidos correspondentes passam a usar este custo.");
     });
   });
   window.addEventListener("beforeunload", event => {
@@ -256,14 +783,23 @@ function bind() {
 }
 export function init() {
   if (!bound) { mount(); bound = true; bind(); }
+  refreshPlatformSelects();
+  setProductsExpanded(loadProductsExpanded(), { save: false });
+  renderProducts();
+  renderProfileForm();
   if (owner !== state.auth?.username) {
-    owner = state.auth?.username || ""; selected = null; dirty = false; offset = 0; next = null;
+    owner = state.auth?.username || ""; selected = null; dirty = false; offset = 0; next = null; pendingImports = [];
     el("orderMarginDetail").hidden = true; el("orderMarginRows").replaceChildren(); el("orderMarginKpis").replaceChildren();
+    const preview = el("orderMarginImportPreview"); if (preview) preview.hidden = true;
     const format = date => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
     const today = new Date(), start = new Date(today.getTime());
     start.setDate(1); start.setMonth(start.getMonth() - 11);
     el("orderMarginFrom").value = format(start); el("orderMarginTo").value = format(today);
     el("orderMarginQuery").value = ""; el("orderMarginStatus").value = "all"; el("orderMarginFilter").value = "all";
+    const sortSelect = el("orderMarginSort"); if (sortSelect) sortSelect.value = "date";
+    if (el("orderMarginPlatform")) el("orderMarginPlatform").value = "all";
+    updateClearLabel();
+    resetProductForm();
   }
-  if (!dirty) void run(load);
+  if (!dirty) void run(async user => { await load(user); await loadImports(user); });
 }

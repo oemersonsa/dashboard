@@ -1,6 +1,7 @@
 self.onmessage = async ({ data }) => {
   try {
-    const { parseOrderMarginSheet } = await import("./order-margins.import.calc.js");
+    const { parseMarketplaceOrderSheet, detectOrderSheetMarketplace } =
+      await import("./order-margins.adapters.calc.js");
     if (!self.XLSX) importScripts("/vendor/xlsx.full.min.js");
     self.postMessage({ progress: `Lendo ${data.name}…` });
     let workbook;
@@ -18,7 +19,11 @@ self.onmessage = async ({ data }) => {
       rows: self.XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, raw: true, defval: "" })
     }));
     self.postMessage({ progress: "Lendo os pedidos da planilha…" });
-    self.postMessage({ result: { ...parseOrderMarginSheet(sheets), fileName: data.name } });
+    const marketplace = detectOrderSheetMarketplace(sheets);
+    if (!marketplace) {
+      throw new Error("Esta planilha não parece ser uma exportação de vendas por pedido (Mercado Livre, Shopee pedidos/renda, Shein, TikTok, Nuvemshop ou Magalu pacotes). Confira o arquivo e tente novamente.");
+    }
+    self.postMessage({ result: { ...parseMarketplaceOrderSheet(marketplace, sheets), marketplace, fileName: data.name } });
   } catch (error) {
     self.postMessage({ error: error.message || "Não foi possível ler a planilha." });
   }

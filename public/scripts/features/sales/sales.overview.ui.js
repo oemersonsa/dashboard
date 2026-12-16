@@ -148,7 +148,7 @@ function renderKPIs() {
   const metric = (name, current, previous, icon, color, cls, options = {}) => {
     const {
       context = "", reverse = false, count = false, customChange = "", support = "",
-      sparkline = "", gross = 0, returns = 0
+      sparkline = "", gross = 0
     } = options;
     const detailFormat = count ? value => Number(value).toLocaleString("pt-BR") : R;
     const change = customChange || (pt
@@ -181,8 +181,6 @@ function renderKPIs() {
         <div class="kpi-net-meta"><div class="kpi-change">${change}</div>${sparkline}</div>
         <div class="kpi-net-footer">
           <span class="kpi-net-foot-item"><span class="kpi-net-dot kpi-net-dot--gross" aria-hidden="true"></span><span class="kpi-net-foot-label">Vendas brutas:</span><strong>${R(gross)}</strong></span>
-          <span class="kpi-net-foot-divider" aria-hidden="true"></span>
-          <span class="kpi-net-foot-item"><span class="kpi-net-dot kpi-net-dot--returns" aria-hidden="true"></span><span class="kpi-net-foot-label">Devoluções:</span><strong>${R(returns)}</strong></span>
         </div>
         ${tooltip}
       </article>`;
@@ -203,8 +201,7 @@ function renderKPIs() {
     metric("Vendas após devoluções e cancelamentos", t.net, pt?.net, "report", "blue", "kpi-card--net", {
       context: "Bruto menos devoluções e cancelamentos. Não desconta taxas ou custos",
       sparkline: netTrend,
-      gross: t.gross,
-      returns: t.totalRet
+      gross: t.gross
     }),
     metric("Ticket médio", t.orders > 0 ? t.gross / t.orders : 0, pt?.orders > 0 ? pt.gross / pt.orders : 0, "ticket", "purple", "kpi-card--ticket", {
       context: "Vendas brutas divididas pelo número de pedidos"

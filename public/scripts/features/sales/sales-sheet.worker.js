@@ -1,16 +1,17 @@
 /* Leitura, identificação de cabeçalhos e consolidação fora da interface. */
 let matrices = {};
 
-// A mesma exportação de vendas do Mercado Livre alimenta os pedidos por
-// margem e a análise de devoluções. A leitura extra fica restrita ao worker e
-// não impede a importação dos totais diários se a planilha trouxer algo fora
-// do formato esperado.
+// A mesma exportação de vendas alimenta os pedidos por margem e a análise
+// de devoluções, em qualquer página do sistema. A leitura extra fica
+// restrita ao worker e não impede a importação dos totais diários se a
+// planilha trouxer algo fora do formato esperado (a Shopee diária, sem
+// grão de pedido, fica de fora).
 async function withOrderImport(table) {
-  if (table?.marketplace !== "mercado livre") return table;
+  if (!table?.marketplace) return table;
   try {
-    const { parseOrderMarginSheet } = await import("../orders/order-margins.import.calc.js");
+    const { parseMarketplaceOrderSheet } = await import("../orders/order-margins.adapters.calc.js");
     const sheets = Object.entries(matrices).map(([name, rows]) => ({ name, rows }));
-    return { ...table, orderImport: parseOrderMarginSheet(sheets) };
+    return { ...table, orderImport: parseMarketplaceOrderSheet(table.marketplace, sheets) };
   } catch {
     return { ...table, orderImport: null };
   }

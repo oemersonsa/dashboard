@@ -1896,7 +1896,7 @@ body.dark-theme .sidebar-kanri-icon,body.dark-theme .kanri-app-icon { filter:hue
 .kpi-row .kpi-change .kpi-change-context { color:var(--muted); font-size:11px; font-weight:400; margin-left:4px; }
 .kpi-row .kpi-support { color:var(--muted); font-size:11px; line-height:1.45; margin-top:6px; font-variant-numeric:tabular-nums; }
 
-/* Card líquido — mockup: cabeçalho com selo, valor em destaque, variação + sparkline e rodapé dividido. */
+/* Card líquido — mockup: cabeçalho com selo, valor em destaque, variação + sparkline e rodapé com as vendas brutas. */
 .kpi-row .kpi-card--net .kpi-net-head { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; }
 .kpi-row .kpi-card--net .kpi-label { flex:1; min-width:0; display:flex; align-items:flex-start; gap:6px; margin:0; color:var(--text); font-size:clamp(14px,1.15vw,16px); font-weight:600; line-height:1.4; letter-spacing:0; text-transform:none; }
 .kpi-row .kpi-card--net .kpi-label > span:first-child { min-width:0; }
@@ -1913,14 +1913,12 @@ body.dark-theme .sidebar-kanri-icon,body.dark-theme .kanri-app-icon { filter:hue
 .kpi-row .kpi-card--net .kpi-change .down { border:1px solid color-mix(in srgb,var(--red) 24%,transparent); background:color-mix(in srgb,var(--red) 12%,transparent); }
 .kpi-row .kpi-card--net .kpi-change .kpi-change-context { margin:0; color:var(--muted); font-size:clamp(12px,.9vw,13px); font-weight:500; }
 .kpi-sparkline { width:clamp(88px,8.5vw,132px); height:auto; flex-shrink:0; overflow:visible; color:var(--green); opacity:.8; }
-.kpi-row .kpi-card--net .kpi-net-footer { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:10px; margin-top:auto; padding:12px 14px; border:1px solid var(--border); border-radius:10px; background:var(--surface-2); }
-.kpi-net-foot-item { display:flex; align-items:center; flex-wrap:wrap; gap:5px; min-width:0; color:var(--muted); font-size:11px; line-height:1.35; }
+.kpi-row .kpi-card--net .kpi-net-footer { display:grid; grid-template-columns:minmax(0,1fr); align-items:center; margin-top:auto; padding:14px 16px; border:1px solid var(--border); border-radius:10px; background:var(--surface-2); }
+.kpi-net-foot-item { display:flex; align-items:center; flex-wrap:wrap; gap:7px; min-width:0; color:var(--muted); font-size:13px; line-height:1.35; }
 .kpi-net-foot-label { color:var(--muted); }
-.kpi-net-foot-item strong { color:var(--text); font-size:12px; font-weight:650; font-variant-numeric:tabular-nums; }
-.kpi-net-dot { width:7px; height:7px; flex-shrink:0; border-radius:50%; }
+.kpi-net-foot-item strong { color:var(--text); font-size:16px; font-weight:700; font-variant-numeric:tabular-nums; }
+.kpi-net-dot { width:8px; height:8px; flex-shrink:0; border-radius:50%; }
 .kpi-net-dot--gross { background:var(--green); }
-.kpi-net-dot--returns { background:var(--red); }
-.kpi-net-foot-divider { width:1px; align-self:stretch; min-height:22px; background:var(--border); }
 .kpi-comparison-tooltip { display:none; max-width:calc(100vw - 32px); background:var(--surface-2); border:1px solid var(--border-2); color:var(--text); }
 .kpi-card:hover .kpi-comparison-tooltip,.kpi-card:focus-within .kpi-comparison-tooltip { display:block; }
 @media(max-width:600px) { .kpi-row .kpi-card--returns .kpi-comparison-tooltip,.kpi-row .kpi-card--ticket .kpi-comparison-tooltip { left:auto; right:0; } }
