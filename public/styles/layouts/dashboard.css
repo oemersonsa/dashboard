@@ -1947,17 +1947,13 @@ body.dark-theme .sidebar-kanri-icon,body.dark-theme .kanri-app-icon { filter:hue
 .overview-recent-card { grid-column:1 / -1; grid-row:3; }
 @media(min-width:1001px) {
   .dashboard-screen[data-page='overview'] .dashboard-main:not(:has(.return-rate-alert)) { grid-template-rows:308px auto auto; }
-  .dashboard-screen[data-page='overview'] .dashboard-main:not(:has(.return-rate-alert)) #goalAlertBanner { align-self:start; height:282px; }
-  .dashboard-screen[data-page='overview'] .dashboard-main:not(:has(.return-rate-alert)) .overview-platform-card { grid-row:1 / span 2; margin-top:298px; }
+  /* Mesma altura da pilha de KPIs (98+98+88+2×12), mesmo quando há alerta de devoluções no banner. */
+  .dashboard-screen[data-page='overview'] #goalAlertBanner > .goal-progress-alert { flex:none; height:308px; }
   .overview-platform-card .marketplace-item { padding:15px 0; }
   .overview-platform-card .card-header { margin-bottom:12px; }
   .overview-platform-card .marketplace-note { margin-top:8px; }
   .overview-trend-card { min-height:290px; }
   .overview-recent-card td { padding-block:9px; }
-}
-@media(min-width:1001px) and (max-width:1325px) {
-  .dashboard-screen[data-page='overview'] .dashboard-main:not(:has(.return-rate-alert)) #goalAlertBanner { height:324px; }
-  .dashboard-screen[data-page='overview'] .dashboard-main:not(:has(.return-rate-alert)) .overview-platform-card { margin-top:340px; }
 }
 .overview-trend-header { flex-wrap:wrap; gap:14px; }
 .overview-trend-tools { width:100%; justify-content:space-between; gap:12px; }

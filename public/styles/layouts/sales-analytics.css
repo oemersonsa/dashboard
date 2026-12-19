@@ -14,7 +14,12 @@
 .sales-analytics-export { min-height: 38px; }
 
 .sales-analytics-kpis { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); }
-.sales-analytics-kpis .platform-analytics-kpi { min-height: 106px; position: relative; }
+.sales-analytics-kpis .platform-analytics-kpi { min-height: 106px; min-width: 0; position: relative; }
+.sales-analytics-kpis .analytics-kpi-card > strong { font-size: clamp(21px, 1.8vw, 26px); white-space: nowrap; }
+.sales-analytics-kpis .analytics-kpi-card > small { margin-top: auto; }
+@media (min-width: 761px) {
+  .sales-analytics-kpis.is-value-compact { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .analytics-kpi-card:hover, .analytics-kpi-card:focus-within { z-index: 30; }
 .analytics-kpi-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .sales-analytics-kpis .analytics-kpi-card .kpi-comparison-tooltip { left: 0; right: auto; }

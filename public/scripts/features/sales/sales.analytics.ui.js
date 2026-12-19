@@ -272,6 +272,35 @@ function renderKpis(data) {
   `;
   }).join("");
 
+  // Valores altos em uma linha só, com a mesma fonte em todos os cards. Se a fonte
+  // uniforme ficar pequena demais, passa para 3 colunas em vez de encolher o texto.
+  const fitKpiValues = () => {
+    const values = [...el.querySelectorAll(".analytics-kpi-card > strong")];
+    if (!values.length || !values[0].clientWidth) return;
+    const uniformFontSize = () => {
+      values.forEach((valueEl) => { valueEl.style.fontSize = ""; });
+      let scale = 1;
+      values.forEach((valueEl) => {
+        if (valueEl.scrollWidth > valueEl.clientWidth) {
+          scale = Math.min(scale, valueEl.clientWidth / valueEl.scrollWidth);
+        }
+      });
+      return Number.parseFloat(getComputedStyle(values[0]).fontSize) * scale;
+    };
+    el.classList.remove("is-value-compact");
+    let fontSize = uniformFontSize();
+    if (fontSize < 22 && window.innerWidth > 760) {
+      el.classList.add("is-value-compact");
+      fontSize = uniformFontSize();
+    }
+    values.forEach((valueEl) => { valueEl.style.fontSize = `${fontSize}px`; });
+  };
+  fitKpiValues();
+  if (!el.dataset.kpiValueFit) {
+    el.dataset.kpiValueFit = "true";
+    window.addEventListener("resize", fitKpiValues);
+  }
+
   el.querySelectorAll(".analytics-kpi-card").forEach((card) => {
     const positionTooltip = () => {
       const tooltip = card.querySelector(".analytics-kpi-tooltip");
