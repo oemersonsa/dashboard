@@ -1904,7 +1904,7 @@ body.dark-theme .sidebar-kanri-icon,body.dark-theme .kanri-app-icon { filter:hue
 .kpi-net-info .app-icon { width:15px; height:15px; }
 .kpi-net-badge { flex-shrink:0; display:inline-flex; align-items:center; gap:5px; padding:5px 10px; border:1px solid color-mix(in srgb,var(--green) 24%,transparent); border-radius:999px; background:color-mix(in srgb,var(--green) 14%,transparent); color:var(--green); font-size:11px; font-weight:700; line-height:1; letter-spacing:.02em; }
 .kpi-net-badge::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
-.kpi-row .kpi-card--net .kpi-value { margin-top:22px; color:var(--text); font-size:clamp(40px,4.2vw,58px); font-weight:700; line-height:1.02; letter-spacing:-1.6px; }
+.kpi-row .kpi-card--net .kpi-value { margin-top:14px; color:var(--text); font-size:clamp(32px,3vw,44px); font-weight:700; line-height:1.02; letter-spacing:-1.6px; }
 .kpi-row .kpi-card--net .kpi-net-meta { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-top:12px; }
 .kpi-row .kpi-card--net .kpi-change { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0; font-size:13px; }
 .kpi-row .kpi-card--net .kpi-change .up,
@@ -1944,13 +1944,22 @@ body.dark-theme .sidebar-kanri-icon,body.dark-theme .kanri-app-icon { filter:hue
 .overview-trend-card { grid-column:1; grid-row:2; align-self:stretch; display:flex; flex-direction:column; }
 .overview-platform-card { grid-column:2; grid-row:2; align-self:stretch; }
 @media(min-width:1001px) {
-  .dashboard-screen[data-page='overview'] .dashboard-main:not(:has(.return-rate-alert)) { grid-template-rows:308px auto auto; }
-  /* Mesma altura da pilha de KPIs (98+98+88+2×12), mesmo quando há alerta de devoluções no banner. */
-  .dashboard-screen[data-page='overview'] #goalAlertBanner > .goal-progress-alert { flex:none; height:308px; }
-  .overview-platform-card .marketplace-item { padding:15px 0; }
-  .overview-platform-card .card-header { margin-bottom:12px; }
-  .overview-platform-card .marketplace-note { margin-top:8px; }
-  .overview-trend-card { min-height:290px; }
+  /* Dashboard cabe na tela sem rolagem: tela em 100dvh e linhas proporcionais. */
+  .dashboard-screen[data-page='overview'] { height:100dvh; display:flex; flex-direction:column; overflow:hidden; }
+  .dashboard-screen[data-page='overview'] .dashboard-layout { flex:1; min-height:0; overflow:hidden; }
+  .dashboard-screen[data-page='overview'] .topbar { min-height:0; padding:14px 24px 10px; }
+  .dashboard-screen[data-page='overview'] .dashboard-page-heading h1 { font-size:24px; }
+  .dashboard-screen[data-page='overview'] .dashboard-page-heading p { margin-top:2px; font-size:12px; }
+  .dashboard-screen[data-page='overview'] .dashboard-main { height:100%; grid-template-rows:minmax(0,2fr) minmax(0,3fr); padding-bottom:24px; }
+  .dashboard-screen[data-page='overview'] .kpi-row { height:100%; align-self:stretch; grid-template-rows:repeat(3,minmax(0,1fr)); }
+  .dashboard-screen[data-page='overview'] #goalAlertBanner { height:100%; min-height:0; overflow-y:auto; }
+  .dashboard-screen[data-page='overview'] #goalAlertBanner > .goal-progress-alert { flex:1; height:auto; min-height:0; }
+  .dashboard-screen[data-page='overview'] .overview-trend-card { min-height:0; }
+  .dashboard-screen[data-page='overview'] .overview-trend-chart-box { min-height:0; }
+  .dashboard-screen[data-page='overview'] .overview-platform-card { min-height:0; display:flex; flex-direction:column; }
+  .dashboard-screen[data-page='overview'] .overview-platform-card .platform-bars { flex:1; min-height:0; }
+  .overview-platform-card .card-header { margin-bottom:12px; flex:none; }
+  .overview-platform-card .marketplace-note { margin-top:8px; flex:none; }
 }
 .overview-trend-header { flex-wrap:wrap; gap:14px; }
 .overview-trend-tools { width:100%; justify-content:space-between; gap:12px; }
@@ -1972,6 +1981,18 @@ body.dark-theme .sidebar-kanri-icon,body.dark-theme .kanri-app-icon { filter:hue
 .marketplace-track i { display:block; height:100%; border-radius:5px; }
 .marketplace-track small { font-size:12px; color:var(--muted); }
 .marketplace-note { color:var(--muted); font-size:12px; line-height:1.5; margin-top:15px; }
+.platform-donut-layout { display:grid; grid-template-columns:minmax(130px,1fr) minmax(0,1.15fr); gap:16px; align-items:stretch; height:100%; min-height:0; }
+.platform-donut-box { position:relative; width:100%; max-width:220px; aspect-ratio:1; margin:auto; min-height:0; }
+.platform-donut-center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; text-align:center; pointer-events:none; padding:0 18%; }
+.platform-donut-center span { color:var(--muted); font-size:11px; }
+.platform-donut-center strong { color:var(--text); font-size:clamp(12px,1vw,15px); font-weight:700; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.platform-donut-legend { list-style:none; margin:0; padding:0; min-height:0; overflow-y:auto; }
+.overview-platform-card .platform-donut-legend .marketplace-item { display:flex; align-items:flex-start; gap:10px; padding:7px 0; border-bottom:0; }
+.platform-donut-dot { width:11px; height:11px; flex-shrink:0; border-radius:50%; margin-top:3px; }
+.platform-donut-legend-text { display:flex; flex-direction:column; gap:1px; min-width:0; }
+.platform-donut-legend-text strong { color:var(--text); font-size:13px; font-weight:600; overflow-wrap:anywhere; }
+.platform-donut-legend-text small { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.dashboard-screen[data-page='overview'] :is(.card,.kpi-card,.goal-progress-alert) { border-radius:16px; }
 .entry-form-card.entry-form-card { background:none; border:0; padding:0; }
 .entry-form-card > .sec-label { display:none; }
 .itabs { display:flex; max-width:430px; padding:0; gap:0; margin-bottom:18px; border:1px solid var(--border-2); border-radius:8px; overflow:hidden; background:var(--surface); }

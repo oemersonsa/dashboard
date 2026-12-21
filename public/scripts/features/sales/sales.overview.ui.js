@@ -8,15 +8,15 @@ import {
   state, getPeriodLabel, parsePeriodKey, getMonthDays, periodKeyForDate,
   getGoal
 } from "../../core/state.js";
-import { R, RS, escapeHtml, escapeAttribute, varH, percentBR } from "../../core/format.js";
+import { R, RS, escapeHtml, escapeAttribute, varH, percentBR, hexToRgb } from "../../core/format.js";
 import { ALL_MONTHS } from "../../core/constants.js";
 import { appIcon } from "../../ui/app-icons.js";
-import { platformIcon } from "../../ui/icons.js";
-import { getPlatformVisualColor, glassBarsPlugin } from "../../ui/charts.js";
+import { glassBarsPlugin } from "../../ui/charts.js";
 import { calcTotals, getComparisonPeriod, getLastLoggedDay } from "./sales.calc.js";
 import { computeGoalProgress, GOAL_STATUS, getStatusColorVar } from "../goals/goals.calc.js";
 
 let overviewTrendChart = null;
+let platformDonutChart = null;
 let overviewTrendBucketDays = 1;
 let overviewTrendPeriod = "rolling30";
 
@@ -138,7 +138,6 @@ function renderKPIs() {
       return `<article class="kpi-card ${cls}" tabindex="0" aria-describedby="${id}">
         <div class="kpi-net-head">
           <div class="kpi-label"><span>${name}</span><span class="kpi-net-info" aria-hidden="true">${appIcon("info")}</span></div>
-          <span class="kpi-net-badge">Líquido</span>
         </div>
         <strong class="kpi-value">${R(current)}</strong>
         <div class="kpi-net-meta"><div class="kpi-change">${change}</div></div>
@@ -251,8 +250,26 @@ function renderOverviewTrend() {
   const gridColor = css.getPropertyValue("--border").trim() || "rgba(128,128,128,.18)";
   const mutedColor = css.getPropertyValue("--muted").trim() || "#86868b";
   const accentColor = css.getPropertyValue("--accent").trim() || "#e8ff47";
+  // Gradiente vertical da área: cor da série no topo desvanecendo até a base.
+  const withAlpha = (color, alpha) => {
+    const rgb = hexToRgb(color) || (() => {
+      const match = String(color || "").match(/rgba?\(([^)]+)\)/);
+      if (!match) return null;
+      const parts = match[1].split(",").map(Number);
+      return parts.length >= 3 ? { r: parts[0], g: parts[1], b: parts[2] } : null;
+    })();
+    return rgb ? `rgba(${rgb.r},${rgb.g},${rgb.b},${alpha})` : color;
+  };
+  const areaGradient = (color, topAlpha, bottomAlpha) => (context) => {
+    const { ctx, chartArea } = context.chart;
+    if (!ctx || !chartArea) return withAlpha(color, topAlpha);
+    const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+    gradient.addColorStop(0, withAlpha(color, topAlpha));
+    gradient.addColorStop(1, withAlpha(color, bottomAlpha));
+    return gradient;
+  };
   const config = {
-    type: "bar",
+    type: "line",
     plugins: [glassBarsPlugin],
     data: {
       labels: grouped.map((item) => item.label),
@@ -260,19 +277,16 @@ function renderOverviewTrend() {
         label: "Vendas brutas",
         data: grouped.map((item) => item.value),
         borderColor: accentColor,
-        backgroundColor: accentColor,
-        hoverBackgroundColor: accentColor,
-        borderWidth: 0,
-        borderRadius: 999,
-        borderSkipped: false,
-        maxBarThickness: 15,
-        tension: 0.32,
+        backgroundColor: areaGradient(accentColor, 0.65, 0.15),
+        borderWidth: 3,
+        tension: 0.35,
+        cubicInterpolationMode: "monotone",
         fill: true,
         pointRadius: 2,
         pointHoverRadius: 4,
         pointBackgroundColor: accentColor,
         pointBorderColor: accentColor
-      }, ...(grouped.some(item => item.previous !== null) ? [{ type: "line", label: "Período anterior", data: grouped.map(item => item.previous), borderColor: mutedColor, borderDash: [5, 5], borderWidth: 2, pointRadius: 2, tension: .25, fill: false }] : [])]
+      }, ...(grouped.some(item => item.previous !== null) ? [{ type: "line", label: "Período anterior", data: grouped.map(item => item.previous), borderColor: mutedColor, backgroundColor: areaGradient(mutedColor, 0.3, 0.02), borderDash: [4, 4], borderWidth: 2.5, pointRadius: 2, pointHoverRadius: 4, pointBackgroundColor: mutedColor, pointBorderColor: mutedColor, tension: 0.35, cubicInterpolationMode: "monotone", fill: true, order: -1 }] : [])]
     },
     options: {
       responsive: true,
@@ -318,6 +332,7 @@ function getOverviewTrendDay(date) {
 
 /* ═══ PLATFORM BARS (Mix) ═══ */
 function renderPlatformBars() {
+  if (platformDonutChart) { platformDonutChart.destroy(); platformDonutChart = null; }
   const totals = calcTotals(state.currentMonth);
   const c = document.getElementById("platformBars");
   if (!c || !totals) return;
@@ -344,20 +359,78 @@ function renderPlatformBars() {
     return;
   }
 
-  const max = rows[0].net || 1;
-  const totalGross = rows.reduce((s, r) => s + r.gross, 0);
-  const totalReturns = rows.reduce((s, r) => s + r.returns, 0);
+  const totalNet = rows.reduce((s, r) => s + r.net, 0);
+  // Paleta fixa e harmoniosa (não são as cores das marcas), atribuída por participação.
+  const donutPalette = ["#FFC800", "#FF5B4D", "#3B4048", "#FFDF4D", "#2E7CF6", "#6EC3E8", "#FF5C8A", "#FF7A45", "#9B7BED", "#2EC4B6", "#F2A007", "#8FE3CF"];
+  const donutColor = (index) => donutPalette[index % donutPalette.length];
+  const lighten = (color, ratio) => {
+    const rgb = hexToRgb(color);
+    if (!rgb) return color;
+    const mix = (value) => Math.round(value + (255 - value) * ratio);
+    const hex = (value) => value.toString(16).padStart(2, "0");
+    return `#${hex(mix(rgb.r))}${hex(mix(rgb.g))}${hex(mix(rgb.b))}`;
+  };
 
   c.innerHTML = `
-    <div class="marketplace-list">${rows.map(({ platform, gross, returns, net }) => {
-    const wp = max > 0 ? (net / max) * 100 : 0;
+    <div class="platform-donut-layout">
+      <div class="platform-donut-box">
+        <canvas id="platformDonutChart" aria-label="Gráfico de participação por marketplace"></canvas>
+        <div class="platform-donut-center"><span>Total</span><strong>${R(totalNet)}</strong></div>
+      </div>
+      <ul class="platform-donut-legend">${rows.map(({ platform, gross, returns, net }, index) => {
+    const share = totalNet > 0 ? (net / totalNet) * 100 : 0;
     const returnRate = gross > 0 ? (returns / gross) * 100 : 0;
-    return `
-      <div class="marketplace-item" title="Vendas brutas: ${R(gross)} · Devoluções: ${R(returns)} (${percentBR(returnRate)}%)">${platformIcon(platform)}<div class="marketplace-data"><div><span>${escapeHtml(platform.name)}</span><strong>${R(net)}</strong></div><div class="marketplace-track"><span><i style="width:${wp.toFixed(1)}%;background:${escapeAttribute(getPlatformVisualColor(platform))}"></i></span><small>${totals.net > 0 ? (net / totals.net * 100).toFixed(1) : "0,0"}%</small></div></div></div>
-    `;
-  }).join("")}</div>
-    <p class="marketplace-note">Vendas após devoluções · total ${R(totalGross - totalReturns)}</p>
+    return `<li class="marketplace-item" title="Vendas brutas: ${R(gross)} · Devoluções: ${R(returns)} (${percentBR(returnRate)}%)"><span class="platform-donut-dot" style="background:${escapeAttribute(donutColor(index))}" aria-hidden="true"></span><span class="platform-donut-legend-text"><strong>${escapeHtml(platform.name)} · ${percentBR(share, 1)}%</strong><small>${R(net)}</small></span></li>`;
+  }).join("")}</ul>
+    </div>
+    <p class="marketplace-note">Vendas após devoluções · total ${R(totalNet)}</p>
   `;
+
+  if (typeof Chart !== "undefined") {
+    const canvas = document.getElementById("platformDonutChart");
+    const surface = getComputedStyle(document.body).getPropertyValue("--surface").trim() || "transparent";
+    if (canvas) {
+      platformDonutChart = new Chart(canvas.getContext("2d"), {
+        type: "doughnut",
+        data: {
+          labels: rows.map(({ platform }) => platform.name),
+          datasets: [{
+            data: rows.map(({ net }) => net),
+            // Degradê por fatia: tom mais claro no início → cor cheia no fim.
+            backgroundColor: (context) => {
+              const color = donutColor(context.dataIndex);
+              const { ctx, chartArea } = context.chart;
+              if (!ctx || !chartArea) return color;
+              const gradient = ctx.createLinearGradient(chartArea.left, chartArea.top, chartArea.right, chartArea.bottom);
+              gradient.addColorStop(0, lighten(color, 0.35));
+              gradient.addColorStop(1, color);
+              return gradient;
+            },
+            borderColor: surface,
+            borderWidth: 2,
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "68%",
+          animation: { duration: 350 },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (item) => {
+                  const share = totalNet > 0 ? (item.parsed / totalNet) * 100 : 0;
+                  return ` ${item.label}: ${R(item.parsed)} (${percentBR(share, 1)}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+  }
 }
 
 /* ═══ BIND DE EVENTOS DO OVERVIEW ═══ */

@@ -9,7 +9,7 @@
    ═══════════════════════════════════════════════════════════════ */
 
 import { state, getAvailablePeriods, getPeriodLabel, getPeriodYear } from "../../core/state.js";
-import { R, RS, escapeHtml, escapeAttribute, varH } from "../../core/format.js";
+import { R, RS, escapeHtml, escapeAttribute, varH, hexToRgb } from "../../core/format.js";
 import { platformBadge, platformIcon } from "../../ui/icons.js";
 import { getPlatformVisualColor, glassBarsPlugin } from "../../ui/charts.js";
 import { appIcon } from "../../ui/app-icons.js";
@@ -360,38 +360,60 @@ function renderChart(data) {
 
   const datasets = [];
 
+  // Gradiente vertical da área: cor da série no topo desvanecendo até a base.
+  const withAlpha = (color, alpha) => {
+    const rgb = hexToRgb(color) || (() => {
+      const match = String(color || "").match(/rgba?\(([^)]+)\)/);
+      if (!match) return null;
+      const parts = match[1].split(",").map(Number);
+      return parts.length >= 3 ? { r: parts[0], g: parts[1], b: parts[2] } : null;
+    })();
+    return rgb ? `rgba(${rgb.r},${rgb.g},${rgb.b},${alpha})` : color;
+  };
+  const areaGradient = (color, topAlpha, bottomAlpha) => (context) => {
+    const { ctx, chartArea } = context.chart;
+    if (!ctx || !chartArea) return withAlpha(color, topAlpha);
+    const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+    gradient.addColorStop(0, withAlpha(color, topAlpha));
+    gradient.addColorStop(1, withAlpha(color, bottomAlpha));
+    return gradient;
+  };
+
   if (stacked) {
     current.platformSeries.forEach((platform) => {
       const color = getPlatformVisualColor(platform);
       datasets.push({
-        type: "bar",
+        type: "line",
         label: platform.name,
         data: platform.data.map((value) => Number(value || 0)),
-        backgroundColor: color,
-        hoverBackgroundColor: color,
-        borderColor: "transparent",
-        borderRadius: 6,
-        borderSkipped: false,
-        maxBarThickness: 28,
-        stack: "current"
+        borderColor: color,
+        borderWidth: 2.5,
+        backgroundColor: areaGradient(color, 0.65, 0.18),
+        fill: true,
+        stack: "current",
+        tension: 0.35,
+        cubicInterpolationMode: "monotone",
+        pointRadius: 0,
+        pointHoverRadius: 4,
+        pointBackgroundColor: color,
+        pointBorderColor: color
       });
     });
   } else {
     datasets.push({
-      type: metric === "ticket" ? "line" : "bar",
+      type: "line",
       label: selectedPlatform ? selectedPlatform.name : metricLabel(),
       data: current.buckets.map((bucket) => bucket.value ?? 0),
-      backgroundColor: metric === "ticket" ? "transparent" : mainColor,
-      hoverBackgroundColor: metric === "ticket" ? "transparent" : mainColor,
       borderColor: mainColor,
-      borderWidth: metric === "ticket" ? 2.5 : 0,
-      borderRadius: 999,
-      borderSkipped: false,
-      maxBarThickness: 30,
-      tension: 0.3,
+      borderWidth: 3,
+      backgroundColor: areaGradient(mainColor, metric === "ticket" ? 0.55 : 0.65, 0.15),
+      tension: 0.35,
+      cubicInterpolationMode: "monotone",
       pointRadius: metric === "ticket" ? 3 : 0,
       pointHoverRadius: 5,
-      fill: false,
+      pointBackgroundColor: mainColor,
+      pointBorderColor: mainColor,
+      fill: true,
       stack: "current"
     });
   }
@@ -402,14 +424,18 @@ function renderChart(data) {
       label: data.comparisonLabel,
       data: previousByPosition,
       borderColor: muted,
-      backgroundColor: "transparent",
-      borderDash: [5, 4],
-      borderWidth: 2,
+      backgroundColor: areaGradient(muted, 0.3, 0.02),
+      borderDash: [4, 4],
+      borderWidth: 2.5,
       pointRadius: 2,
       pointHoverRadius: 4,
-      tension: 0.25,
+      pointBackgroundColor: muted,
+      pointBorderColor: muted,
+      tension: 0.35,
+      cubicInterpolationMode: "monotone",
       spanGaps: true,
-      fill: false
+      fill: true,
+      order: -1
     });
   }
 
@@ -421,7 +447,7 @@ function renderChart(data) {
   };
 
   const config = {
-    type: stacked ? "bar" : (metric === "ticket" ? "line" : "bar"),
+    type: "line",
     plugins: [glassBarsPlugin],
     data: { labels: current.labels, datasets },
     options: {
