@@ -8,6 +8,7 @@
 <link rel="apple-touch-icon" href="/assets/kanri-icon.png">
 <link rel="stylesheet" href="/styles/main.css">
 <link id="liquidGlassStylesheet" rel="stylesheet" href="/styles/themes/liquid-glass.css" disabled>
+<link id="violetStylesheet" rel="stylesheet" href="/styles/themes/violet.css" disabled>
 <script type="module" src="/scripts/main.js" defer></script>
 </head>
 <body class="dark-theme">
@@ -18,12 +19,12 @@
     var STORAGE_SKIN = "dashboard-vendas-theme-skin-v1";
     var skin = localStorage.getItem(STORAGE_SKIN);
     var mode = localStorage.getItem(STORAGE_MODE) || "dark";
-    if (skin === "liquid-clean" || skin === "liquid-dark") {
+    if (skin === "liquid-clean" || skin === "liquid-dark" || skin === "violet-clean" || skin === "violet-dark") {
       document.documentElement.dataset.theme = skin;
       document.body.dataset.themeSkin = skin;
-      mode = skin === "liquid-dark" ? "dark" : "light";
-      var liquid = document.getElementById("liquidGlassStylesheet");
-      if (liquid) liquid.disabled = false;
+      mode = (skin === "liquid-dark" || skin === "violet-dark") ? "dark" : "light";
+      var sheet = document.getElementById(skin.startsWith("violet") ? "violetStylesheet" : "liquidGlassStylesheet");
+      if (sheet) sheet.disabled = false;
     }
     var effective = mode === "auto"
       ? (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
@@ -553,7 +554,7 @@
         </div>
       </section>
       <section class="card account-appearance"><div><h2 class="card-title"><span data-app-icon="monitor"></span>Aparência</h2><p class="card-sub">Escolha o tema da interface.</p></div><div class="appearance-options" role="group" aria-label="Tema da aplicação"><button type="button" data-theme-choice="dark"><strong>Modo escuro</strong><span>Fundo escuro e destaques em ciano</span></button><button type="button" data-theme-choice="light"><strong>Modo claro</strong><span>Fundo claro e contraste suave</span></button><button type="button" data-theme-choice="auto"><strong>Automático</strong><span>Segue o tema do sistema</span></button></div></section>
-      <section class="card account-skin-appearance"><div><h2 class="card-title"><span data-app-icon="monitor"></span>Estilo visual</h2><p class="card-sub">Aplique um acabamento de vidro. Trocar o modo acima volta ao padrão.</p></div><div class="appearance-skins" role="group" aria-label="Estilo visual"><button type="button" data-skin-choice="default"><strong>Padrão</strong><span>O visual atual do Kanri</span></button><button type="button" data-skin-choice="liquid-clean"><strong>Liquid Glass Clean</strong><span>Vidro claro com fundo suave</span></button><button type="button" data-skin-choice="liquid-dark"><strong>Liquid Glass Dark</strong><span>Vidro escuro com brilho ciano</span></button></div></section>
+      <section class="card account-skin-appearance"><div><h2 class="card-title"><span data-app-icon="monitor"></span>Estilo visual</h2><p class="card-sub">Escolha um acabamento visual. Trocar o modo acima volta ao padrão.</p></div><div class="appearance-skins" role="group" aria-label="Estilo visual"><button type="button" data-skin-choice="default"><strong>Padrão</strong><span>O visual atual do Kanri</span></button><button type="button" data-skin-choice="liquid-clean"><strong>Liquid Glass Clean</strong><span>Vidro claro com fundo suave</span></button><button type="button" data-skin-choice="liquid-dark"><strong>Liquid Glass Dark</strong><span>Vidro escuro com brilho ciano</span></button><button type="button" data-skin-choice="violet-clean"><strong>Violeta Clean</strong><span>Roxo claro com acento violeta</span></button><button type="button" data-skin-choice="violet-dark"><strong>Violeta Dark</strong><span>Roxo escuro elegante</span></button></div></section>
     </main>
   </section>
 </div>

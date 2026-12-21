@@ -1,0 +1,99 @@
+/* THEMES: Violeta (opcionais) — skins "violet-clean" (claro) e
+   "violet-dark" (escuro), no mesmo mecanismo das skins Liquid Glass:
+   tudo escopado em html[data-theme="violet-clean"|"violet-dark"].
+   Sem o atributo (ou com a folha desabilitada), o visual padrão do app
+   permanece exatamente igual. Paleta: violeta #7c3aed sobre tinta
+   violeta-escura; verde/vermelho semânticos preservados. */
+
+html[data-theme="violet-clean"] body {
+  --bg: #f4f4f8;
+  --surface: #ffffff;
+  --surface-2: #fafaff;
+  --surface-3: #f1eff8;
+  --border: rgba(76, 29, 149, 0.10);
+  --border-2: rgba(76, 29, 149, 0.18);
+  --text: #1b1430;
+  --muted: #716a86;
+  --muted-2: #554d6e;
+  --muted2: var(--muted);
+  --accent: #7c3aed;
+  --accent-2: #a78bfa;
+  --accent-3: #e11d48;
+  --accent-4: #8b5cf6;
+  --green: #059669;
+  --red: #dc2626;
+  --on-accent: #ffffff;
+  --accent-soft: #f1eafe;
+  --accent-soft-border: #d8ccfb;
+  --icon-blue: #7c3aed;
+  --icon-blue-bg: #f1eafe;
+  --icon-green: #059669;
+  --icon-green-bg: #e7f6f0;
+  --icon-purple: #7c3aed;
+  --icon-purple-bg: #f1eafe;
+  --avatar-bg: #efe9fb;
+  --avatar-text: #4c1d95;
+  --track: #e6e1f2;
+  --track-alt: #ece8f6;
+  --roas-from: #f1eafe;
+  --roas-to: #faf8ff;
+  --roas-border: #d8ccfb;
+  --roas-value: #6d28d9;
+  --shadow-soft: rgba(46, 16, 101, 0.05);
+  --shadow-sm: 0 2px 10px rgba(46, 16, 101, 0.06);
+  --shadow-md: 0 4px 18px rgba(46, 16, 101, 0.09);
+  --shadow-lg: 0 10px 34px rgba(46, 16, 101, 0.13);
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --ambient-bg:
+    radial-gradient(circle at 10% 5%, rgba(167, 139, 250, 0.20), transparent 45%),
+    radial-gradient(circle at 90% 90%, rgba(124, 58, 237, 0.12), transparent 50%),
+    var(--bg);
+}
+
+html[data-theme="violet-dark"] body {
+  --bg: #0d0a16;
+  --surface: #161021;
+  --surface-2: #1c162e;
+  --surface-3: #241b3d;
+  --border: rgba(196, 181, 253, 0.12);
+  --border-2: rgba(196, 181, 253, 0.22);
+  --text: #f1edfb;
+  --muted: #9a8fb5;
+  --muted-2: #b7abd4;
+  --muted2: var(--muted);
+  --accent: #8b5cf6;
+  --accent-2: #a78bfa;
+  --accent-3: #fb7185;
+  --accent-4: #c4b5fd;
+  --green: #4ade80;
+  --red: #f87171;
+  --on-accent: #ffffff;
+  --accent-soft: #2a1a4d;
+  --accent-soft-border: #4c2f85;
+  --icon-blue: #a78bfa;
+  --icon-blue-bg: #2a1a4d;
+  --icon-green: #4ade80;
+  --icon-green-bg: #0d2f27;
+  --icon-purple: #c4b5fd;
+  --icon-purple-bg: #2a1a4d;
+  --avatar-bg: #2a1a4d;
+  --avatar-text: #ddd3f5;
+  --track: #241b3d;
+  --track-alt: #1e1733;
+  --roas-from: #1c1433;
+  --roas-to: #241b3d;
+  --roas-border: #4c2f85;
+  --roas-value: #c4b5fd;
+  --shadow-soft: rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 18px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 10px 34px rgba(0, 0, 0, 0.5);
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --overlay: rgba(5, 2, 12, 0.72);
+  --ambient-bg:
+    radial-gradient(circle at 10% 5%, rgba(124, 58, 237, 0.22), transparent 50%),
+    radial-gradient(circle at 90% 90%, rgba(76, 29, 149, 0.25), transparent 55%),
+    linear-gradient(160deg, #0d0a16, #0a0812 55%, #0d0a18);
+}

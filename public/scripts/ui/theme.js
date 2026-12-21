@@ -11,7 +11,7 @@ const LEGACY_THEME_KEY = "dashboard-theme-v1";
 const DEFAULT_MODE = "dark";
 const VALID_MODES = ["auto", "light", "dark"];
 const DEFAULT_SKIN = "default";
-const VALID_SKINS = ["default", "liquid-clean", "liquid-dark"];
+const VALID_SKINS = ["default", "liquid-clean", "liquid-dark", "violet-clean", "violet-dark"];
 
 let currentMode = DEFAULT_MODE;
 let currentSkin = DEFAULT_SKIN;
@@ -55,8 +55,8 @@ function saveSkin(skin) {
 
 /* ═══ Tema efetivo ═══ */
 function resolveEffectiveTheme() {
-  if (currentSkin === "liquid-clean") return "light";
-  if (currentSkin === "liquid-dark") return "dark";
+  if (currentSkin === "liquid-clean" || currentSkin === "violet-clean") return "light";
+  if (currentSkin === "liquid-dark" || currentSkin === "violet-dark") return "dark";
   if (currentMode === "light") return "light";
   if (currentMode === "dark") return "dark";
   return mediaQuery?.matches ? "dark" : "light";
@@ -95,9 +95,11 @@ function updateSkinChoices() {
 }
 
 function applyToDom() {
-  // O CSS dos temas liquid só é baixado/aplicado quando um deles está ativo.
+  // O CSS de cada tema opcional só é aplicado quando ele está ativo.
   const liquidLink = document.getElementById("liquidGlassStylesheet");
-  if (liquidLink) liquidLink.disabled = currentSkin === DEFAULT_SKIN;
+  if (liquidLink) liquidLink.disabled = !["liquid-clean", "liquid-dark"].includes(currentSkin);
+  const violetLink = document.getElementById("violetStylesheet");
+  if (violetLink) violetLink.disabled = !["violet-clean", "violet-dark"].includes(currentSkin);
   const effective = resolveEffectiveTheme();
   const isDark = effective === "dark";
 
@@ -144,11 +146,11 @@ export function setSkin(skin) {
   if (!VALID_SKINS.includes(skin)) return;
   currentSkin = skin;
   saveSkin(skin);
-  // Cada estilo líquido usa a base clara/escura correspondente.
-  if (skin === "liquid-clean") {
+  // Cada estilo usa a base clara/escura correspondente.
+  if (skin === "liquid-clean" || skin === "violet-clean") {
     currentMode = "light";
     saveMode(currentMode);
-  } else if (skin === "liquid-dark") {
+  } else if (skin === "liquid-dark" || skin === "violet-dark") {
     currentMode = "dark";
     saveMode(currentMode);
   }
