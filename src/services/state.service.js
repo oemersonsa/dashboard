@@ -62,9 +62,10 @@ async function replaceBusinessState(userId, state, expectedUpdatedAt) {
           if (amount <= 0 && orders <= 0 && refunds <= 0) continue;
           statements.push({
             sql: `INSERT INTO sales
-                  (user_id, platform_id, month, date, amount, orders_count, refund_amount, created_at, updated_at)
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            args: [userId, platformId, month, day.d, amount, orders, refunds, timestamp, timestamp]
+                  (user_id, platform_id, month, date, amount, orders_count, refund_amount, amount_cents, refund_cents, created_at, updated_at)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            args: [userId, platformId, month, day.d, amount, orders, refunds,
+              Math.round(amount * 100), Math.round(refunds * 100), timestamp, timestamp]
           });
         }
       }
@@ -79,9 +80,9 @@ async function replaceBusinessState(userId, state, expectedUpdatedAt) {
         if (amount <= 0) continue;
         statements.push({
           sql: `INSERT INTO returns
-                (user_id, platform_id, month, amount, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?)`,
-          args: [userId, platformId, month, amount, timestamp, timestamp]
+                (user_id, platform_id, month, amount, amount_cents, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          args: [userId, platformId, month, amount, Math.round(amount * 100), timestamp, timestamp]
         });
       }
     }

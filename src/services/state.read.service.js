@@ -46,8 +46,8 @@ async function readBusinessState(userId, options = {}) {
     const clause = selected ? ` AND month IN (${selected.map(() => "?").join(",") || "NULL"})` : "";
     const args = [userId, ...(selected || [])];
     const data = await tx.batch([
-      { sql: `SELECT platform_id, month, date, amount, orders_count, refund_amount FROM sales WHERE user_id = ?${clause} ORDER BY month, date, platform_id`, args },
-      { sql: `SELECT platform_id, month, amount FROM returns WHERE user_id = ?${clause}`, args },
+      { sql: `SELECT platform_id, month, date, amount, amount_cents, orders_count, refund_amount, refund_cents FROM sales WHERE user_id = ?${clause} ORDER BY month, date, platform_id`, args },
+      { sql: `SELECT platform_id, month, amount, amount_cents FROM returns WHERE user_id = ?${clause}`, args },
       { sql: `SELECT month, date FROM logged_days WHERE user_id = ?${clause} ORDER BY month, date`, args }
     ]);
     const keyById = new Map(platformRows.map(row => [String(row.id), row.platform_key]));
@@ -63,13 +63,19 @@ async function readBusinessState(userId, options = {}) {
     for (const row of data[0].rows) {
       const key = keyById.get(String(row.platform_id));
       if (!key) continue;
-      const day = getDay(row.month, row.date); day[key] = Number(row.amount || 0); day[`orders_${key}`] = Number(row.orders_count || 0);
-      if (Number(row.refund_amount) > 0) day[`refunds_${key}`] = Number(row.refund_amount);
+      const day = getDay(row.month, row.date);
+      // Centavos inteiros são a fonte quando existem (migration 021);
+      // o REAL é só fallback para linhas anteriores à escrita dupla.
+      day[key] = row.amount_cents !== null && row.amount_cents !== undefined ? Number(row.amount_cents) / 100 : Number(row.amount || 0);
+      day[`orders_${key}`] = Number(row.orders_count || 0);
+      const refundReais = row.refund_cents !== null && row.refund_cents !== undefined ? Number(row.refund_cents) / 100 : Number(row.refund_amount || 0);
+      if (refundReais > 0) day[`refunds_${key}`] = refundReais;
     }
     for (const row of data[1].rows) {
       const key = keyById.get(String(row.platform_id));
       if (!key) continue;
-      db[row.month] ||= { days: [], returns: {} }; db[row.month].returns[key] = Number(row.amount || 0);
+      db[row.month] ||= { days: [], returns: {} };
+      db[row.month].returns[key] = row.amount_cents !== null && row.amount_cents !== undefined ? Number(row.amount_cents) / 100 : Number(row.amount || 0);
     }
     for (const month of Object.values(db)) {
       month.days.sort((a, b) => Number(a.d.slice(0, 2)) - Number(b.d.slice(0, 2)));

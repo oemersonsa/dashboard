@@ -56,6 +56,52 @@ async function pricingFor(user) {
   return { products: pricing?.products || [], profiles };
 }
 
+function marginSource() {
+  const value = String(process.env.OM_MARGIN_SOURCE || "calc").toLocaleLowerCase("pt-BR");
+  return ["view", "compare"].includes(value) ? value : "calc";
+}
+
+const divergencesLogged = new Set();
+
+// Resultado a partir das colunas materiais (mesma fórmula da view
+// v_order_margin): usado quando OM_MARGIN_SOURCE=view/compare e a linha
+// já foi materializada (F2). Devolve null quando não há colunas.
+function calculationFromMaterialized(row, order, settings, profile, fallback) {
+  if (row.gross_cents === null || row.gross_cents === undefined) return null;
+  const costs = {
+    feeCents: row.fee_cents, shippingCents: row.shipping_cents,
+    productCostCents: row.product_cents, packagingCents: row.packaging_cents,
+    taxCents: row.tax_cents, otherCents: row.other_cents,
+    adsCents: row.ads_cents, affiliateCents: row.affiliate_cents,
+    productRefundCents: row.product_refund_cents
+  };
+  const missing = Object.entries(costs).filter(([, value]) => value === null || value === undefined)
+    .map(([field]) => field);
+  if (!settings.reviewed) missing.push("review");
+  if (order.returnState === "in_progress") missing.push("returnInProgress");
+  const eligible = order.status === "paid" && order.currency === "BRL" && known(row.gross_cents);
+  const sellerDiscountCents = known(row.seller_discount_cents) ? row.seller_discount_cents : 0;
+  const confirmedRefundCents = known(costs.productRefundCents) ? costs.productRefundCents : 0;
+  const netRevenueCents = known(row.gross_cents)
+    ? row.gross_cents - sellerDiscountCents - confirmedRefundCents : null;
+  const ready = eligible && !missing.length;
+  const knownCostsCents = Object.values(costs).reduce((sum, value) => sum + (value || 0), 0)
+    + (known(row.extra_charges_cents) ? row.extra_charges_cents : 0);
+  const creditCents = known(row.credit_cents) ? row.credit_cents : 0;
+  const profitCents = ready ? row.gross_cents - sellerDiscountCents - knownCostsCents + creditCents : null;
+  const goal = typeof profile?.marginGoalPercent === "number" && Number.isFinite(profile.marginGoalPercent) && profile.marginGoalPercent >= 0
+    ? Math.min(profile.marginGoalPercent, 100) : null;
+  const marginPercent = profitCents !== null && netRevenueCents > 0 ? profitCents / netRevenueCents * 100 : null;
+  return {
+    ...fallback, costs, ready, missing, eligible,
+    profitCents, marginPercent, netRevenueCents,
+    sellerDiscountCents, creditCents,
+    goalPercent: goal,
+    belowGoal: ready && marginPercent !== null && goal !== null && marginPercent < goal,
+    estimated: false
+  };
+}
+
 function analysis(row, pricing) {
   const stored = parse(row.order_json ?? row.payload);
   const platformKey = validPlatformKey(row.platform_key || stored.platformKey) || DEFAULT_PLATFORM;
@@ -65,10 +111,30 @@ function analysis(row, pricing) {
     shipping: { costCents: known(order.shippingCents) ? order.shippingCents : null },
     billing: { status: "manual", saleFeeCents: known(order.saleFeeCents) ? order.saleFeeCents : null, charges: [] }
   };
-  const calculation = calculate(order, financial, settings, pricing?.products || [], pricing?.profiles?.[platformKey] || null);
+  const profile = pricing?.profiles?.[platformKey] || null;
+  const calculation = calculate(order, financial, settings, pricing?.products || [], profile);
   // Na análise por planilha não há estimativa da API: tarifa, frete e custos
   // são valores informados/importados e conferidos pelo usuário.
   if (calculation.ready) calculation.estimated = false;
+  // F4/F5: fonte da margem atrás de flag. "calc" (padrão) mantém o
+  // comportamento atual; "view" usa as colunas materiais; "compare"
+  // mantém o calc na resposta e loga divergências (uma vez por pedido).
+  const source = marginSource();
+  if (source !== "calc") {
+    const fromView = calculationFromMaterialized(row, order, settings, profile, calculation);
+    if (fromView) {
+      if (source === "compare") {
+        const key = `${platformKey}|${order.id}`;
+        if ((fromView.ready !== calculation.ready || fromView.profitCents !== calculation.profitCents)
+            && !divergencesLogged.has(key)) {
+          divergencesLogged.add(key);
+          console.warn(`[om-margin-divergence] ${key} calc=${calculation.ready}/${calculation.profitCents} view=${fromView.ready}/${fromView.profitCents}`);
+        }
+      } else {
+        return { order, financial, settings, updatedAt: row.costs_updated_at || "", financialUpdatedAt: null, calculation: fromView };
+      }
+    }
+  }
   return { order, financial, settings, updatedAt: row.costs_updated_at || "", financialUpdatedAt: null, calculation };
 }
 
@@ -143,6 +209,32 @@ function orderCharges(order) {
   return charges;
 }
 
+// Resolução de custos na escrita (F2 do plano de margem SQL): roda a
+// precedência atual uma vez e devolve os valores inteiros persistidos em
+// om_orders. NULL permanece NULL (custo desconhecido → pendente).
+const MATERIALIZED_COLUMNS = ["gross_cents", "seller_discount_cents", "fee_cents", "shipping_cents",
+  "tax_cents", "product_cents", "packaging_cents", "other_cents", "ads_cents", "affiliate_cents",
+  "product_refund_cents", "credit_cents", "extra_charges_cents"];
+
+function materializedFrom(order, settings, pricing) {
+  const platformKey = order.platformKey || DEFAULT_PLATFORM;
+  const financial = {
+    shipping: { costCents: known(order.shippingCents) ? order.shippingCents : null },
+    billing: { status: "manual", saleFeeCents: known(order.saleFeeCents) ? order.saleFeeCents : null, charges: [] }
+  };
+  const calc = calculate(order, financial, settings || {}, pricing?.products || [], pricing?.profiles?.[platformKey] || null);
+  const c = calc.costs;
+  return {
+    gross_cents: known(order.grossCents) ? order.grossCents : null,
+    seller_discount_cents: known(order.sellerDiscountCents) ? order.sellerDiscountCents : 0,
+    fee_cents: c.feeCents, shipping_cents: c.shippingCents, tax_cents: c.taxCents,
+    product_cents: c.productCostCents, packaging_cents: c.packagingCents,
+    other_cents: c.otherCents, ads_cents: c.adsCents, affiliate_cents: c.affiliateCents,
+    product_refund_cents: c.productRefundCents,
+    credit_cents: calc.creditCents, extra_charges_cents: calc.extraCents
+  };
+}
+
 async function importOrders(user, input) {
   if (!input || !Array.isArray(input.orders) || !input.orders.length || input.orders.length > MAX_ORDERS) fail("om_empty_import");
   const validated = input.orders.map(validateOrder);
@@ -152,6 +244,8 @@ async function importOrders(user, input) {
   const reportType = typeof input.reportType === "string" && input.reportType ? input.reportType.slice(0, 80) : "sales";
   const timestamp = new Date().toISOString();
   const importId = crypto.randomUUID();
+  // pricingFor usa o cliente global: chamar fora da transação (F2).
+  const pricing = await pricingFor(user);
   let created = 0;
   await withTransaction(async tx => {
     const existing = new Set();
@@ -171,11 +265,28 @@ async function importOrders(user, input) {
       }
     }
     created = unique.filter(order => !existing.has(`${order.platformKey}|${order.id}`)).length;
-    const writes = unique.map(order => ({
-      sql: `INSERT INTO om_orders(user_id, platform_key, order_id, date_created, payload, imported_at) VALUES(?,?,?,?,?,?)
-        ON CONFLICT(user_id, platform_key, order_id) DO UPDATE SET date_created=excluded.date_created, payload=excluded.payload, imported_at=excluded.imported_at`,
-      args: [user, order.platformKey, order.id, order.day, JSON.stringify(order), timestamp]
-    }));
+    // Custos manuais já salvos participam da resolução na reimportação
+    // (mesma precedência da leitura atual), para não perder overrides.
+    const savedSettings = new Map();
+    for (const [platformKey, ids] of byPlatform) {
+      for (let start = 0; start < ids.length; start += 400) {
+        const chunk = ids.slice(start, start + 400);
+        const found = (await tx.execute({
+          sql: `SELECT order_id, payload FROM om_order_costs WHERE user_id = ? AND platform_key = ? AND order_id IN (${chunk.map(() => "?").join(",")})`,
+          args: [user, platformKey, ...chunk]
+        })).rows;
+        for (const row of found) savedSettings.set(`${platformKey}|${row.order_id}`, parse(row.payload));
+      }
+    }
+    const writes = unique.map(order => {
+      const mat = materializedFrom(order, savedSettings.get(`${order.platformKey}|${order.id}`) || {}, pricing);
+      return {
+        sql: `INSERT INTO om_orders(user_id, platform_key, order_id, date_created, payload, imported_at, ${MATERIALIZED_COLUMNS.join(", ")}) VALUES(?,?,?,?,?,?${MATERIALIZED_COLUMNS.map(() => ",?").join("")})
+          ON CONFLICT(user_id, platform_key, order_id) DO UPDATE SET date_created=excluded.date_created, payload=excluded.payload, imported_at=excluded.imported_at${MATERIALIZED_COLUMNS.map(column => `, ${column}=excluded.${column}`).join("")}`,
+        args: [user, order.platformKey, order.id, order.day, JSON.stringify(order), timestamp,
+          ...MATERIALIZED_COLUMNS.map(column => mat[column])]
+      };
+    });
     for (let start = 0; start < writes.length; start += 200) await tx.batch(writes.slice(start, start + 200));
     const chargeWrites = [];
     for (const order of unique) {
@@ -223,7 +334,7 @@ async function list(user, input) {
   if (!Number.isInteger(offset) || offset < 0 || offset % 50 || offset > 9950 || q.length > 100 ||
       !["all", "paid", "cancelled"].includes(input.status || "all") || !["all", "pending", "profit", "loss", "below_goal"].includes(input.margin || "all") ||
       !["date", "profit", "margin", "sales"].includes(input.sort || "date")) fail("om_invalid_filters");
-  const rows = await queryAll(`SELECT o.platform_key, o.payload AS order_json, o.date_created, o.imported_at, c.payload AS costs_json, c.updated_at AS costs_updated_at
+  const rows = await queryAll(`SELECT o.platform_key, o.payload AS order_json, o.date_created, o.imported_at, c.payload AS costs_json, c.updated_at AS costs_updated_at, ${MATERIALIZED_SELECT}
     FROM om_orders o LEFT JOIN om_order_costs c ON c.user_id = o.user_id AND c.platform_key = o.platform_key AND c.order_id = o.order_id
     WHERE o.user_id = ? AND o.date_created >= ? AND o.date_created <= ? AND (? = 'all' OR o.platform_key = ?)
     ORDER BY o.date_created DESC, o.order_id DESC LIMIT 10001`, [user, from, to, platform, platform]);
@@ -263,7 +374,9 @@ async function list(user, input) {
     records: data.slice(offset, offset + 50).map(({ order, calculation, updatedAt }) => ({ order, calculation, updatedAt })) };
 }
 
-const ORDER_SELECT = `SELECT o.platform_key, o.payload AS order_json, o.date_created, c.payload AS costs_json, c.updated_at AS costs_updated_at
+const MATERIALIZED_SELECT = MATERIALIZED_COLUMNS.map(column => `o.${column}`).join(", ");
+
+const ORDER_SELECT = `SELECT o.platform_key, o.payload AS order_json, o.date_created, c.payload AS costs_json, c.updated_at AS costs_updated_at, ${MATERIALIZED_SELECT}
   FROM om_orders o LEFT JOIN om_order_costs c ON c.user_id = o.user_id AND c.platform_key = o.platform_key AND c.order_id = o.order_id`;
 
 async function detail(user, id, platformKey = "") {
@@ -311,6 +424,7 @@ async function saveCosts(user, id, input, platformKey = "") {
   const wanted = validPlatformKey(platformKey);
   let resolvedPlatform = wanted;
   const timestampHolder = { value: "" };
+  const pricing = await pricingFor(user);
   await withTransaction(async tx => {
     if (!resolvedPlatform) {
       const found = (await tx.execute({
@@ -322,13 +436,20 @@ async function saveCosts(user, id, input, platformKey = "") {
     }
     const current = (await tx.execute({ sql: "SELECT updated_at FROM om_order_costs WHERE user_id = ? AND platform_key = ? AND order_id = ?", args: [user, resolvedPlatform, String(id)] })).rows[0];
     if ((current?.updated_at || "") !== input.expectedUpdatedAt) fail("om_cost_conflict", 409);
-    const exists = (await tx.execute({ sql: "SELECT 1 FROM om_orders WHERE user_id = ? AND platform_key = ? AND order_id = ?", args: [user, resolvedPlatform, String(id)] })).rows[0];
+    const exists = (await tx.execute({ sql: "SELECT payload FROM om_orders WHERE user_id = ? AND platform_key = ? AND order_id = ?", args: [user, resolvedPlatform, String(id)] })).rows[0];
     if (!exists) fail("om_order_not_found", 404);
     const timestamp = nextVersionIso(current?.updated_at);
     timestampHolder.value = timestamp;
     await tx.execute({ sql: `INSERT INTO om_order_costs(user_id, platform_key, order_id, payload, updated_at) VALUES(?,?,?,?,?)
       ON CONFLICT(user_id, platform_key, order_id) DO UPDATE SET payload=excluded.payload, updated_at=excluded.updated_at`,
       args: [user, resolvedPlatform, String(id), JSON.stringify(settings), timestamp] });
+    // Persiste o resultado resolvido com os custos recém-salvos (F2).
+    const storedOrder = { ...parse(exists.payload), platformKey: resolvedPlatform };
+    const mat = materializedFrom(storedOrder, settings, pricing);
+    await tx.execute({
+      sql: `UPDATE om_orders SET ${MATERIALIZED_COLUMNS.map(column => `${column} = ?`).join(", ")} WHERE user_id = ? AND platform_key = ? AND order_id = ?`,
+      args: [...MATERIALIZED_COLUMNS.map(column => mat[column]), user, resolvedPlatform, String(id)]
+    });
   });
   return detail(user, id, resolvedPlatform);
 }
@@ -354,4 +475,5 @@ async function clear(user, platform = "all") {
   });
 }
 
-module.exports = { importOrders, listImports, list, detail, saveCosts, clear };
+module.exports = { importOrders, listImports, list, detail, saveCosts, clear,
+  materializedFrom, MATERIALIZED_COLUMNS, pricingFor };

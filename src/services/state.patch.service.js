@@ -87,17 +87,17 @@ async function patchBusinessState(userId, changes, expectedUpdatedAt) {
               AND platform_id IN (SELECT id FROM platforms WHERE user_id = ? AND platform_key = ?)`, args: [userId, month, day.d, userId, key] });
             continue;
           }
-          statements.push({ sql: `INSERT INTO sales (user_id, platform_id, month, date, amount, orders_count, refund_amount, created_at, updated_at)
-            SELECT ?, id, ?, ?, ?, ?, ?, ?, ? FROM platforms WHERE user_id = ? AND platform_key = ?
-            ON CONFLICT(user_id, platform_id, month, date) DO UPDATE SET amount=excluded.amount, orders_count=excluded.orders_count, refund_amount=excluded.refund_amount, updated_at=excluded.updated_at`,
-            args: [userId, month, day.d, amount, orders, refunds, timestamp, timestamp, userId, key] });
+          statements.push({ sql: `INSERT INTO sales (user_id, platform_id, month, date, amount, orders_count, refund_amount, amount_cents, refund_cents, created_at, updated_at)
+            SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM platforms WHERE user_id = ? AND platform_key = ?
+            ON CONFLICT(user_id, platform_id, month, date) DO UPDATE SET amount=excluded.amount, orders_count=excluded.orders_count, refund_amount=excluded.refund_amount, amount_cents=excluded.amount_cents, refund_cents=excluded.refund_cents, updated_at=excluded.updated_at`,
+            args: [userId, month, day.d, amount, orders, refunds, Math.round(amount * 100), Math.round(refunds * 100), timestamp, timestamp, userId, key] });
         }
       }
       for (const [key, amount] of Object.entries(data.returns)) {
-        statements.push({ sql: `INSERT INTO returns (user_id, platform_id, month, amount, created_at, updated_at)
-          SELECT ?, id, ?, ?, ?, ? FROM platforms WHERE user_id = ? AND platform_key = ?
-          ON CONFLICT(user_id, platform_id, month) DO UPDATE SET amount=excluded.amount, updated_at=excluded.updated_at`,
-          args: [userId, month, amount, timestamp, timestamp, userId, key] });
+        statements.push({ sql: `INSERT INTO returns (user_id, platform_id, month, amount, amount_cents, created_at, updated_at)
+          SELECT ?, id, ?, ?, ?, ?, ? FROM platforms WHERE user_id = ? AND platform_key = ?
+          ON CONFLICT(user_id, platform_id, month) DO UPDATE SET amount=excluded.amount, amount_cents=excluded.amount_cents, updated_at=excluded.updated_at`,
+          args: [userId, month, amount, Math.round(amount * 100), timestamp, timestamp, userId, key] });
       }
     }
     for (const [month, goal] of Object.entries(changes.goals || {})) {
