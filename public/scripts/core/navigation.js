@@ -1,5 +1,5 @@
-const screens = new Set(["hub", "dashboard", "account", "more", "backups", "reports"]);
-const tabs = new Set(["overview", "analytics", "entries", "projection", "calculator", "roas", "orders", "returnsAnalysis"]);
+const screens = new Set(["dashboard", "account", "more", "backups", "reports"]);
+const tabs = new Set(["overview", "analytics", "entries", "projection", "calculator", "roas", "orders"]);
 
 /* Telas antigas de evolução foram consolidadas na análise de vendas. */
 const TAB_ALIASES = {
@@ -16,7 +16,9 @@ export function normalizeTab(tab) {
 
 export function readRoute(hash) {
   const [path, query = ""] = String(hash || "").replace(/^#\/?/, "").split("?");
-  const [screen, rawTab] = path.split("/");
+  const [rawScreen, rawTab] = path.split("/");
+  /* A antiga tela inicial ("hub") foi removida: redireciona para o dashboard. */
+  const screen = rawScreen === "hub" ? "dashboard" : rawScreen;
   if (!screens.has(screen)) return null;
   const tab = normalizeTab(rawTab);
   const month = new URLSearchParams(query).get("month");

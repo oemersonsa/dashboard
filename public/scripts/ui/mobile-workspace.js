@@ -1,19 +1,18 @@
-import { state, getAvailablePeriods, getPeriodLabel, getMonthDays } from "../core/state.js";
+import { state, getAvailablePeriods, getPeriodLabel } from "../core/state.js";
 import { escapeHtml as esc, escapeAttribute as attr, R as RS } from "../core/format.js";
 import { appIcon } from "./app-icons.js";
-import { calcTotals, getLoggedDays } from "../features/sales/sales.calc.js";
+import { calcTotals } from "../features/sales/sales.calc.js";
 import { renderDailyTable } from "../features/sales/sales.daily.ui.js";
-import { computeGoalProgress } from "../features/goals/goals.calc.js";
 import { getCachedAccountProfile, loadAccountProfile } from "../features/account/account.ui.js";
 import { openModal } from "./modal.js";
 import { syncMonthPickers } from "./month-picker.js";
 
 const media = matchMedia("(max-width: 860px)");
 const utilityScreens = new Set(["more", "backups", "reports"]);
-const titles = { hub: "Kanri", more: "Mais", backups: "Backups", reports: "Relatórios", account: "Minha conta", setup: "Plataformas",
-  overview: "Visão geral", entries: "Registrar vendas", analytics: "Análise de vendas", orders: "Vendas", returnsAnalysis: "Análise de devoluções", projection: "Metas e projeção", calculator: "Preço de venda", roas: "Calculadora de ROAS" };
-const analyses = [["overview", "Visão geral", "bars"], ["entries", "Lançamentos", "clipboard"], ["analytics", "Análise de vendas", "trend"], ["orders", "Vendas", "orders"], ["returnsAnalysis", "Devoluções", "returns"], ["projection", "Metas e projeção", "target"]];
-let api, visible = false, queued = false, historySignature = "", hubSignature = "", reportSignature = "", user = "";
+const titles = { more: "Mais", backups: "Backups", reports: "Relatórios", account: "Minha conta", setup: "Plataformas",
+  overview: "Dashboard", entries: "Registrar vendas", analytics: "Análise de vendas", orders: "Vendas", projection: "Metas e projeção", calculator: "Preço de venda", roas: "Calculadora de ROAS" };
+const analyses = [["overview", "Dashboard", "bars"], ["entries", "Lançamentos", "clipboard"], ["analytics", "Análise de vendas", "trend"], ["orders", "Vendas", "orders"], ["projection", "Metas e projeção", "target"]];
+let api, visible = false, queued = false, historySignature = "", reportSignature = "", user = "";
 const el = id => document.getElementById(id);
 const setText = (element, text) => { if (element && element.textContent !== text) element.textContent = text; };
 const row = (title, icon, attributes, subtitle = "") => `<button class="mobile-menu-row" type="button" ${attributes}>${appIcon(icon)}<span><strong>${title}</strong>${subtitle ? `<small>${subtitle}</small>` : ""}</span><span aria-hidden="true">›</span></button>`;
@@ -40,7 +39,7 @@ export function initMobileWorkspace(callbacks) {
   app.append(screen);
   const nav = document.createElement("nav");
   nav.id = "mobileBottomNav"; nav.className = "mobile-only mobile-bottom-nav"; nav.hidden = true; nav.setAttribute("aria-label", "Navegação principal mobile");
-  nav.innerHTML = [["hub", "Início", "home"], ["panel", "Painel", "bars"], ["register", "Registrar", "plus"], ["more", "Mais", "more"]].map(([action, label, icon]) => `<button type="button" data-mobile-nav="${action}" aria-label="${action === "register" ? "Registrar vendas" : label}"><span class="mobile-nav-icon">${appIcon(icon)}</span><span>${label}</span></button>`).join("");
+  nav.innerHTML = [["panel", "Dashboard", "bars"], ["register", "Registrar", "plus"], ["more", "Mais", "more"]].map(([action, label, icon]) => `<button type="button" data-mobile-nav="${action}" aria-label="${action === "register" ? "Registrar vendas" : label}"><span class="mobile-nav-icon">${appIcon(icon)}</span><span>${label}</span></button>`).join("");
   app.append(nav);
   const account = document.querySelector(".account-main");
   const accountTabs = document.createElement("div"); accountTabs.className = "mobile-only mobile-account-tabs"; accountTabs.setAttribute("role", "group"); accountTabs.setAttribute("aria-label", "Configurações da conta");
@@ -53,7 +52,7 @@ export function initMobileWorkspace(callbacks) {
   entries.prepend(entryTabs);
   const history = document.createElement("div"); history.id = "mobileEntryHistory"; history.className = "mobile-only mobile-entry-history"; entries.append(history);
   const tabs = document.createElement("nav"); tabs.className = "mobile-only mobile-analysis-tabs"; tabs.setAttribute("aria-label", "Análises de vendas");
-  tabs.innerHTML = [["overview", "Resumo"], ["analytics", "Análise"]].map(([tab, label]) => `<button type="button" data-mobile-tab="${tab}">${label}</button>`).join("");
+  tabs.innerHTML = [["overview", "Dashboard"], ["analytics", "Análise"]].map(([tab, label]) => `<button type="button" data-mobile-tab="${tab}">${label}</button>`).join("");
   el("dashboardMain").prepend(tabs);
   const pricing = el("dashboard-panel-calculator"), priceTabs = document.createElement("div");
   pricing.querySelector(".pricing-workspace").dataset.mobilePrice = "product";
@@ -69,7 +68,7 @@ export function initMobileWorkspace(callbacks) {
     finally { select.disabled = false; refreshMobileWorkspace(); }
   });
   media.addEventListener("change", () => {
-    if (!media.matches && isMobileScreen(api.getActiveScreen())) { api.setActiveScreen("hub"); api.renderScreen(); }
+    if (!media.matches && isMobileScreen(api.getActiveScreen())) { api.setActiveScreen("dashboard"); api.renderScreen(); }
     refreshMobileWorkspace();
   });
   window.addEventListener("dashboard:period-changed", refreshMobileWorkspace);
@@ -80,7 +79,7 @@ export function initMobileWorkspace(callbacks) {
   new MutationObserver(() => {
     if (!media.matches || !visible || queued) return;
     queued = true;
-    requestAnimationFrame(() => { queued = false; decorateTables(); syncStatus(); renderHistory(); renderHub(); });
+    requestAnimationFrame(() => { queued = false; decorateTables(); syncStatus(); renderHistory(); });
   }).observe(app, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-status"] });
 }
 
@@ -125,7 +124,7 @@ function onClick(event) {
     renderDailyTable();
     openModal("dailyDetailsModal");
     requestAnimationFrame(() => { const input = el("dailyDetailsTable").querySelector(`[data-day-index="${Number(day)}"]`); input?.scrollIntoView({ block: "center" }); input?.focus({ preventScroll: true }); });
-  } else if (action === "back") navigate(document.body.dataset.screen === "more" ? "hub" : "more");
+  } else if (action === "back") navigate(document.body.dataset.screen === "more" ? "dashboard" : "more", "overview");
   else if (action === "platforms") navigate("setup");
   else if (action === "finish-setup") el("finishSetupButton").click();
   else if (action === "save") void api.saveNow();
@@ -148,7 +147,7 @@ export function refreshMobileWorkspace() {
   el("mobileBottomNav").hidden = !enabled; el("mobileAppHeader").hidden = !enabled;
   if (!enabled) return;
   if (user !== state.auth.username) {
-    user = state.auth.username; hubSignature = historySignature = reportSignature = "";
+    user = state.auth.username; historySignature = reportSignature = "";
     document.querySelector(".account-main").dataset.mobileSection = "profile";
     document.querySelectorAll("[data-mobile-account]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.mobileAccount === "profile")));
     void loadAccountProfile().then(refreshMobileWorkspace);
@@ -158,20 +157,20 @@ export function refreshMobileWorkspace() {
   const title = screen === "dashboard" ? tab === "entries" && el("dashboard-panel-entries").dataset.mobileEntry === "history" ? "Lançamentos" : titles[tab] : titles[screen];
   setText(el("mobilePageTitle"), title || "Kanri");
   document.querySelector(".mobile-finish-setup").hidden = screen !== "setup";
-  document.querySelector(".mobile-back").hidden = ["hub", "more"].includes(screen);
+  document.querySelector(".mobile-back").hidden = ["dashboard", "more"].includes(screen);
   const avatar = document.querySelector(".mobile-avatar"); setText(avatar.querySelector("span"), Array.from(name)[0]?.toUpperCase() || "U");
   const image = avatar.querySelector("img"); image.hidden = !profile.avatarData;
   if (profile.avatarData && image.getAttribute("src") !== profile.avatarData) image.src = profile.avatarData;
   if (!profile.avatarData) image.removeAttribute("src");
   avatar.querySelector("span").hidden = Boolean(profile.avatarData);
-  const hasPeriod = screen === "hub" || screen === "reports" || screen === "dashboard" && !["calculator", "roas", "orders", "returnsAnalysis", "analytics"].includes(tab) && !(tab === "entries" && el("dashboard-panel-entries").dataset.mobileEntry === "register");
+  const hasPeriod = screen === "reports" || screen === "dashboard" && !["calculator", "roas", "orders", "analytics"].includes(tab) && !(tab === "entries" && el("dashboard-panel-entries").dataset.mobileEntry === "register");
   document.querySelector(".mobile-header-context").hidden = !hasPeriod;
-  el("mobileGreeting").hidden = screen !== "hub"; setText(el("mobileGreeting"), `Olá, ${name.split(" ")[0]}`);
+  el("mobileGreeting").hidden = true;
   const select = el("mobilePeriodSelect"), options = getAvailablePeriods().map(key => `<option value="${attr(key)}">${esc(getPeriodLabel(key))}</option>`).join("") + '<option value="new">＋ Criar outro mês</option>';
   if (select.innerHTML !== options) select.innerHTML = options;
   select.value = state.currentMonth;
   syncMonthPickers();
-  const selected = screen === "hub" ? "hub" : screen === "dashboard" && tab === "entries" && el("dashboard-panel-entries").dataset.mobileEntry === "register" ? "register" : screen === "dashboard" && !["calculator", "roas"].includes(tab) || screen === "reports" ? "panel" : "more";
+  const selected = screen === "dashboard" && tab === "entries" && el("dashboard-panel-entries").dataset.mobileEntry === "register" ? "register" : screen === "dashboard" && !["calculator", "roas"].includes(tab) || screen === "reports" ? "panel" : "more";
   document.querySelectorAll("[data-mobile-nav]").forEach(button => {
     const active = button.dataset.mobileNav === selected;
     button.classList.toggle("active", active);
@@ -182,7 +181,7 @@ export function refreshMobileWorkspace() {
     button.classList.toggle("active", button.dataset.mobileTab === tab);
     if (button.dataset.mobileTab === tab) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
   });
-  syncStatus(); decorateTables(); renderHub(); renderHistory();
+  syncStatus(); decorateTables(); renderHistory();
   if (screen === "reports") renderReports();
 }
 
@@ -193,17 +192,6 @@ function syncStatus() {
   if (statusNode.dataset.status !== status) statusNode.dataset.status = status;
   setText(statusNode, status === "saving" ? "Salvando…" : status === "error" ? "Erro ao salvar · tentar novamente" : "Dados salvos");
   statusNode.hidden = !["saving", "error"].includes(status);
-}
-function renderHub() {
-  if (api.getActiveScreen() !== "hub") return;
-  const shell = document.querySelector(".hub-shell"); if (!shell.firstElementChild) return;
-  let root = el("mobileHubSummary");
-  if (!root) { root = document.createElement("div"); root.id = "mobileHubSummary"; root.className = "mobile-only mobile-hub-content"; shell.querySelector("header").after(root); hubSignature = ""; }
-  const total = calcTotals(state.currentMonth), goal = computeGoalProgress(state.currentMonth, state.goals?.[state.currentMonth]?.target || 0, state);
-  const days = getLoggedDays(state.currentMonth), monthDays = getMonthDays(state.currentMonth);
-  const signature = JSON.stringify([state.currentMonth, total.net, total.orders, goal, days]);
-  if (signature === hubSignature) return; hubSignature = signature;
-  root.innerHTML = `<h2 class="mobile-section-title">Seu mês em resumo</h2><section class="card mobile-hub-summary"><span>Vendas após devoluções</span><strong class="mobile-hero-value">${RS(total.net)}</strong><div class="mobile-hub-stats"><div><strong>${Number(total.orders).toLocaleString("pt-BR")}</strong><span>Pedidos</span></div><div><strong>${days} de ${monthDays}</strong><span>Dias lançados</span></div></div></section><section class="card mobile-goal-card"><div><span>Meta mensal</span><b>${goal.hasGoal ? Math.round(goal.percent) + "%" : "—"}</b></div><strong>${goal.hasGoal ? RS(goal.target) : "Defina sua meta"}</strong><div class="mobile-goal-track"><span style="width:${goal.hasGoal ? Math.max(0, Math.min(100, goal.percent)) : 0}%"></span></div><small>${goal.hasGoal ? `Faltam ${RS(goal.remaining)}` : "Defina uma meta para acompanhar o progresso."}</small><button class="mobile-stretched-link" type="button" data-mobile-tab="projection" aria-label="Abrir metas e projeção"></button></section><h2 class="mobile-section-title">Ações rápidas</h2><div class="mobile-hub-actions">${row("Importar planilha", "upload", "data-open-sales-import", "Importe suas vendas diárias de uma planilha.")}${row("Ver relatório do mês", "report", 'data-mobile-screen="reports"', "Acompanhe suas vendas e resultados.")}</div>`;
 }
 function renderHistory() {
   if (api.getActiveScreen() !== "dashboard" || state.activeTab !== "entries") return;
@@ -223,7 +211,7 @@ function renderReports() {
 }
 
 function decorateTables() {
-  const tables = document.querySelectorAll("#overviewRecentTable, #dailyDetailsTable, #analyticsPlatformTable, #analyticsBreakdownTable, #orderMarginRows, #orderMarginCharges, #mlRows, #mlDashboardDays, #reportContent table, #salesSheetImportModal table");
+  const tables = document.querySelectorAll("#dailyDetailsTable, #analyticsPlatformTable, #analyticsBreakdownTable, #orderMarginRows, #orderMarginCharges, #mlRows, #mlDashboardDays, #reportContent table, #salesSheetImportModal table");
   tables.forEach(element => {
     const table = element.tagName === "TABLE" ? element : element.closest("table"); if (!table) return;
     table.classList.add("mobile-card-table");

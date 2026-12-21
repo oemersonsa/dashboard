@@ -108,7 +108,7 @@ async function patchBusinessState(userId, changes, expectedUpdatedAt) {
     }
     statements.push({ sql: `INSERT INTO app_settings (user_id, current_month, current_screen, active_tab, pricing_json, updated_at)
       VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET pricing_json=excluded.pricing_json, updated_at=excluded.updated_at`,
-      args: [userId, settings?.current_month || "", settings?.current_screen || "hub", settings?.active_tab || "overview",
+      args: [userId, settings?.current_month || "", settings?.current_screen || "dashboard", settings?.active_tab || "overview",
         own(changes, "pricing") ? JSON.stringify(changes.pricing) : settings?.pricing_json || "null", timestamp] });
     for (let offset = 0; offset < statements.length; offset += 250) await tx.batch(statements.slice(offset, offset + 250));
     return { updatedAt: timestamp };

@@ -41,6 +41,25 @@ const prefs = {
 
 let bound = false;
 let chart = null;
+let breakdownExpanded = true;
+
+function breakdownExpandedKey() { return `analytics-breakdown-expanded:${state.auth?.username || ""}`; }
+function loadBreakdownExpanded() {
+  try { return localStorage.getItem(breakdownExpandedKey()) !== "0"; } catch { return true; }
+}
+function setBreakdownExpanded(expanded, { save = true } = {}) {
+  breakdownExpanded = expanded;
+  const wrap = document.getElementById("analyticsBreakdownWrap");
+  if (wrap) wrap.hidden = !expanded;
+  const toggle = document.getElementById("analyticsBreakdownToggle");
+  if (toggle) {
+    toggle.setAttribute("aria-expanded", String(expanded));
+    toggle.textContent = expanded ? "Recolher ▴" : "Expandir ▾";
+  }
+  if (save) {
+    try { localStorage.setItem(breakdownExpandedKey(), expanded ? "1" : "0"); } catch { /* preferência só em memória */ }
+  }
+}
 
 /* ═══ Formatação ═══ */
 const metricLabel = () => ANALYTICS_METRICS[prefs.metric]?.label || "Vendas";
@@ -813,6 +832,9 @@ function bind() {
     openModal("dailyDetailsModal");
   });
   document.getElementById("analyticsExportButton")?.addEventListener("click", exportCsv);
+  document.getElementById("analyticsBreakdownToggle")?.addEventListener("click", () => {
+    setBreakdownExpanded(!breakdownExpanded);
+  });
 
   root.addEventListener("click", (event) => {
     const viewButton = event.target.closest("[data-analytics-platform-view]");
@@ -838,6 +860,7 @@ function bind() {
 }
 
 export function init() {
+  setBreakdownExpanded(loadBreakdownExpanded(), { save: false });
   renderAnalytics();
   if (!bound) {
     bind();

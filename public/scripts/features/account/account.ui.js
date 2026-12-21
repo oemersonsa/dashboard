@@ -176,7 +176,7 @@ async function changePassword() {
     });
     toastSuccess("Senha alterada. Entre novamente com a nova senha.");
     clearSession();
-    window.dashboard?.setActiveScreen?.("hub");
+    window.dashboard?.setActiveScreen?.("dashboard");
     window.dashboard?.renderScreen?.();
   } catch (error) {
     const message = error?.message === "invalid_current_password"

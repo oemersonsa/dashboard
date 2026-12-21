@@ -268,7 +268,7 @@ async function handleSubmit() {
 
       authView = "form";
       toastSuccess("Acesso criado. Defina um código de recuperação em Minha conta → Segurança.");
-      window.dashboard.setActiveScreen("hub");
+      window.dashboard.setActiveScreen("dashboard");
       window.dashboard.renderScreen();
     } catch (e) {
       toastError(e?.message === "user_already_exists"
@@ -296,7 +296,7 @@ async function handleSubmit() {
     const loaded = await loadRemoteState();
     if (!loaded) return;
 
-    window.dashboard.setActiveScreen("hub");
+    window.dashboard.setActiveScreen("dashboard");
     window.dashboard.renderScreen();
   } catch {
     toastError("Usuário ou senha inválidos");
@@ -324,6 +324,6 @@ export async function handleLogout() {
   state.db = {};
   state.periods = [];
   state.goals = {};
-  window.dashboard.setActiveScreen("hub");
+  window.dashboard.setActiveScreen("dashboard");
   window.dashboard.renderScreen();
 }

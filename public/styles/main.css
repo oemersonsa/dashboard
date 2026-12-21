@@ -20,13 +20,11 @@
 /* ─── Telas ─── */
 @import url("./layouts/auth.css");
 @import url("./layouts/setup.css");
-@import url("./layouts/hub.css");
 @import url("./layouts/platform-analytics.css");
 @import url("./layouts/sales-analytics.css");
 @import url("./layouts/calculator.css");
 @import url("./layouts/account.css");
 @import url("./layouts/order-margins.css");
-@import url("./layouts/returns-analysis.css");
 @import url("./layouts/report-document.css");
 
 /* ─── Tema do dashboard (dashboard + design aprovado + Kanri) ─── */

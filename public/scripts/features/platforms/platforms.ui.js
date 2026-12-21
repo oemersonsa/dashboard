@@ -178,6 +178,6 @@ function finish() {
     state.db[state.currentMonth] = { days: [], returns: {} };
   }
   saveState();
-  setActiveScreen("hub");
+  setActiveScreen("dashboard");
   renderScreen();
 }

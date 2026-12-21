@@ -131,15 +131,13 @@
   .kpi-row .kpi-card--net .kpi-label { font-size:14px; line-height:1.4; }
   .kpi-row .kpi-card--net .kpi-value { margin-top:18px; font-size:clamp(32px,8.5vw,42px); letter-spacing:-1.2px; }
   .kpi-row .kpi-card--net .kpi-net-meta { margin-top:10px; }
-  .kpi-row .kpi-card--net .kpi-sparkline { width:88px; }
   .kpi-row .kpi-card--net .kpi-net-footer { grid-template-columns:minmax(0,1fr); padding:12px 14px; }
   .dashboard-panel.active { display:grid; gap:16px; }
   #dashboard-panel-overview { grid-template-columns:minmax(0,1fr); }
   .dashboard-screen[data-page="overview"] .dashboard-panels,.dashboard-screen[data-page="overview"] #dashboard-panel-overview { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; width:100%; }
-  .overview-trend-card,.overview-platform-card,.overview-recent-card,#goalAlertBanner { grid-column:auto; grid-row:auto; }
+  .overview-trend-card,.overview-platform-card,#goalAlertBanner { grid-column:auto; grid-row:auto; }
   .overview-trend-card { order:0; }
   .overview-platform-card { order:1; }
-  .overview-recent-card { order:2; }
   .overview-trend-heading { flex-direction:column; align-items:stretch; }
   .overview-trend-tools { gap:10px; }
   .overview-trend-range { min-height:36px; padding:8px 10px; font-size:12px; }

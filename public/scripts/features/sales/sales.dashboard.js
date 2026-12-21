@@ -7,8 +7,7 @@ import { state } from "../../core/state.js";
 import { withTotalsCache } from "./sales.calc.js";
 import { init as initProjection } from "../projection/projection.ui.js";
 import {
-  renderTrackingAlerts, renderKPIs, renderOverviewTrend, renderPlatformBars,
-  renderOverviewRecent
+  renderTrackingAlerts, renderKPIs, renderOverviewTrend, renderPlatformBars
 } from "./sales.overview.ui.js";
 import { renderAnalytics } from "./sales.analytics.ui.js";
 
@@ -17,12 +16,11 @@ export function renderAll() {
   return withTotalsCache(renderActivePanel);
 }
 function renderActivePanel() {
-  if (state.activeTab === "returnsAnalysis") return;
   renderTrackingAlerts();
   if (!state.platforms.length || !state.db[state.currentMonth]) return;
   const tab = state.activeTab || "overview";
   if (tab === "overview") {
-    renderKPIs(); renderOverviewTrend(); renderPlatformBars(); renderOverviewRecent();
+    renderKPIs(); renderOverviewTrend(); renderPlatformBars();
   } else if (tab === "analytics") renderAnalytics();
   else if (tab === "projection") initProjection();
 }

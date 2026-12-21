@@ -151,17 +151,12 @@
     </div>
   </section>
 
-  <!-- HUB -->
-  <section class="screen hub-screen" id="hubScreen" hidden>
-    <div class="hub-shell"></div>
-  </section>
-
   <!-- DASHBOARD -->
   <section class="screen dashboard-screen" id="dashboardScreen" hidden>
     <header class="topbar">
       <div class="header-left">
         <button class="icon-btn menu-toggle" id="menuToggleButton" type="button" aria-label="Abrir menu" aria-controls="dashboardSidebar" aria-expanded="false">☰</button>
-        <div class="dashboard-page-heading"><h1 id="dashboardPageTitle">Visão geral</h1><p id="dashboardPageSubtitle">Acompanhe suas vendas e o progresso da meta</p></div>
+        <div class="dashboard-page-heading"><h1 id="dashboardPageTitle">Dashboard</h1><p id="dashboardPageSubtitle">Acompanhe suas vendas e o progresso da meta</p></div>
       </div>
       <div class="header-right">
         <div class="dashboard-period-controls" role="group" aria-label="Período do dashboard"><div class="dashboard-combined-period"><span data-app-icon="calendar"></span><select id="dashboardPeriodSelect" aria-label="Selecionar mês e ano"></select></div>
@@ -191,16 +186,14 @@
 
     <div class="dashboard-layout">
       <aside class="sidebar" id="dashboardSidebar">
-        <a class="sidebar-brand" href="#" id="sidebarOpenHub"><img class="sidebar-kanri-icon" src="/assets/kanri-icon.png" alt=""><strong>Kanri</strong></a>
+        <a class="sidebar-brand" href="#" id="sidebarOpenDashboard"><img class="sidebar-kanri-icon" src="/assets/kanri-icon.png" alt=""><strong>Kanri</strong></a>
         <div class="sidebar-current-period" hidden><span id="sidebarCurrentYear"></span><span id="sidebarCurrentMonth"></span></div>
         <nav class="sidebar-nav" aria-label="Navegação principal">
-          <button class="sidebar-item" data-screen-nav="hub" type="button"><span data-app-icon="home"></span><span>Início</span></button>
-          <button class="sidebar-item" data-dashboard-tab="overview" type="button"><span data-app-icon="home"></span><span>Visão geral</span></button>
+          <button class="sidebar-item" data-dashboard-tab="overview" type="button"><span data-app-icon="home"></span><span>Dashboard</span></button>
           <button class="sidebar-item" data-dashboard-tab="entries" type="button"><span data-app-icon="clipboard"></span><span>Lançamentos</span></button>
           <div class="sidebar-section-heading">ANÁLISES</div>
           <button class="sidebar-item" data-dashboard-tab="analytics" type="button"><span data-app-icon="trend"></span><span>Análise de vendas</span></button>
           <button class="sidebar-item" data-dashboard-tab="orders" type="button"><span data-app-icon="report"></span><span>Vendas</span></button>
-          <button class="sidebar-item" data-dashboard-tab="returnsAnalysis" type="button"><span data-app-icon="returns"></span><span>Devoluções</span></button>
           <button class="sidebar-item" data-dashboard-tab="projection" type="button"><span data-app-icon="target"></span><span>Metas e projeção</span></button>
           <button class="sidebar-item" id="reportButton" type="button"><span data-app-icon="report"></span><span>Relatórios</span></button>
           <div class="sidebar-section-heading">FERRAMENTAS</div>
@@ -257,9 +250,7 @@
               <div class="overview-trend-summary" id="overviewTrendSummary" aria-live="polite"></div>
               <div class="chart-box overview-trend-chart-box"><canvas id="overviewTrendChart" aria-label="Gráfico de vendas brutas agrupadas no período selecionado"></canvas></div>
             </div>
-            <section class="card overview-recent-card"><div class="card-header"><div class="card-title"><span data-app-icon="clipboard"></span>Vendas diárias recentes</div><button class="link-btn" data-dashboard-open="analytics" type="button">Ver análise →</button></div><div class="concept-table-wrap"><table id="overviewRecentTable" aria-label="Últimos dias com vendas registradas"></table></div></section>
           </section>
-          <section class="dashboard-panel returns-analysis" id="dashboard-panel-returnsAnalysis" data-dashboard-panel="returnsAnalysis" hidden></section>
           <section class="dashboard-panel" id="dashboard-panel-orders" data-dashboard-panel="orders" hidden></section>
           <section class="dashboard-panel" id="dashboard-panel-analytics" data-dashboard-panel="analytics" hidden>
             <div class="sales-analytics">
@@ -340,8 +331,8 @@
                 </div>
               </section>
               <section class="card sales-analytics-table-card">
-                <div class="platform-section-heading"><div><h2>Detalhamento por período</h2><p id="analyticsBreakdownSubtitle">Valores agrupados conforme o período.</p></div></div>
-                <div class="platform-performance-wrap" role="region" aria-label="Detalhamento por período" tabindex="0">
+                <div class="platform-section-heading"><div><h2>Detalhamento por período</h2><p id="analyticsBreakdownSubtitle">Valores agrupados conforme o período.</p></div><button class="btn btn-secondary" type="button" id="analyticsBreakdownToggle" aria-expanded="true" aria-controls="analyticsBreakdownWrap">Recolher ▴</button></div>
+                <div class="platform-performance-wrap" id="analyticsBreakdownWrap" role="region" aria-label="Detalhamento por período" tabindex="0">
                   <table class="platform-performance-table" id="analyticsBreakdownTable"></table>
                 </div>
               </section>

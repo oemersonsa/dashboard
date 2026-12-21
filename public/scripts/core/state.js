@@ -143,7 +143,7 @@ function defaultState() {
     goals: {},   
     currentMonth: formatPeriodKey(getDefaultMonth(), getCurrentYear()),
     pricing: clone(PRICING_DEFAULTS), 
-    currentScreen: "hub",
+    currentScreen: "dashboard",
     activeTab: "overview"  
   };
 }
@@ -321,7 +321,7 @@ export function normalizeState(raw, presetMap) {
     platforms: npl, db: {},
     currentMonth: normalizePeriodKey(raw?.currentMonth || base.currentMonth),
     pricing: clone(PRICING_DEFAULTS),
-    currentScreen: raw?.currentScreen || "hub"
+    currentScreen: raw?.currentScreen === "hub" ? "dashboard" : raw?.currentScreen || "dashboard"
   };
   const goals = {};
   const rawGoals = raw?.goals || {};
@@ -349,7 +349,7 @@ export function normalizeState(raw, presetMap) {
   }
   next.pricing = normalizePricing(raw?.pricing || base.pricing, next.platforms, presetMap);
   const normalizedTab = normalizeTab(raw?.activeTab);
-  next.activeTab = ["overview", "analytics", "entries", "projection", "calculator", "roas", "orders", "returnsAnalysis"].includes(normalizedTab)
+  next.activeTab = ["overview", "analytics", "entries", "projection", "calculator", "roas", "orders"].includes(normalizedTab)
     ? normalizedTab
     : "overview";
   return next;
@@ -365,7 +365,7 @@ function loadState() {
       const parsed = JSON.parse(authRaw);
       const next = defaultState();
       next.auth = normalizeAuth(parsed.auth);
-      next.currentScreen = parsed.currentScreen || "hub";
+      next.currentScreen = parsed.currentScreen === "hub" ? "dashboard" : parsed.currentScreen || "dashboard";
       return next;
     }
     const raw = localStorage.getItem(AUTH_STORAGE_KEY)

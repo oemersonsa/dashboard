@@ -29,7 +29,6 @@ import { initMonthPickers } from "./ui/month-picker.js";
 
 // ─── Features ───────────────────────────────────────────────────────────────
 import { init as initAuth, handleLogout } from "./features/auth/auth.ui.js";
-import { init as initHub } from "./features/hub/hub.ui.js";
 import { init as initPlatforms } from "./features/platforms/platforms.ui.js";
 
 import {
@@ -104,8 +103,8 @@ async function openReport() {
 }
 
 // ─── Roteador ───────────────────────────────────────────────────────────────
-const KNOWN_SCREENS = ["hub", "dashboard", "calculator", "account", "more", "backups", "reports"];
-let activeScreen = "hub";
+const KNOWN_SCREENS = ["dashboard", "calculator", "account", "more", "backups", "reports"];
+let activeScreen = "dashboard";
 let lastScreenAnimationKey = null;
 let lastAnimatedDashboardTab = null;
 
@@ -114,7 +113,6 @@ const SCREEN_ELEMENT_IDS = {
   auth: "authScreen",
   serverLoadError: "serverLoadErrorScreen",
   setup: "setupScreen",
-  hub: "hubScreen",
   dashboard: "dashboardScreen",
   account: "accountScreen",
   mobile: "mobileUtilityScreen"
@@ -149,8 +147,8 @@ export function setActiveScreen(screen) {
     state.activeTab = "calculator";
     screen = "dashboard";
   }
-  if (isMobileScreen(screen) && !isMobile()) screen = "hub";
-  activeScreen = KNOWN_SCREENS.includes(screen) ? screen : "hub";
+  if (isMobileScreen(screen) && !isMobile()) screen = "dashboard";
+  activeScreen = KNOWN_SCREENS.includes(screen) ? screen : "dashboard";
   state.currentScreen = ["account", "more", "backups", "reports"].includes(activeScreen) ? "dashboard" : activeScreen;
   saveNavigation();
 }
@@ -207,8 +205,11 @@ export function renderScreen() {
     return;
   }
 
-  revealScreen(screens.hub, "hub");
-  initHub({ setActiveScreen, renderScreen });
+  revealScreen(screens.dashboard, "dashboard");
+  syncDashboardUserProfile();
+  void loadAccountProfile().then(syncDashboardUserProfile);
+  initSales();
+  switchDashboardTab(state.activeTab || "overview");
   refreshSaveIndicator();
 }
 
@@ -286,7 +287,7 @@ async function retryServerStateLoad(button) {
   button.disabled = false;
   button.textContent = originalLabel;
   if (loaded) {
-    setActiveScreen(state.currentScreen || "hub");
+    setActiveScreen(state.currentScreen || "dashboard");
     renderScreen();
   } else if (!loadSession()) {
     renderScreen();
@@ -315,7 +316,7 @@ async function loadBusinessStateFromServer({ quiet = false, discardPending = fal
         ...remote,
         auth: state.auth,
         currentMonth: remote.currentMonth || state.currentMonth,
-        currentScreen: remote.currentScreen || state.currentScreen || "hub",
+        currentScreen: remote.currentScreen || state.currentScreen || "dashboard",
         activeTab: remote.activeTab || state.activeTab || "overview",
         pricing: remote.pricing || state.pricing
       },
@@ -333,7 +334,7 @@ async function loadBusinessStateFromServer({ quiet = false, discardPending = fal
     if (navigation.currentMonth && state.db[navigation.currentMonth]) state.currentMonth = navigation.currentMonth;
     if (navigation.activeTab) state.activeTab = navigation.activeTab;
     if (navigation.currentScreen) state.currentScreen = navigation.currentScreen;
-    setActiveScreen(state.currentScreen || "hub");
+    setActiveScreen(state.currentScreen || "dashboard");
     if (!sync.pending()) setSaveStatus("idle");
     return true;
   } catch (error) {
@@ -498,7 +499,7 @@ function bindSidebarActions() {
   // 1. Sidebar
   document.addEventListener("click", (event) => {
     const target = event.target.closest(
-      "#sidebarOpenHub, " +
+      "#sidebarOpenDashboard, " +
       "#sidebarSaveButton, #sidebarImportBackupButton, #importBackupSetupButton, #sidebarExportBackupButton"
       + ", #sidebarImportSalesSheetButton"
     );
@@ -506,7 +507,7 @@ function bindSidebarActions() {
     event.preventDefault();
     event.stopPropagation();
     switch (target.id) {
-      case "sidebarOpenHub": setActiveScreen("hub"); renderScreen(); break;
+      case "sidebarOpenDashboard": state.activeTab = "overview"; setActiveScreen("dashboard"); renderScreen(); break;
       case "sidebarSaveButton": saveNow(); break;
       case "sidebarImportBackupButton":
       case "importBackupSetupButton": openImportBackupModal(); break;
@@ -640,29 +641,6 @@ function bindSidebarActions() {
     if (sidebar.classList.contains("open")) (sidebar.querySelector(".sidebar-item.active") || sidebar.querySelector("button"))?.focus();
   });
 
-  // 6. Hub (cards + ações)
-  document.addEventListener("click", (event) => {
-    const nav = event.target.closest("[data-nav]");
-    if (nav) {
-      event.preventDefault();
-      const target = nav.dataset.nav;
-      if (target === "dashboard") { setActiveScreen("dashboard"); renderScreen(); }
-      else if (target === "calculator") { setActiveScreen("calculator"); renderScreen(); }
-      else if (target === "setup") { openSetupScreen(); }
-      else if (target === "import") { openImportBackupModal(); }
-      return;
-    }
-    if (event.target.closest("#hubLogoutButton")) {
-      event.preventDefault(); handleLogout(); return;
-    }
-    if (event.target.closest("#hubImportBackupButton")) {
-      event.preventDefault(); openImportBackupModal(); return;
-    }
-    if (event.target.closest("#hubManagePlatformsButton")) {
-      event.preventDefault(); openSetupScreen(); return;
-    }
-  });
-
   // Relatório
   document.addEventListener("click", (event) => {
     if (!event.target.closest("#reportButton")) return;
@@ -673,7 +651,7 @@ function bindSidebarActions() {
 
 export function switchDashboardTab(name, { animate = true } = {}) {
   const target = normalizeTab(name);
-  const valid = ["overview", "analytics", "orders", "returnsAnalysis", "entries", "projection", "calculator", "roas"];
+  const valid = ["overview", "analytics", "orders", "entries", "projection", "calculator", "roas"];
   const nextTarget = valid.includes(target) ? target : "overview";
   const tabChanged = nextTarget !== lastAnimatedDashboardTab;
   lastAnimatedDashboardTab = nextTarget;
@@ -698,18 +676,17 @@ export function switchDashboardTab(name, { animate = true } = {}) {
     if (main) animatePageIn(main, { duration: 380, blur: 6 });
   }
   const pages = {
-    overview: ["Desempenho de vendas", "Acompanhe suas vendas e resultados nos marketplaces"],
+    overview: ["Dashboard", "Acompanhe suas vendas e resultados nos marketplaces"],
     analytics: ["Análise de vendas", "Veja vendas, pedidos e devoluções por dia, semana, mês ou período personalizado"],
     entries: ["Lançamentos", "Registre suas vendas e devoluções por marketplace"],
     orders: ["Vendas", "Lucro e margem de cada pedido importado dos marketplaces"],
-    returnsAnalysis: ["Análise de devoluções", "Entenda quais produtos voltaram, os motivos e o impacto por plataforma"],
     projection: ["Metas e projeção", "Planeje a meta e acompanhe o resultado esperado"],
     calculator: ["Calculadora de preço", "Simule preço, margem e lucro por plataforma"],
     roas: ["Calculadora de ROAS", "Descubra quanto pode investir em anúncios por pedido"]
   };
   document.getElementById("dashboardPageTitle").textContent = pages[nextTarget][0];
   document.getElementById("dashboardPageSubtitle").textContent = pages[nextTarget][1];
-  document.querySelector(".dashboard-period-controls").hidden = ["calculator", "roas", "orders", "returnsAnalysis", "analytics"].includes(nextTarget);
+  document.querySelector(".dashboard-period-controls").hidden = ["calculator", "roas", "orders", "analytics"].includes(nextTarget);
   document.getElementById("dashboardRegisterSalesButton").hidden = nextTarget !== "overview";
   document.getElementById("dashboardImportSalesButton").hidden = !["overview", "entries"].includes(nextTarget);
   document.getElementById("dashboardScreen").dataset.page = nextTarget;
@@ -721,8 +698,7 @@ export function switchDashboardTab(name, { animate = true } = {}) {
     analytics: "./features/sales/sales.analytics.ui.js",
     calculator: "./features/calculator/pricing.ui.js",
     roas: "./features/calculator/roas.ui.js",
-    orders: "./features/orders/order-margins.ui.js",
-    returnsAnalysis: "./features/returns-analysis/returns-analysis.ui.js"
+    orders: "./features/orders/order-margins.ui.js"
   };
   if (features[nextTarget]) {
     const ready = nextTarget === "analytics" ? Promise.all([ensureHistory(), loadCharts()]) : Promise.resolve();
@@ -770,7 +746,7 @@ async function init() {
   }
 
   if (serverStateReady || !loadSession()) {
-    setActiveScreen(state.currentScreen || "hub");
+    setActiveScreen(state.currentScreen || "dashboard");
     renderScreen();
   } else {
     document.querySelectorAll(".screen").forEach((screen) => { screen.hidden = true; });

@@ -86,7 +86,7 @@ async function readBusinessState(userId, options = {}) {
     }
     const goals = Object.fromEntries(metadata[2].rows.filter(row => Number(row.target) > 0).map(row => [row.month, { target: Number(row.target) }]));
     await tx.commit();
-    return { platforms, db, goals, currentMonth, currentScreen: settings?.current_screen || "hub",
+    return { platforms, db, goals, currentMonth, currentScreen: settings?.current_screen || "dashboard",
       activeTab: settings?.active_tab || "overview", pricing: settings?.pricing_json ? JSON.parse(settings.pricing_json) : null,
       updatedAt, ...(options.initial || selected ? { periods, loadedPeriods: selected || periods } : {}) };
   } catch (error) { try { await tx.rollback(); } catch {} throw error; }

@@ -109,7 +109,7 @@ async function replaceBusinessState(userId, state, expectedUpdatedAt) {
               active_tab = excluded.active_tab,
               pricing_json = excluded.pricing_json,
               updated_at = excluded.updated_at`,
-      args: [userId, state.currentMonth || "", state.currentScreen || "hub", state.activeTab || "overview",
+      args: [userId, state.currentMonth || "", state.currentScreen || "dashboard", state.activeTab || "overview",
              JSON.stringify(state.pricing || null), timestamp]
     });
     for (let offset = 0; offset < statements.length; offset += 250) {
@@ -137,7 +137,7 @@ function normalizeBusinessPayload(body) {
     goals,
     currentMonth: String(payload.currentMonth || ""),
     currentScreen: ["dashboard", "calculator"].includes(payload.currentScreen)
-    ? payload.currentScreen : "hub",
+    ? payload.currentScreen : "dashboard",
     activeTab: String(payload.activeTab || "overview"),
     pricing: payload.pricing && typeof payload.pricing === "object" ? payload.pricing : null
   };

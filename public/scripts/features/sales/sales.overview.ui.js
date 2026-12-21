@@ -6,7 +6,7 @@
 
 import {
   state, getPeriodLabel, parsePeriodKey, getMonthDays, periodKeyForDate,
-  activePlatforms, getGoal
+  getGoal
 } from "../../core/state.js";
 import { R, RS, escapeHtml, escapeAttribute, varH, percentBR } from "../../core/format.js";
 import { ALL_MONTHS } from "../../core/constants.js";
@@ -94,45 +94,8 @@ export function renderTrackingAlerts() {
   el.hidden = alerts.length === 0;
 }
 
-function renderOverviewRecent(id = "overviewRecentTable", limit = 5) {
-  const table = document.getElementById(id);
-  if (!table) return;
-  const days = [...(state.db[state.currentMonth]?.days || [])].sort((a, b) => Number(b.d.slice(0, 2)) - Number(a.d.slice(0, 2))).slice(0, limit);
-  table.innerHTML = `<thead><tr><th>Data</th>${activePlatforms().map(p => `<th>${escapeHtml(p.name)}</th>`).join("")}<th>Total de vendas</th><th>Pedidos</th></tr></thead><tbody>${days.map(day => `<tr><td>${escapeHtml(day.d)}/${state.currentMonth.slice(0, 4)}</td>${activePlatforms().map(p => `<td>${R(Number(day[p.key] || 0))}</td>`).join("")}<td><strong>${R(state.platforms.reduce((sum, p) => sum + Number(day[p.key] || 0), 0))}</strong></td><td>${state.platforms.reduce((sum, p) => sum + Number(day[`orders_${p.key}`] || 0), 0)}</td></tr>`).join("") || `<tr><td colspan="${activePlatforms().length + 3}">Nenhuma venda registrada neste mês.</td></tr>`}</tbody>`;
-}
 
 /* ═══ KPIs ═══ */
-function netSparkline(month, cutoffDay = 0) {
-  const rows = (state.db[month]?.days || [])
-    .map((day) => ({ day, number: Number(String(day.d || "").split("/")[0]) }))
-    .filter(({ number }) => number > 0 && (!cutoffDay || number <= cutoffDay))
-    .sort((a, b) => a.number - b.number);
-  if (!rows.length) return "";
-
-  let running = 0;
-  const values = rows.map(({ day }) => {
-    const gross = state.platforms.reduce((sum, platform) => sum + Number(day[platform.key] || 0), 0);
-    const refunds = state.platforms.reduce((sum, platform) => sum + Number(day[`refunds_${platform.key}`] || 0), 0);
-    running += gross - refunds;
-    return running;
-  });
-
-  const width = 132;
-  const height = 40;
-  const pad = 3;
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const range = max - min || 1;
-  const coords = values.length === 1
-    ? [[pad, height / 2], [width - pad, height / 2]]
-    : values.map((value, index) => [
-        pad + (index / (values.length - 1)) * (width - pad * 2),
-        height - pad - ((value - min) / range) * (height - pad * 2)
-      ]);
-  const points = coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-  return `<svg class="kpi-sparkline" viewBox="0 0 ${width} ${height}" aria-hidden="true" focusable="false"><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
-}
-
 function renderKPIs() {
   const c = getComparisonPeriod(state.currentMonth);
   // Valores e variações do resumo devem usar a mesma janela do período anterior.
@@ -148,7 +111,7 @@ function renderKPIs() {
   const metric = (name, current, previous, icon, color, cls, options = {}) => {
     const {
       context = "", reverse = false, count = false, customChange = "", support = "",
-      sparkline = "", gross = 0
+      gross = 0
     } = options;
     const detailFormat = count ? value => Number(value).toLocaleString("pt-BR") : R;
     const change = customChange || (pt
@@ -178,7 +141,7 @@ function renderKPIs() {
           <span class="kpi-net-badge">Líquido</span>
         </div>
         <strong class="kpi-value">${R(current)}</strong>
-        <div class="kpi-net-meta"><div class="kpi-change">${change}</div>${sparkline}</div>
+        <div class="kpi-net-meta"><div class="kpi-change">${change}</div></div>
         <div class="kpi-net-footer">
           <span class="kpi-net-foot-item"><span class="kpi-net-dot kpi-net-dot--gross" aria-hidden="true"></span><span class="kpi-net-foot-label">Vendas brutas:</span><strong>${R(gross)}</strong></span>
         </div>
@@ -190,7 +153,6 @@ function renderKPIs() {
   const returnsChange = t.totalRet === 0
     ? '<span class="up kpi-returns-none">✓ Nenhuma no período</span>'
     : "";
-  const netTrend = netSparkline(state.currentMonth, c.cutoffDay || 0);
   el.innerHTML = [
     metric("Pedidos", t.orders, pt?.orders, "orders", "blue", "kpi-card--volume", { count: true }),
     metric("Devoluções e cancelamentos", t.totalRet, pt?.totalRet, "returns", "red", "kpi-card--returns", {
@@ -200,7 +162,6 @@ function renderKPIs() {
     }),
     metric("Vendas após devoluções e cancelamentos", t.net, pt?.net, "report", "blue", "kpi-card--net", {
       context: "Bruto menos devoluções e cancelamentos. Não desconta taxas ou custos",
-      sparkline: netTrend,
       gross: t.gross
     }),
     metric("Ticket médio", t.orders > 0 ? t.gross / t.orders : 0, pt?.orders > 0 ? pt.gross / pt.orders : 0, "ticket", "purple", "kpi-card--ticket", {
@@ -422,5 +383,5 @@ export function bindOverviewEvents() {
 
 /* ═══ API DO MÓDULO (consumida por sales.dashboard.js) ═══ */
 export {
-  renderKPIs, renderOverviewTrend, renderPlatformBars, renderOverviewRecent
+  renderKPIs, renderOverviewTrend, renderPlatformBars
 };
