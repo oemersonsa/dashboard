@@ -349,7 +349,7 @@ export function normalizeState(raw, presetMap) {
   }
   next.pricing = normalizePricing(raw?.pricing || base.pricing, next.platforms, presetMap);
   const normalizedTab = normalizeTab(raw?.activeTab);
-  next.activeTab = ["overview", "analytics", "entries", "projection", "calculator", "roas", "orders"].includes(normalizedTab)
+  next.activeTab = ["overview", "analytics", "entries", "projection", "orders"].includes(normalizedTab)
     ? normalizedTab
     : "overview";
   return next;

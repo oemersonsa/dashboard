@@ -349,7 +349,7 @@ test.describe("Dashboard", () => {
     await expect(kpi.locator(".kpi-card--returns .kpi-change")).toContainText("✓ Nenhuma no período");
     await expect(kpi.locator(".kpi-card--returns .kpi-change .up")).toHaveCount(1);
     await expect(kpi.locator(".kpi-card--gross")).toHaveCount(0);
-    await expect(kpi.locator(".kpi-card--net .kpi-net-badge")).toHaveText("Líquido");
+    await expect(kpi.locator(".kpi-card--net .kpi-net-badge")).toHaveCount(0);
     await expect(kpi.locator(".kpi-card--net .kpi-sparkline")).toHaveCount(0);
     const netFooter = kpi.locator(".kpi-card--net .kpi-net-footer");
     await expect(netFooter).toContainText("Vendas brutas:");

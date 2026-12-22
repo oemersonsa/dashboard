@@ -1882,6 +1882,12 @@ body.dark-theme .sidebar-kanri-icon,body.dark-theme .kanri-app-icon { filter:hue
 .kpi-row { grid-column:1; grid-row:1; display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); grid-template-rows:98px 98px 88px; gap:12px; margin:0; }
 .kpi-row .kpi-card { max-width:none; min-height:0; padding:18px; background:var(--surface); border:1px solid var(--border); border-radius:12px; box-shadow:none; gap:13px; display:flex; flex-direction:row; align-items:center; text-align:left; animation:none; }
 .kpi-row .kpi-body { width:100%; }
+/* Cards compactos: ícone e textos à esquerda, número maior à direita. */
+.kpi-row .kpi-card:not(.kpi-card--net) { gap:10px; }
+.kpi-row .kpi-card:not(.kpi-card--net) .kpi-body { flex:1; width:auto; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:2px; }
+.kpi-row .kpi-card:not(.kpi-card--net) .kpi-label { margin:0; }
+.kpi-row .kpi-card:not(.kpi-card--net) .kpi-change { margin-top:1px; }
+.kpi-row .kpi-card:not(.kpi-card--net) .kpi-value { margin-left:auto; text-align:right; font-size:clamp(20px,1.5vw,28px); letter-spacing:-.8px; flex-shrink:0; }
 .kpi-card:hover { transform:none; }
 .kpi-row .kpi-card--net { grid-column:1; grid-row:1 / span 3; flex-direction:column; align-items:stretch; text-align:left; justify-content:flex-start; gap:0; padding:22px 24px; }
 .kpi-card--volume { grid-column:2; grid-row:1; }
@@ -1902,8 +1908,6 @@ body.dark-theme .sidebar-kanri-icon,body.dark-theme .kanri-app-icon { filter:hue
 .kpi-row .kpi-card--net .kpi-label > span:first-child { min-width:0; }
 .kpi-net-info { display:inline-flex; flex-shrink:0; margin-top:1px; color:var(--muted-2); }
 .kpi-net-info .app-icon { width:15px; height:15px; }
-.kpi-net-badge { flex-shrink:0; display:inline-flex; align-items:center; gap:5px; padding:5px 10px; border:1px solid color-mix(in srgb,var(--green) 24%,transparent); border-radius:999px; background:color-mix(in srgb,var(--green) 14%,transparent); color:var(--green); font-size:11px; font-weight:700; line-height:1; letter-spacing:.02em; }
-.kpi-net-badge::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
 .kpi-row .kpi-card--net .kpi-value { margin-top:14px; color:var(--text); font-size:clamp(32px,3vw,44px); font-weight:700; line-height:1.02; letter-spacing:-1.6px; }
 .kpi-row .kpi-card--net .kpi-net-meta { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-top:12px; }
 .kpi-row .kpi-card--net .kpi-change { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0; font-size:13px; }
@@ -1947,9 +1951,9 @@ body.dark-theme .sidebar-kanri-icon,body.dark-theme .kanri-app-icon { filter:hue
   /* Dashboard cabe na tela sem rolagem: tela em 100dvh e linhas proporcionais. */
   .dashboard-screen[data-page='overview'] { height:100dvh; display:flex; flex-direction:column; overflow:hidden; }
   .dashboard-screen[data-page='overview'] .dashboard-layout { flex:1; min-height:0; overflow:hidden; }
-  .dashboard-screen[data-page='overview'] .topbar { min-height:0; padding:14px 24px 10px; }
-  .dashboard-screen[data-page='overview'] .dashboard-page-heading h1 { font-size:24px; }
-  .dashboard-screen[data-page='overview'] .dashboard-page-heading p { margin-top:2px; font-size:12px; }
+  .dashboard-screen .topbar { min-height:0; padding:14px 24px 10px; }
+  .dashboard-screen .dashboard-page-heading h1 { font-size:24px; }
+  .dashboard-screen .dashboard-page-heading p { margin-top:2px; font-size:12px; }
   .dashboard-screen[data-page='overview'] .dashboard-main { height:100%; grid-template-rows:minmax(0,2fr) minmax(0,3fr); padding-bottom:24px; }
   .dashboard-screen[data-page='overview'] .kpi-row { height:100%; align-self:stretch; grid-template-rows:repeat(3,minmax(0,1fr)); }
   .dashboard-screen[data-page='overview'] #goalAlertBanner { height:100%; min-height:0; overflow-y:auto; }
@@ -1970,6 +1974,10 @@ body.dark-theme .sidebar-kanri-icon,body.dark-theme .kanri-app-icon { filter:hue
 .overview-trend-card .overview-trend-chart-box { flex:1; min-height:235px; height:auto; position:relative; }
 .overview-trend-chart-box > canvas { position:absolute; inset:0; width:100%; height:100%; }
 .overview-trend-summary { font-size:12px; }
+.overview-trend-legend { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:10px 36px; padding:4px 0 12px; }
+.overview-trend-legend[hidden] { display:none; }
+.overview-trend-legend-item { display:inline-flex; align-items:center; gap:10px; color:var(--muted); font-size:12px; line-height:1.3; }
+.overview-trend-legend-dot { width:11px; height:11px; flex-shrink:0; border-radius:50%; }
 .marketplace-item { display:grid; grid-template-columns:40px minmax(0,1fr); gap:12px; padding:20px 0; border-bottom:1px solid var(--border); }
 .marketplace-item:last-child { border:0; }
 .marketplace-item .platform-icon { width:40px; height:40px; border-radius:9px; }
@@ -1980,8 +1988,10 @@ body.dark-theme .sidebar-kanri-icon,body.dark-theme .kanri-app-icon { filter:hue
 .marketplace-track > span { flex:1; height:11px; background:var(--surface-3); border-radius:5px; overflow:hidden; }
 .marketplace-track i { display:block; height:100%; border-radius:5px; }
 .marketplace-track small { font-size:12px; color:var(--muted); }
-.marketplace-note { color:var(--muted); font-size:12px; line-height:1.5; margin-top:15px; }
-.platform-donut-layout { display:grid; grid-template-columns:minmax(130px,1fr) minmax(0,1.15fr); gap:16px; align-items:stretch; height:100%; min-height:0; }
+.marketplace-note { color:var(--muted); font-size:12px; line-height:1.5; margin-top:14px; padding-top:10px; border-top:1px solid var(--border); }
+.overview-platform-card .platform-bars { display:flex; flex-direction:column; }
+.overview-platform-card .platform-donut-layout { flex:1; }
+.platform-donut-layout { display:grid; grid-template-columns:minmax(130px,1fr) minmax(0,1.15fr); gap:16px; align-items:stretch; flex:1; min-height:0; }
 .platform-donut-box { position:relative; width:100%; max-width:220px; aspect-ratio:1; margin:auto; min-height:0; }
 .platform-donut-center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; text-align:center; pointer-events:none; padding:0 18%; }
 .platform-donut-center span { color:var(--muted); font-size:11px; }
@@ -2177,6 +2187,16 @@ body.dark-theme .sidebar-kanri-icon,body.dark-theme .kanri-app-icon { filter:hue
 .account-password-footer { flex-direction:column; align-items:stretch; }
 .account-profile-form .btn { width:100%; }
 .account-appearance, .account-skin-appearance { grid-column:1 / -1; display:flex; align-items:center; gap:24px; }
+.account-subnav { display:flex; gap:8px; flex-wrap:wrap; grid-column:1 / -1; }
+.account-subnav button { min-height:38px; padding:8px 16px; border:1px solid var(--border-2); border-radius:999px; background:transparent; color:var(--muted); font-size:13px; font-weight:600; cursor:pointer; }
+.account-subnav button:hover { color:var(--text); }
+.account-subnav button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+.account-main { grid-template-columns:minmax(0,1fr); max-width:880px; }
+.account-main[data-mobile-section="profile"] > section:not(:has(#accountProfileHeading)),
+.account-main[data-mobile-section="security"] > section:not(:has(#accountPasswordHeading)),
+.account-main[data-mobile-section="appearance"] > section:not(.account-appearance):not(.account-skin-appearance),
+.account-main[data-mobile-section="settings"] > section:not(.account-settings) { display:none; }
+@media(max-width:860px) { .account-subnav { display:none; } }
 .appearance-options, .appearance-skins { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; flex:1; }
 .appearance-options button, .appearance-skins button { text-align:left; padding:16px; border:1px solid var(--border-2); border-radius:8px; background:var(--bg); color:var(--text); }
 .appearance-options button.active, .appearance-skins button.active { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 6%,var(--surface)); }

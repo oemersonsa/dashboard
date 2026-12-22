@@ -103,7 +103,7 @@ async function openReport() {
 }
 
 // ─── Roteador ───────────────────────────────────────────────────────────────
-const KNOWN_SCREENS = ["dashboard", "calculator", "account", "more", "backups", "reports"];
+const KNOWN_SCREENS = ["dashboard", "account", "more", "backups", "reports"];
 let activeScreen = "dashboard";
 let lastScreenAnimationKey = null;
 let lastAnimatedDashboardTab = null;
@@ -143,10 +143,6 @@ function revealScreen(element, key) {
 export function getActiveScreen() { return activeScreen; }
 
 export function setActiveScreen(screen) {
-  if (screen === "calculator") {
-    state.activeTab = "calculator";
-    screen = "dashboard";
-  }
   if (isMobileScreen(screen) && !isMobile()) screen = "dashboard";
   activeScreen = KNOWN_SCREENS.includes(screen) ? screen : "dashboard";
   state.currentScreen = ["account", "more", "backups", "reports"].includes(activeScreen) ? "dashboard" : activeScreen;
@@ -520,7 +516,6 @@ function bindSidebarActions() {
     const screen = event.target.closest("[data-screen-nav]");
     if (screen) { event.preventDefault(); setActiveScreen(screen.dataset.screenNav); renderScreen(); }
     if (event.target.closest("[data-open-sales-import]")) void openSalesSheetImport();
-    if (event.target.closest("#dashboardRegisterSalesButton")) { switchDashboardTab("entries"); document.getElementById("inputDate")?.focus(); }
     if (event.target.closest("#accountManagePlatformsButton")) { closeMobileSidebar(); openSetupScreen(); }
     if (event.target.closest("#accountBackupsButton")) { closeMobileSidebar(); openImportBackupModal(); }
   });
@@ -594,6 +589,7 @@ function bindSidebarActions() {
   // 4c. Seletores rápidos de mês e ano do dashboard
   document.addEventListener("change", (event) => {
     if (event.target.id === "dashboardPeriodSelect") {
+      if (event.target.value === "new") { openAddMonth(); return; }
       switchDashboardPeriod(event.target.value.slice(0, 4), event.target.value.slice(5)); return;
     }
     if (event.target.id === "dashboardMonthSelect") {
@@ -651,7 +647,7 @@ function bindSidebarActions() {
 
 export function switchDashboardTab(name, { animate = true } = {}) {
   const target = normalizeTab(name);
-  const valid = ["overview", "analytics", "orders", "entries", "projection", "calculator", "roas"];
+  const valid = ["overview", "analytics", "orders", "entries", "projection"];
   const nextTarget = valid.includes(target) ? target : "overview";
   const tabChanged = nextTarget !== lastAnimatedDashboardTab;
   lastAnimatedDashboardTab = nextTarget;
@@ -680,15 +676,11 @@ export function switchDashboardTab(name, { animate = true } = {}) {
     analytics: ["Análise de vendas", "Veja vendas, pedidos e devoluções por dia, semana, mês ou período personalizado"],
     entries: ["Lançamentos", "Registre suas vendas e devoluções por marketplace"],
     orders: ["Vendas", "Lucro e margem de cada pedido importado dos marketplaces"],
-    projection: ["Metas e projeção", "Planeje a meta e acompanhe o resultado esperado"],
-    calculator: ["Calculadora de preço", "Simule preço, margem e lucro por plataforma"],
-    roas: ["Calculadora de ROAS", "Descubra quanto pode investir em anúncios por pedido"]
+    projection: ["Metas e projeção", "Planeje a meta e acompanhe o resultado esperado"]
   };
   document.getElementById("dashboardPageTitle").textContent = pages[nextTarget][0];
   document.getElementById("dashboardPageSubtitle").textContent = pages[nextTarget][1];
-  document.querySelector(".dashboard-period-controls").hidden = ["calculator", "roas", "orders", "analytics"].includes(nextTarget);
-  document.getElementById("dashboardRegisterSalesButton").hidden = nextTarget !== "overview";
-  document.getElementById("dashboardImportSalesButton").hidden = !["overview", "entries"].includes(nextTarget);
+  document.querySelector(".dashboard-period-controls").hidden = ["orders", "analytics"].includes(nextTarget);
   document.getElementById("dashboardScreen").dataset.page = nextTarget;
   refreshMobileWorkspace();
   const k = document.getElementById("kpiRow");
@@ -696,8 +688,6 @@ export function switchDashboardTab(name, { animate = true } = {}) {
 
   const features = {
     analytics: "./features/sales/sales.analytics.ui.js",
-    calculator: "./features/calculator/pricing.ui.js",
-    roas: "./features/calculator/roas.ui.js",
     orders: "./features/orders/order-margins.ui.js"
   };
   if (features[nextTarget]) {

@@ -58,7 +58,8 @@
       <div class="auth-form">
         <div class="auth-normal" id="authNormalPanel">
           <div class="auth-local-fields" id="authLocalFields">
-            <div class="fg"><label class="flabel" for="authUsername">Usuario</label><input class="finput" id="authUsername" type="text" autocomplete="username" placeholder="Seu usuário"></div>
+            <div class="fg"><label class="flabel" for="authUsername">E-mail ou usuário</label><input class="finput" id="authUsername" type="text" autocomplete="username" placeholder="Seu e-mail ou usuário"></div>
+            <div class="fg" id="authEmailField" hidden><label class="flabel" for="authEmail">E-mail (opcional)</label><input class="finput" id="authEmail" type="email" autocomplete="email" placeholder="voce@email.com"></div>
             <div class="fg">
               <label class="flabel" for="authPassword">Senha</label>
               <div class="auth-password-field">
@@ -77,7 +78,8 @@
         </div>
 
         <div class="auth-recovery" id="authRecoveryPanel" hidden>
-          <div class="fg"><label class="flabel" for="recoveryUsername">Usuario</label><input class="finput" id="recoveryUsername" type="text" autocomplete="username" placeholder="Seu usuário"></div>
+          <div class="fg"><label class="flabel" for="recoveryUsername">E-mail ou usuário</label><input class="finput" id="recoveryUsername" type="text" autocomplete="username" placeholder="Seu e-mail ou usuário"></div>
+          <div class="actions-row"><button class="btn btn-secondary" id="recoverySendEmailButton" type="button">Enviar código para meu e-mail</button></div>
           <div class="fg"><label class="flabel" for="recoveryCode">Código de recuperação</label><input class="finput" id="recoveryCode" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX"></div>
           <div class="fg">
             <label class="flabel" for="recoveryPassword">Nova senha</label>
@@ -94,7 +96,7 @@
             <button class="btn btn-primary" id="recoverySubmitButton" type="button">Redefinir senha</button>
             <button class="btn btn-secondary" id="recoveryCancelButton" type="button">Voltar</button>
           </div>
-          <p class="recovery-help">Não tem um código? Entre em Minha conta → Segurança e gere um antes de esquecer a senha. Se já esqueceu, use o script de recuperação no servidor.</p>
+          <p class="recovery-help">Com seu e-mail cadastrado, clique em “Enviar código para meu e-mail” e use o código recebido (válido por 30 minutos). Também funciona o código de recuperação gerado em Minha conta → Segurança.</p>
         </div>
 
         <div class="auth-recovery-result" id="authRecoveryDonePanel" hidden>
@@ -162,10 +164,7 @@
         <div class="dashboard-period-controls" role="group" aria-label="Período do dashboard"><div class="dashboard-combined-period"><span data-app-icon="calendar"></span><select id="dashboardPeriodSelect" aria-label="Selecionar mês e ano"></select></div>
           <label class="dashboard-period-field"><select id="dashboardMonthSelect" class="dashboard-period-select" aria-label="Selecionar mês"></select></label>
           <label class="dashboard-period-field dashboard-period-year-field"><select id="dashboardYearSelect" class="dashboard-period-select" aria-label="Selecionar ano"></select></label>
-          <button class="dashboard-period-add" id="periodPickerButton" type="button" aria-label="Criar outro mês" title="Criar outro mês">+ Mês</button>
         </div>
-        <button class="btn btn-primary dashboard-register" id="dashboardRegisterSalesButton" type="button"><span data-app-icon="plus"></span>Registrar vendas</button>
-        <button class="btn btn-secondary dashboard-import" id="dashboardImportSalesButton" data-open-sales-import type="button"><span data-app-icon="upload"></span>Importar planilha</button>
 
         <div class="dashboard-user-menu">
         <button class="topbar-user" id="dashboardUserMenuButton" type="button" aria-expanded="false" aria-controls="dashboardUserPopover" hidden>
@@ -174,7 +173,7 @@
         </button>
         <div class="user-popover" id="dashboardUserPopover" hidden>
           <div class="user-popover-heading" id="dashboardUserPopoverName"></div>
-          <button type="button" class="user-popover-item" id="periodPickerMenuButton">Criar outro mês</button><button type="button" class="user-popover-item" id="openAccountSettingsButton">Configurações da conta</button>
+          <button type="button" class="user-popover-item" id="openAccountSettingsButton">Configurações da conta</button>
                   <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Alternar tema" title="Alternar tema">
           <span data-theme-icon></span>
         </button><div class="user-popover-divider"></div>
@@ -196,9 +195,6 @@
           <button class="sidebar-item" data-dashboard-tab="orders" type="button"><span data-app-icon="report"></span><span>Vendas</span></button>
           <button class="sidebar-item" data-dashboard-tab="projection" type="button"><span data-app-icon="target"></span><span>Metas e projeção</span></button>
           <button class="sidebar-item" id="reportButton" type="button"><span data-app-icon="report"></span><span>Relatórios</span></button>
-          <div class="sidebar-section-heading">FERRAMENTAS</div>
-          <button class="sidebar-item" data-dashboard-tab="calculator" type="button"><span data-app-icon="calculator"></span><span>Calculadora de preço</span></button>
-          <button class="sidebar-item" data-dashboard-tab="roas" type="button"><span data-app-icon="roas"></span><span>Calculadora de ROAS</span></button>
         </nav>
         <div class="sidebar-footer">
           <button class="sidebar-item sidebar-account" data-screen-nav="account" type="button"><span data-app-icon="user"></span><span>Minha conta</span></button>
@@ -248,6 +244,7 @@
                 </div>
               </div>
               <div class="overview-trend-summary" id="overviewTrendSummary" aria-live="polite"></div>
+              <div class="overview-trend-legend" id="overviewTrendLegend" hidden></div>
               <div class="chart-box overview-trend-chart-box"><canvas id="overviewTrendChart" aria-label="Gráfico de vendas brutas agrupadas no período selecionado"></canvas></div>
             </div>
           </section>
@@ -403,64 +400,6 @@
             <section class="card projection-chart-card"><div class="card-header"><div><h2 class="card-title">Evolução acumulada das vendas</h2><p class="card-sub">Projeção com histórico e reserva até o fechamento. Mercado Livre e Shopee vão até o dia 9 seguinte, sem novas vendas após a virada. Devoluções manuais mensais são distribuídas proporcionalmente às vendas; não são datas reais de recebimento.</p></div></div><div class="chart-box"><canvas id="goalProjectionChart" aria-label="Vendas acumuladas comparadas à meta e à projeção até o fechamento das devoluções"></canvas></div></section>
             <section class="projection-detail-grid" id="projectionDetailGrid" aria-label="Projeção detalhada do mês"></section>
           </section>
-          <section class="dashboard-panel calculator-main" id="dashboard-panel-calculator" data-dashboard-panel="calculator" hidden>
-            <div class="card-header calculator-panel-heading"><div><div class="card-title">Calculadora de preços</div><div class="card-sub">Simule o preço ideal e o lucro estimado em uma plataforma por vez.</div></div></div>
-            <div class="pricing-workspace">
-              <div class="pricing-main-card">
-                <div class="calculator-tabs"><button class="active" data-dashboard-open="calculator" type="button">Preço</button><button data-dashboard-open="roas" type="button">ROAS</button></div>
-                <div class="pricing-selector-row">
-                  <label class="fg"><span class="flabel" for="pricingPlatformSelect">Plataforma</span><select class="finput" id="pricingPlatformSelect"></select></label>
-                  <label class="fg"><span class="flabel" for="pricingProductSelect">Produto</span><select class="finput" id="pricingProductSelect"></select></label>
-                </div>
-                <div class="pricing-product-actions"><button class="btn btn-secondary" id="pricingNewProduct" type="button">Novo produto</button><button class="btn btn-secondary" id="pricingSaveProductDetails" type="button">Salvar produto</button><button class="btn btn-secondary" id="pricingDeleteProduct" type="button">Excluir produto</button></div>
-                <h2 class="card-title pricing-subheading">Produto e custos</h2>
-                <div class="pricing-form-grid">
-                  <label class="fg"><span class="flabel">Nome do produto</span><input class="finput" id="pricingProductName" type="text" maxlength="80" placeholder="Ex.: Camiseta básica"></label>
-                  <label class="fg"><span class="flabel">SKU (opcional)</span><input class="finput" id="pricingProductSku" type="text" maxlength="40" placeholder="Ex.: CAM-PRE-M"></label>
-                  <label class="fg"><span class="flabel">Custo do produto (R$)</span><input class="finput" id="pricingProductCost" type="number" step="0.01" min="0"></label>
-                  <label class="fg"><span class="flabel">Embalagem (R$)</span><input class="finput" id="pricingPackagingCost" type="number" step="0.01" min="0"></label>
-                  <label class="fg"><span class="flabel">Outros custos por unidade (R$)</span><input class="finput" id="pricingExtraCost" type="number" step="0.01" min="0"></label>
-                  <label class="fg"><span class="flabel">Frete subsidiado (R$)</span><input class="finput" id="pricingShippingSubsidy" type="number" step="0.01" min="0"></label>
-                  <label class="fg"><span class="flabel">Impostos (%)</span><input class="finput" id="pricingTaxRate" type="number" step="0.1" min="0" max="100"></label>
-                  <label class="fg"><span class="flabel">Reserva para devoluções (%)</span><input class="finput" id="pricingReturnReserveRate" type="number" step="0.1" min="0" max="100"></label>
-                </div>
-                <div class="pricing-mode-row"><button class="mode-card" id="pricingModeMargin" type="button">Calcular por margem</button><button class="mode-card" id="pricingModeProfit" type="button">Calcular por lucro</button></div>
-                <div class="pricing-form-grid pricing-goal-grid">
-                  <label class="fg" id="pricingTargetMarginWrap"><span class="flabel">Margem desejada (%)</span><input class="finput" id="pricingTargetMargin" type="number" step="0.1" min="0" max="99"></label>
-                  <label class="fg" id="pricingTargetProfitWrap" hidden><span class="flabel">Lucro desejado (R$)</span><input class="finput" id="pricingTargetProfit" type="number" step="0.01" min="0"></label>
-                  <label class="fg"><span class="flabel">Preço para simular (R$)</span><input class="finput" id="pricingManualPrice" type="number" step="0.01" min="0"></label>
-                </div>
-                <div class="pricing-base-resume"><span>Custos fixos considerados</span><strong id="pricingBaseCost">R$ 0,00</strong></div>
-              </div>
-              <aside class="pricing-platform-grid" id="pricingPlatformGrid" aria-label="Resultado da simulação"></aside>
-            </div>
-              </section>
-          <section class="dashboard-panel roas-main" id="dashboard-panel-roas" data-dashboard-panel="roas" hidden>
-            <div class="calculator-tabs"><button data-dashboard-open="calculator" type="button">Preço</button><button class="active" data-dashboard-open="roas" type="button">ROAS</button></div>
-            <div class="roas-card">
-              <div class="roas-input-card card"><h2><span data-app-icon="calculator"></span>Dados do produto e taxas</h2>
-                <div class="roas-platform-row"><label class="fg"><span class="flabel" for="roasPlatform">Plataforma</span><select class="finput" id="roasPlatform"></select></label><label class="roas-manual"><input id="roasManualFees" type="checkbox"> Informar taxas manualmente</label><p class="roas-profile-note" id="roasProfileNote" aria-live="polite"></p></div>
-              <div class="roas-form-grid">
-                <label class="fg"><span class="flabel" for="roasPrice">Preço de venda (R$)</span><input class="finput" id="roasPrice" type="number" min="0" step="0.01" value="199.90"></label>
-                <label class="fg"><span class="flabel" for="roasCost">Custo do produto (R$)</span><input class="finput" id="roasCost" type="number" min="0" step="0.01" value="75"></label>
-                <label class="fg"><span class="flabel" for="roasCommission">Comissão da plataforma (%)</span><span class="percentage-field"><input class="finput" id="roasCommission" type="number" min="0" max="100" step="0.1"><span>%</span></span></label>
-                <label class="fg"><span class="flabel" for="roasFixed">Tarifa fixa por pedido (R$)</span><input class="finput" id="roasFixed" type="number" min="0" step="0.01"></label>
-                <label class="fg"><span class="flabel" for="roasTax">Impostos (%)</span><span class="percentage-field"><input class="finput" id="roasTax" type="number" min="0" max="100" step="0.1" value="8"><span>%</span></span></label>
-                <label class="fg"><span class="flabel" for="roasOther">Outros custos antes de Ads (R$)</span><input class="finput" id="roasOther" type="number" min="0" step="0.01" value="8"></label>
-              </div>
-              <div class="roas-margin-control"><label class="fg" for="roasMargin"><span class="flabel">Margem de lucro desejada (%)</span><span class="percentage-field"><input class="finput" id="roasMargin" type="number" min="0" max="40" value="20" step="1"><span>%</span></span></label><strong id="roasMarginValue" hidden>20%</strong></div>
-
-              </div>
-              <div class="roas-results card" aria-live="polite">
-                <article class="roas-target"><div><span class="metric-icon blue" data-app-icon="roas"></span><span>ROAS para a margem desejada</span></div><strong id="roasTarget">—</strong></article>
-                <article class="roas-metric roas-contribution"><span class="metric-icon green" data-app-icon="money"></span><span>Contribuição antes de Ads</span><strong id="roasContribution">R$ 0,00</strong><small id="roasContributionPercent" hidden></small></article>
-                <article class="roas-metric"><span class="metric-icon blue" data-app-icon="orders"></span><span>Verba máxima por pedido</span><strong id="roasAdBudget">R$ 0,00</strong></article>
-                <article class="roas-metric"><span class="metric-icon purple" data-app-icon="roas"></span><span>ROAS de equilíbrio</span><strong id="roasBreakEvenValue">—</strong><p id="roasBreakEven" hidden></p></article>
-                <p class="roas-footnote"><span data-app-icon="info"></span>Simulação por pedido. Confira as taxas da sua conta.</p>
-                <div class="roas-costs" id="roasCosts" aria-label="Distribuição dos custos por venda"></div>
-              </div>
-            </div>
-          </section>
         </div>
       </main>
     </div>
@@ -480,6 +419,12 @@
     </header>
     <main class="account-main">
       <div class="account-page-heading"><div><div class="card-title">Sua conta</div><div class="card-sub">Atualize seu perfil e as credenciais de acesso.</div></div></div>
+      <nav class="account-subnav" aria-label="Seções da conta">
+        <button type="button" data-account-section="profile" aria-pressed="true">Perfil</button>
+        <button type="button" data-account-section="security" aria-pressed="false">Segurança</button>
+        <button type="button" data-account-section="settings" aria-pressed="false">Dados</button>
+        <button type="button" data-account-section="appearance" aria-pressed="false">Aparência</button>
+      </nav>
       <section class="card account-card" aria-labelledby="accountProfileHeading">
         <div class="card-header"><div><h1 class="card-title" id="accountProfileHeading">Perfil</h1><div class="card-sub">O nome e a foto aparecem no menu do usuário.</div></div></div>
         <div class="account-profile-layout">
@@ -494,6 +439,7 @@
           </div>
           <div class="account-profile-form">
             <label class="fg"><span class="flabel">Nome de exibição</span><input class="finput" id="accountDisplayNameInput" type="text" maxlength="60" autocomplete="name" placeholder="Como quer aparecer no perfil?"></label>
+            <label class="fg"><span class="flabel">E-mail</span><input class="finput" id="accountEmailInput" type="email" autocomplete="email" placeholder="voce@email.com"></label>
             <label class="fg"><span class="flabel">Nome de usuário (login)</span><input class="finput" id="accountUsernameInput" type="text" readonly></label>
             <div class="card-sub">Seu usuário de acesso permanece o mesmo.</div>
             <button class="btn btn-primary" id="accountSaveProfileButton" type="button">Salvar perfil</button>
@@ -532,7 +478,7 @@
         </div>
       </section>
       <section class="card account-card account-settings" aria-labelledby="accountSettingsHeading">
-        <div class="card-header"><div><h2 class="card-title" id="accountSettingsHeading">Configurações</h2><div class="card-sub">Acesse as áreas de plataformas e backups.</div></div></div>
+        <div class="card-header"><div><h2 class="card-title" id="accountSettingsHeading">Dados</h2><div class="card-sub">Acesse as áreas de plataformas e backups.</div></div></div>
         <div class="account-settings-grid">
           <button class="account-setting-card" id="accountManagePlatformsButton" type="button">
             <span class="account-setting-icon" data-app-icon="settings"></span>

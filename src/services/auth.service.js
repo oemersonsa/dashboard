@@ -44,8 +44,20 @@ async function verifyRecoveryCode(code, recoveryHash) {
   return verifyPassword(normalizeRecoveryCode(code), recoveryHash);
 }
 
+function normalizeEmail(email) {
+  return String(email || "").trim().toLowerCase();
+}
+
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizeEmail(email));
+}
+
 async function getUser(username) {
   return usersRepo.get(username);
+}
+
+async function getUserByEmail(email) {
+  return usersRepo.getByEmail(normalizeEmail(email));
 }
 
 async function saveUser(username, record) {
@@ -79,7 +91,10 @@ module.exports = {
   generateRecoveryCode,
   hashRecoveryCode,
   verifyRecoveryCode,
+  normalizeEmail,
+  isValidEmail,
   getUser,
+  getUserByEmail,
   saveUser,
   createUser,
   updateUserFields,

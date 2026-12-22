@@ -17,6 +17,7 @@ function currentUsername() {
 function normalizeProfile(profile = {}) {
   return {
     displayName: String(profile.displayName || ""),
+    email: String(profile.email || ""),
     avatarData: String(profile.avatarData || ""),
     hasRecoveryCode: Boolean(profile.hasRecoveryCode)
   };
@@ -93,6 +94,8 @@ function renderForm(profile) {
   document.getElementById("accountUsernameInput").value = currentUsername();
   const displayName = document.getElementById("accountDisplayNameInput");
   if (displayName) displayName.value = profile.displayName;
+  const email = document.getElementById("accountEmailInput");
+  if (email) email.value = profile.email || "";
   draftAvatar = profile.avatarData;
   renderPhoto(profile);
   renderRecoveryStatus(profile);
@@ -133,15 +136,17 @@ function readOptimizedAvatar(file) {
 async function saveProfile() {
   const button = document.getElementById("accountSaveProfileButton");
   const displayName = document.getElementById("accountDisplayNameInput")?.value.trim() || "";
+  const email = document.getElementById("accountEmailInput")?.value.trim() || "";
   if (displayName.length > 60) return toastError("O nome pode ter até 60 caracteres.");
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toastError("Informe um e-mail válido ou deixe o campo vazio.");
 
   if (button) button.disabled = true;
   try {
     const result = await apiRequest("/api/auth/profile", {
       method: "PATCH",
-      body: JSON.stringify({ displayName, avatarData: draftAvatar || null })
+      body: JSON.stringify({ displayName, email, avatarData: draftAvatar || null })
     });
-    const profile = normalizeProfile(result?.profile || { displayName, avatarData: draftAvatar });
+    const profile = normalizeProfile(result?.profile || { displayName, email, avatarData: draftAvatar });
     publishProfile(currentUsername(), profile);
     profileDirty = false;
     renderForm(profile);
@@ -149,7 +154,11 @@ async function saveProfile() {
   } catch (error) {
     toastError(error?.message === "avatar_too_large"
       ? "A foto é grande demais para salvar."
-      : "Não foi possível salvar o perfil.");
+      : error?.message === "email_already_exists"
+        ? "Esse e-mail já está em uso por outra conta."
+        : error?.message === "invalid_email"
+          ? "Informe um e-mail válido."
+          : "Não foi possível salvar o perfil.");
   } finally {
     if (button) button.disabled = false;
   }
@@ -273,7 +282,23 @@ function finishRecovery() {
   renderRecoveryStatus({ ...getCachedAccountProfile(), hasRecoveryCode: true });
 }
 
+const ACCOUNT_SECTIONS = ["profile", "security", "settings", "appearance"];
+export function setAccountSection(section) {
+  const next = ACCOUNT_SECTIONS.includes(section) ? section : "profile";
+  const main = document.querySelector(".account-main");
+  if (main) main.dataset.mobileSection = next;
+  document.querySelectorAll("[data-account-section]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.accountSection === next));
+  });
+  document.querySelectorAll("[data-mobile-account]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.mobileAccount === next));
+  });
+}
+
 function bindEvents() {
+  document.querySelectorAll("[data-account-section]").forEach((button) => {
+    button.addEventListener("click", () => setAccountSection(button.dataset.accountSection));
+  });
   document.getElementById("accountChoosePhotoButton")?.addEventListener("click", () => {
     document.getElementById("accountPhotoInput")?.click();
   });
@@ -330,6 +355,7 @@ export function init() {
     bindEvents();
     bound = true;
   }
+  setAccountSection(document.querySelector(".account-main")?.dataset.mobileSection || "profile");
   void loadAccountProfile().then((profile) => {
     if (username === currentUsername() && !profileDirty) renderForm(profile);
   });

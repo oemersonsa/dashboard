@@ -10,7 +10,7 @@ import { syncMonthPickers } from "./month-picker.js";
 const media = matchMedia("(max-width: 860px)");
 const utilityScreens = new Set(["more", "backups", "reports"]);
 const titles = { more: "Mais", backups: "Backups", reports: "Relatórios", account: "Minha conta", setup: "Plataformas",
-  overview: "Dashboard", entries: "Registrar vendas", analytics: "Análise de vendas", orders: "Vendas", projection: "Metas e projeção", calculator: "Preço de venda", roas: "Calculadora de ROAS" };
+  overview: "Dashboard", entries: "Registrar vendas", analytics: "Análise de vendas", orders: "Vendas", projection: "Metas e projeção" };
 const analyses = [["overview", "Dashboard", "bars"], ["entries", "Lançamentos", "clipboard"], ["analytics", "Análise de vendas", "trend"], ["orders", "Vendas", "orders"], ["projection", "Metas e projeção", "target"]];
 let api, visible = false, queued = false, historySignature = "", reportSignature = "", user = "";
 const el = id => document.getElementById(id);
@@ -32,7 +32,6 @@ export function initMobileWorkspace(callbacks) {
   screen.innerHTML = `<main class="mobile-utility-main"><div id="mobileMore" hidden>
     ${row("Minha conta", "user", 'data-mobile-screen="account"', "Perfil, segurança, atalhos e aparência")}
     <h2 class="mobile-menu-heading">Análises</h2><details class="mobile-menu-group" open><summary>${appIcon("bars")}Todas as análises<span aria-hidden="true">⌄</span></summary>${analyses.map(([tab, title, icon]) => row(title, icon, `data-mobile-tab="${tab}"`)).join("")}${row("Relatórios", "report", 'data-mobile-screen="reports"')}</details>
-    <h2 class="mobile-menu-heading">Ferramentas</h2><details class="mobile-menu-group"><summary>${appIcon("calculator")}Calculadoras<span aria-hidden="true">⌄</span></summary>${row("Calculadora de preço", "calculator", 'data-mobile-tab="calculator"')}${row("Calculadora de ROAS", "roas", 'data-mobile-tab="roas"')}</details>
     <h2 class="mobile-menu-heading">Configurações</h2><div class="mobile-menu-group">${row("Gerenciar plataformas", "settings", 'data-mobile-action="platforms"')}${row("Backups", "backup", 'data-mobile-screen="backups"')}${row("Minha conta", "user", 'data-mobile-screen="account"')}</div>
   </div><div id="mobileBackups" hidden><section class="card mobile-backup-card">${appIcon("download")}<h2>Exportar backup</h2><p>Salve uma cópia dos seus dados.</p><button class="btn btn-secondary" type="button" data-mobile-action="export-backup">Baixar backup</button></section><section class="card mobile-backup-card">${appIcon("upload")}<h2>Restaurar backup</h2><p>Selecione um arquivo de backup gerado pelo Kanri.</p><button class="btn btn-secondary" type="button" data-mobile-action="import-backup">Escolher arquivo</button></section><p class="mobile-info">${appIcon("info")}Confira a prévia e escolha mesclar ou substituir antes de restaurar.</p></div>
   <div id="mobileReports" hidden></div></main>`;
@@ -43,7 +42,7 @@ export function initMobileWorkspace(callbacks) {
   app.append(nav);
   const account = document.querySelector(".account-main");
   const accountTabs = document.createElement("div"); accountTabs.className = "mobile-only mobile-account-tabs"; accountTabs.setAttribute("role", "group"); accountTabs.setAttribute("aria-label", "Configurações da conta");
-  accountTabs.innerHTML = [["profile", "Perfil"], ["security", "Segurança"], ["appearance", "Aparência"], ["settings", "Ajustes"]].map(([section, label]) => `<button type="button" data-mobile-account="${section}" aria-pressed="${section === "profile"}">${label}</button>`).join("");
+  accountTabs.innerHTML = [["profile", "Perfil"], ["security", "Segurança"], ["settings", "Dados"], ["appearance", "Aparência"]].map(([section, label]) => `<button type="button" data-mobile-account="${section}" aria-pressed="${section === "profile"}">${label}</button>`).join("");
   account.prepend(accountTabs); account.dataset.mobileSection = "profile";
   const logout = document.createElement("button"); logout.type = "button"; logout.className = "mobile-only btn mobile-logout"; logout.dataset.mobileAction = "logout"; logout.innerHTML = appIcon("logout") + "Sair da conta"; account.append(logout);
   const entries = el("dashboard-panel-entries"); entries.dataset.mobileEntry = "register";
@@ -54,13 +53,6 @@ export function initMobileWorkspace(callbacks) {
   const tabs = document.createElement("nav"); tabs.className = "mobile-only mobile-analysis-tabs"; tabs.setAttribute("aria-label", "Análises de vendas");
   tabs.innerHTML = [["overview", "Dashboard"], ["analytics", "Análise"]].map(([tab, label]) => `<button type="button" data-mobile-tab="${tab}">${label}</button>`).join("");
   el("dashboardMain").prepend(tabs);
-  const pricing = el("dashboard-panel-calculator"), priceTabs = document.createElement("div");
-  pricing.querySelector(".pricing-workspace").dataset.mobilePrice = "product";
-  priceTabs.className = "mobile-only mobile-price-tabs"; priceTabs.setAttribute("role", "group"); priceTabs.setAttribute("aria-label", "Etapas da calculadora de preço");
-  priceTabs.innerHTML = [["product", "Produto"], ["costs", "Custos"], ["result", "Resultado"]].map(([step, label]) => `<button type="button" data-mobile-price="${step}" aria-pressed="${step === "product"}">${label}</button>`).join("");
-  pricing.querySelector(".pricing-workspace").before(priceTabs);
-  const priceNext = document.createElement("button"); priceNext.type = "button"; priceNext.className = "mobile-only btn btn-primary mobile-price-next"; priceNext.dataset.mobilePrice = "costs"; priceNext.textContent = "Continuar para custos";
-  pricing.append(priceNext);
   document.addEventListener("click", onClick);
   el("mobilePeriodSelect").addEventListener("change", async event => {
     const select = event.currentTarget; select.disabled = true;
@@ -98,7 +90,7 @@ function setEntry(mode) {
 }
 function onClick(event) {
   if (!media.matches) return;
-  const target = event.target.closest("[data-mobile-nav], [data-mobile-tab], [data-mobile-screen], [data-mobile-action], [data-mobile-account], [data-mobile-entry], [data-mobile-edit-day], button[data-mobile-price]");
+  const target = event.target.closest("[data-mobile-nav], [data-mobile-tab], [data-mobile-screen], [data-mobile-action], [data-mobile-account], [data-mobile-entry], [data-mobile-edit-day]");
   if (!target) return;
   event.preventDefault();
   const { mobileNav: nav, mobileTab: tab, mobileScreen: screen, mobileAction: action, mobileAccount: account, mobileEntry: entry, mobileEditDay: day } = target.dataset;
@@ -110,16 +102,8 @@ function onClick(event) {
   else if (account) {
     document.querySelector(".account-main").dataset.mobileSection = account;
     document.querySelectorAll("[data-mobile-account]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.mobileAccount === account)));
+    document.querySelectorAll("[data-account-section]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.accountSection === account)));
   } else if (entry) { setEntry(entry); refreshMobileWorkspace(); }
-  else if (target.dataset.mobilePrice) {
-    const step = target.dataset.mobilePrice;
-    document.querySelector(".pricing-workspace").dataset.mobilePrice = step;
-    document.querySelectorAll(".mobile-price-tabs button").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.mobilePrice === step)));
-    const next = document.querySelector(".mobile-price-next");
-    next.dataset.mobilePrice = step === "product" ? "costs" : step === "costs" ? "result" : "costs";
-    next.textContent = step === "product" ? "Continuar para custos" : step === "costs" ? "Ver resultado" : "Voltar aos custos";
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }
   else if (day !== undefined) {
     renderDailyTable();
     openModal("dailyDetailsModal");
@@ -163,14 +147,14 @@ export function refreshMobileWorkspace() {
   if (profile.avatarData && image.getAttribute("src") !== profile.avatarData) image.src = profile.avatarData;
   if (!profile.avatarData) image.removeAttribute("src");
   avatar.querySelector("span").hidden = Boolean(profile.avatarData);
-  const hasPeriod = screen === "reports" || screen === "dashboard" && !["calculator", "roas", "orders", "analytics"].includes(tab) && !(tab === "entries" && el("dashboard-panel-entries").dataset.mobileEntry === "register");
+  const hasPeriod = screen === "reports" || screen === "dashboard" && !["orders", "analytics"].includes(tab) && !(tab === "entries" && el("dashboard-panel-entries").dataset.mobileEntry === "register");
   document.querySelector(".mobile-header-context").hidden = !hasPeriod;
   el("mobileGreeting").hidden = true;
   const select = el("mobilePeriodSelect"), options = getAvailablePeriods().map(key => `<option value="${attr(key)}">${esc(getPeriodLabel(key))}</option>`).join("") + '<option value="new">＋ Criar outro mês</option>';
   if (select.innerHTML !== options) select.innerHTML = options;
   select.value = state.currentMonth;
   syncMonthPickers();
-  const selected = screen === "dashboard" && tab === "entries" && el("dashboard-panel-entries").dataset.mobileEntry === "register" ? "register" : screen === "dashboard" && !["calculator", "roas"].includes(tab) || screen === "reports" ? "panel" : "more";
+  const selected = screen === "dashboard" && tab === "entries" && el("dashboard-panel-entries").dataset.mobileEntry === "register" ? "register" : screen === "dashboard" || screen === "reports" ? "panel" : "more";
   document.querySelectorAll("[data-mobile-nav]").forEach(button => {
     const active = button.dataset.mobileNav === selected;
     button.classList.toggle("active", active);

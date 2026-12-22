@@ -53,7 +53,7 @@ function render() {
 
   if (isRecover) {
     if (at) at.textContent = "Recuperar acesso";
-    if (as) as.textContent = "Use seu código de recuperação para criar uma nova senha.";
+    if (as) as.textContent = "Envie um código para seu e-mail ou use seu código de recuperação para criar uma nova senha.";
   } else if (isDone) {
     if (at) at.textContent = "Senha redefinida";
     if (as) as.textContent = "Guarde o novo código de recuperação para não perder o acesso.";
@@ -68,8 +68,14 @@ function render() {
 
   if (u) {
     u.value = authMode === "create" ? "" : (state.auth?.username || lastUsername || "");
-    u.placeholder = state.auth?.username || lastUsername || "Seu usuario";
+    u.placeholder = state.auth?.username || lastUsername || "Seu e-mail ou usuário";
+    const userLabel = u.closest(".fg")?.querySelector("label");
+    if (userLabel) userLabel.textContent = authMode === "create" ? "Usuário" : "E-mail ou usuário";
   }
+  const emailField = document.getElementById("authEmailField");
+  if (emailField) emailField.hidden = !(isForm && authMode === "create");
+  const emailInput = document.getElementById("authEmail");
+  if (emailInput && authMode === "create") emailInput.value = "";
   if (p) {
     p.value = isForm ? "" : p.value;
     p.type = "password";
@@ -162,6 +168,26 @@ async function copyRecoveryCode() {
   }
 }
 
+async function requestEmailCode() {
+  const email = document.getElementById("recoveryUsername")?.value.trim() || "";
+  const button = document.getElementById("recoverySendEmailButton");
+  if (!email.includes("@")) return toastError("Informe seu e-mail no campo acima para receber o código.");
+  if (button) button.disabled = true;
+  try {
+    await apiRequest("/api/auth/recover-email", {
+      method: "POST",
+      requiresAuth: false,
+      body: JSON.stringify({ email })
+    });
+    toastSuccess("Se o e-mail tiver uma conta, enviamos um código de recuperação.");
+    document.getElementById("recoveryCode")?.focus();
+  } catch {
+    toastError("Não foi possível enviar o código agora. Tente novamente em instantes.");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
 async function handleRecover() {
   const username = document.getElementById("recoveryUsername")?.value.trim();
   const recoveryCode = document.getElementById("recoveryCode")?.value.trim();
@@ -216,6 +242,8 @@ function bindEvents() {
     ?.addEventListener("click", handleSubmit);
   document.getElementById("authForgotButton")
     ?.addEventListener("click", openRecovery);
+  document.getElementById("recoverySendEmailButton")
+    ?.addEventListener("click", requestEmailCode);
   document.getElementById("recoverySubmitButton")
     ?.addEventListener("click", handleRecover);
   document.getElementById("recoveryCancelButton")
@@ -227,7 +255,7 @@ function bindEvents() {
 
   document.querySelectorAll("[data-password-toggle]").forEach(bindPasswordToggle);
 
-  ["authUsername", "authPassword"].forEach((id) => {
+  ["authUsername", "authEmail", "authPassword"].forEach((id) => {
     document.getElementById(id)?.addEventListener("keydown", (e) => {
       if (e.key === "Enter") { e.preventDefault(); handleSubmit(); }
     });
@@ -247,10 +275,11 @@ async function handleSubmit() {
   if (authMode === "create") {
     if (password.length < 12) return toastError("Use uma senha com pelo menos 12 caracteres.");
     try {
+      const email = document.getElementById("authEmail")?.value.trim() || "";
       const r = await apiRequest("/api/auth/register", {
         method: "POST",
         requiresAuth: false,
-        body: JSON.stringify({ username, password })
+        body: JSON.stringify({ username, password, email })
       });
       if (!r?.sessionToken) return toastError("Erro ao criar acesso");
 
@@ -273,7 +302,11 @@ async function handleSubmit() {
     } catch (e) {
       toastError(e?.message === "user_already_exists"
         ? "Esse usuário já existe"
-        : "Não foi possível criar o acesso");
+        : e?.message === "email_already_exists"
+          ? "Esse e-mail já está em uso"
+          : e?.message === "invalid_email"
+            ? "Informe um e-mail válido ou deixe o campo vazio"
+            : "Não foi possível criar o acesso");
     }
     return;
   }
@@ -287,10 +320,11 @@ async function handleSubmit() {
     });
     if (!r?.sessionToken) return toastError("Erro ao fazer login");
 
-    lastUsername = username;
+    const loggedUsername = r.username || username;
+    lastUsername = loggedUsername;
     authView = "form";
-    state.auth = { provider: "local", username, password: "" };
-    saveSession(username, "local", r.sessionToken);
+    state.auth = { provider: "local", username: loggedUsername, password: "" };
+    saveSession(loggedUsername, "local", r.sessionToken);
     saveState({ localOnly: true });
 
     const loaded = await loadRemoteState();

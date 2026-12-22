@@ -21,7 +21,7 @@ let newMonthSel = null;
 export function renderTabs() {
   const am = sortPeriodKeys([...new Set([...getAvailablePeriods(), state.currentMonth])]);
   const combined = document.getElementById("dashboardPeriodSelect");
-  if (combined) { combined.innerHTML = am.map(period => `<option value="${escapeAttribute(period)}">${escapeHtml(getPeriodLabel(period))}</option>`).join(""); combined.value = state.currentMonth; }
+  if (combined) { combined.innerHTML = am.map(period => `<option value="${escapeAttribute(period)}">${escapeHtml(getPeriodLabel(period))}</option>`).join("") + '<option value="new">＋ Criar outro mês</option>'; combined.value = state.currentMonth; }
   const cy = getPeriodYear(state.currentMonth);
   const ys = [...new Set(am.map(getPeriodYear))].sort((a, b) => a - b);
 

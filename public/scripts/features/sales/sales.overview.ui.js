@@ -147,7 +147,7 @@ function renderKPIs() {
         ${tooltip}
       </article>`;
     }
-    return `<article class="kpi-card ${cls}" tabindex="0" aria-describedby="${id}"><span class="metric-icon ${color}">${appIcon(icon)}</span><div class="kpi-body"><div class="kpi-label">${name}</div><strong class="kpi-value">${count ? detailFormat(current) : R(current)}</strong><div class="kpi-change">${change}</div>${support ? `<div class="kpi-support">${support}</div>` : ""}</div>${tooltip}</article>`;
+    return `<article class="kpi-card ${cls}" tabindex="0" aria-describedby="${id}"><span class="metric-icon ${color}">${appIcon(icon)}</span><div class="kpi-body"><div class="kpi-label">${name}</div><div class="kpi-change">${change}</div>${support ? `<div class="kpi-support">${support}</div>` : ""}</div><strong class="kpi-value">${count ? detailFormat(current) : R(current)}</strong>${tooltip}</article>`;
   };
   const returnsChange = t.totalRet === 0
     ? '<span class="up kpi-returns-none">✓ Nenhuma no período</span>'
@@ -268,6 +268,14 @@ function renderOverviewTrend() {
     gradient.addColorStop(1, withAlpha(color, bottomAlpha));
     return gradient;
   };
+  const hasPrevious = grouped.some(item => item.previous !== null);
+  const legendEl = document.getElementById("overviewTrendLegend");
+  if (legendEl) {
+    legendEl.hidden = !hasPrevious;
+    legendEl.innerHTML = hasPrevious
+      ? `<span class="overview-trend-legend-item"><span class="overview-trend-legend-dot" style="background:${escapeAttribute(mutedColor)}" aria-hidden="true"></span>Período anterior</span><span class="overview-trend-legend-item"><span class="overview-trend-legend-dot" style="background:${escapeAttribute(accentColor)}" aria-hidden="true"></span>Vendas brutas</span>`
+      : "";
+  }
   const config = {
     type: "line",
     plugins: [glassBarsPlugin],
@@ -294,7 +302,7 @@ function renderOverviewTrend() {
       animation: { duration: 350 },
       interaction: { mode: "index", intersect: false },
       plugins: {
-        legend: { display: grouped.some(item => item.previous !== null), labels: { color: mutedColor, usePointStyle: true, boxWidth: 8 } },
+        legend: { display: false },
         tooltip: { callbacks: { label: (item) => `${item.dataset.label}: ${R(Number(item.raw || 0))}` } }
       },
       scales: {
@@ -358,6 +366,18 @@ function renderPlatformBars() {
     c.innerHTML = `<div class="pb-empty">Sem dados suficientes para o mix.</div>`;
     return;
   }
+
+  const totalNetAll = rows.reduce((s, r) => s + r.net, 0);
+  // Abaixo de 1% de participação, agrupa em "Outros".
+  const groupedRows = [];
+  const outros = { platform: { name: "Outros" }, gross: 0, returns: 0, net: 0 };
+  rows.forEach((row) => {
+    if (totalNetAll > 0 && (row.net / totalNetAll) * 100 < 1) {
+      outros.gross += row.gross; outros.returns += row.returns; outros.net += row.net;
+    } else groupedRows.push(row);
+  });
+  if (outros.net > 0 || outros.gross > 0) groupedRows.push(outros);
+  rows.length = 0; rows.push(...groupedRows);
 
   const totalNet = rows.reduce((s, r) => s + r.net, 0);
   // Paleta fixa e harmoniosa (não são as cores das marcas), atribuída por participação.

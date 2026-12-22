@@ -74,6 +74,9 @@ async function handleRequest(req, res) {
     if (req.method === "POST" && url.pathname === "/api/auth/recover") {
       return await authRoutes.recoverPassword(req, res);
     }
+    if (req.method === "POST" && url.pathname === "/api/auth/recover-email") {
+      return await authRoutes.requestEmailReset(req, res);
+    }
     if (req.method === "GET" && url.pathname === "/api/auth/session") {
       return await authRoutes.session(req, res);
     }
