@@ -10,9 +10,29 @@ const renderScreen = (...args) => (nav?.renderScreen || window.dashboard?.render
 
 let editingKey = null;
 let bound = false;
+let builderHome = null;
+
+/* O formulário de plataformas é único: pode viver no setup (primeiro acesso)
+   ou embutido na subpágina Plataformas de Minha conta. */
+export function mountPlatformBuilder(target) {
+  const builder = document.querySelector(".platform-builder");
+  if (!builder || !target) return;
+  if (!builderHome) builderHome = { parent: builder.parentNode, next: builder.nextSibling };
+  if (builder.parentNode !== target) target.appendChild(builder);
+  render();
+}
+
+export function unmountPlatformBuilder() {
+  const builder = document.querySelector(".platform-builder");
+  if (!builder || !builderHome?.parent) return;
+  if (builder.parentNode !== builderHome.parent) {
+    builderHome.parent.insertBefore(builder, builderHome.next);
+  }
+}
 
 export function init(callbacks = null) {
   if (callbacks) nav = callbacks;
+  unmountPlatformBuilder();
   render();
   if (!bound) { bindEvents(); bound = true; }
 }

@@ -1814,7 +1814,7 @@ select option,select optgroup { background:var(--surface); color:var(--text); }
 :root { --sidebar-w:232px; --ui-scale:1; --font-ui:'Segoe UI',Inter,-apple-system,BlinkMacSystemFont,Arial,sans-serif; }
 body { --sidebar-w:232px; --font-ui:'Segoe UI',Inter,-apple-system,BlinkMacSystemFont,Arial,sans-serif; font-size:14px; }
 body.dark-theme { color-scheme:dark; --bg:#0d1721; --surface:#14222f; --surface-2:#192a39; --surface-3:#213344; --border:#223545; --border-2:#334c60; --text:#f4f7fb; --muted:#a5b5c8; --muted-2:#bcc9d8; --muted2:var(--muted); --accent:#1bd9eb; --accent-2:#49e4ed; --accent-3:#f6c847; --accent-4:#b79cff; --green:#68e795; --red:#ff8591; --shadow-sm:none; --shadow-md:none; --blur:none; }
-body:not(.dark-theme) { color-scheme:light; --bg:#f2f6fa; --surface:#ffffff; --surface-2:#eef5f8; --surface-3:#e3eef3; --border:#dae5ee; --border-2:#bacfdb; --text:#112c3b; --muted:#597083; --muted-2:#3e5e72; --accent:#007d90; --accent-2:#0097a7; --green:#147a47; --red:#c43951; --muted2:var(--muted); }
+body:not(.dark-theme) { color-scheme:light; --bg:#e1eaf3; --surface:#ffffff; --surface-2:#e5eef6; --surface-3:#d3e4f0; --border:#b7cadd; --border-2:#9ab2c9; --text:#112c3b; --muted:#597083; --muted-2:#3e5e72; --accent:#007d90; --accent-2:#0097a7; --green:#147a47; --red:#c43951; --muted2:var(--muted); }
 body::before { display:none; }
 .app { max-width:none; }
 body.workspace-active .app { padding-left:var(--sidebar-w); }
@@ -1827,6 +1827,7 @@ body.workspace-active .app { padding-left:var(--sidebar-w); }
 .link-btn,.btn-ghost { color:var(--accent); font-size:13px; background:none; border:0; padding:0; text-decoration:none; }
 .icon-btn { background:transparent; border:1px solid var(--border); border-radius:8px; color:var(--muted-2); min-height:40px; min-width:40px; }
 .card,.dashboard-screen .card,.pricing-main-card,.pricing-card,.auth-card,.setup-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; box-shadow:none; backdrop-filter:none; padding:22px; }
+body:not(.dark-theme) :is(.card,.kpi-card,.goal-progress-alert,.auth-card,.modal) { box-shadow:0 1px 2px rgba(17,44,59,.07), 0 6px 18px rgba(17,44,59,.09); }
 .card:hover,.pricing-card:hover { transform:none; }
 .card-title,.dashboard-screen .card-title { color:var(--text); font-size:17px; font-weight:650; line-height:1.35; letter-spacing:-.2px; }
 .card-title .app-icon { color:var(--text); width:21px; height:21px; }
@@ -2194,6 +2195,7 @@ body.dark-theme .sidebar-kanri-icon,body.dark-theme .kanri-app-icon { filter:hue
 .account-main { grid-template-columns:minmax(0,1fr); max-width:880px; }
 .account-main[data-mobile-section="profile"] > section:not(:has(#accountProfileHeading)),
 .account-main[data-mobile-section="security"] > section:not(:has(#accountPasswordHeading)),
+.account-main[data-mobile-section="platforms"] > section:not(.account-platforms),
 .account-main[data-mobile-section="appearance"] > section:not(.account-appearance):not(.account-skin-appearance),
 .account-main[data-mobile-section="settings"] > section:not(.account-settings) { display:none; }
 @media(max-width:860px) { .account-subnav { display:none; } }

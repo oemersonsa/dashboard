@@ -1,6 +1,7 @@
 import { state } from "../../core/state.js";
 import { apiRequest, clearSession } from "../../core/api.js";
 import { toastSuccess, toastError } from "../../ui/toast.js";
+import { mountPlatformBuilder } from "../platforms/platforms.ui.js";
 
 const profileByUser = new Map();
 const profileRequests = new Map();
@@ -282,11 +283,14 @@ function finishRecovery() {
   renderRecoveryStatus({ ...getCachedAccountProfile(), hasRecoveryCode: true });
 }
 
-const ACCOUNT_SECTIONS = ["profile", "security", "settings", "appearance"];
+const ACCOUNT_SECTIONS = ["profile", "security", "platforms", "settings", "appearance"];
 export function setAccountSection(section) {
   const next = ACCOUNT_SECTIONS.includes(section) ? section : "profile";
   const main = document.querySelector(".account-main");
   if (main) main.dataset.mobileSection = next;
+  if (next === "platforms") {
+    mountPlatformBuilder(document.getElementById("accountPlatformsSlot"));
+  }
   document.querySelectorAll("[data-account-section]").forEach((button) => {
     button.setAttribute("aria-pressed", String(button.dataset.accountSection === next));
   });

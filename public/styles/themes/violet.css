@@ -6,12 +6,12 @@
    violeta-escura; verde/vermelho semânticos preservados. */
 
 html[data-theme="violet-clean"] body {
-  --bg: #f4f4f8;
+  --bg: #e8e6f2;
   --surface: #ffffff;
-  --surface-2: #fafaff;
-  --surface-3: #f1eff8;
-  --border: rgba(76, 29, 149, 0.10);
-  --border-2: rgba(76, 29, 149, 0.18);
+  --surface-2: #f3f1fb;
+  --surface-3: #e6e1f3;
+  --border: rgba(76, 29, 149, 0.18);
+  --border-2: rgba(76, 29, 149, 0.26);
   --text: #1b1430;
   --muted: #716a86;
   --muted-2: #554d6e;

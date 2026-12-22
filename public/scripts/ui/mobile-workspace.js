@@ -3,7 +3,7 @@ import { escapeHtml as esc, escapeAttribute as attr, R as RS } from "../core/for
 import { appIcon } from "./app-icons.js";
 import { calcTotals } from "../features/sales/sales.calc.js";
 import { renderDailyTable } from "../features/sales/sales.daily.ui.js";
-import { getCachedAccountProfile, loadAccountProfile } from "../features/account/account.ui.js";
+import { getCachedAccountProfile, loadAccountProfile, setAccountSection } from "../features/account/account.ui.js";
 import { openModal } from "./modal.js";
 import { syncMonthPickers } from "./month-picker.js";
 
@@ -42,7 +42,7 @@ export function initMobileWorkspace(callbacks) {
   app.append(nav);
   const account = document.querySelector(".account-main");
   const accountTabs = document.createElement("div"); accountTabs.className = "mobile-only mobile-account-tabs"; accountTabs.setAttribute("role", "group"); accountTabs.setAttribute("aria-label", "Configurações da conta");
-  accountTabs.innerHTML = [["profile", "Perfil"], ["security", "Segurança"], ["settings", "Dados"], ["appearance", "Aparência"]].map(([section, label]) => `<button type="button" data-mobile-account="${section}" aria-pressed="${section === "profile"}">${label}</button>`).join("");
+  accountTabs.innerHTML = [["profile", "Perfil"], ["security", "Segurança"], ["platforms", "Plataformas"], ["settings", "Dados"], ["appearance", "Aparência"]].map(([section, label]) => `<button type="button" data-mobile-account="${section}" aria-pressed="${section === "profile"}">${label}</button>`).join("");
   account.prepend(accountTabs); account.dataset.mobileSection = "profile";
   const logout = document.createElement("button"); logout.type = "button"; logout.className = "mobile-only btn mobile-logout"; logout.dataset.mobileAction = "logout"; logout.innerHTML = appIcon("logout") + "Sair da conta"; account.append(logout);
   const entries = el("dashboard-panel-entries"); entries.dataset.mobileEntry = "register";
@@ -100,9 +100,7 @@ function onClick(event) {
   else if (tab) navigate("dashboard", tab);
   else if (screen) navigate(screen);
   else if (account) {
-    document.querySelector(".account-main").dataset.mobileSection = account;
-    document.querySelectorAll("[data-mobile-account]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.mobileAccount === account)));
-    document.querySelectorAll("[data-account-section]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.accountSection === account)));
+    setAccountSection(account);
   } else if (entry) { setEntry(entry); refreshMobileWorkspace(); }
   else if (day !== undefined) {
     renderDailyTable();

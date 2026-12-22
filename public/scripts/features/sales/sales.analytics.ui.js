@@ -378,6 +378,18 @@ function renderChart(data) {
     gradient.addColorStop(1, withAlpha(color, bottomAlpha));
     return gradient;
   };
+  // No modo claro, os preenchimentos ficam mais claros (menos opacidade e
+  // cor misturada com branco) para não escurecer o gráfico; a linha segue na
+  // cor cheia da série. No escuro, mantém os gradientes fortes.
+  const lightMode = !document.body.classList.contains("dark-theme");
+  const lightenColor = (color, ratio) => {
+    const rgb = hexToRgb(color);
+    if (!rgb) return color;
+    const mix = (value) => Math.round(value + (255 - value) * ratio);
+    const hex = (value) => value.toString(16).padStart(2, "0");
+    return `#${hex(mix(rgb.r))}${hex(mix(rgb.g))}${hex(mix(rgb.b))}`;
+  };
+  const fillColor = (color) => (lightMode ? lightenColor(color, 0.35) : color);
 
   if (stacked) {
     current.platformSeries.forEach((platform) => {
@@ -388,7 +400,7 @@ function renderChart(data) {
         data: platform.data.map((value) => Number(value || 0)),
         borderColor: color,
         borderWidth: 2.5,
-        backgroundColor: areaGradient(color, 0.65, 0.18),
+        backgroundColor: areaGradient(fillColor(color), lightMode ? 0.4 : 0.65, lightMode ? 0.05 : 0.18),
         fill: true,
         stack: "current",
         tension: 0.35,
@@ -406,7 +418,7 @@ function renderChart(data) {
       data: current.buckets.map((bucket) => bucket.value ?? 0),
       borderColor: mainColor,
       borderWidth: 3,
-      backgroundColor: areaGradient(mainColor, metric === "ticket" ? 0.55 : 0.65, 0.15),
+      backgroundColor: areaGradient(fillColor(mainColor), lightMode ? 0.4 : metric === "ticket" ? 0.55 : 0.65, lightMode ? 0.06 : 0.15),
       tension: 0.35,
       cubicInterpolationMode: "monotone",
       pointRadius: metric === "ticket" ? 3 : 0,
@@ -424,7 +436,7 @@ function renderChart(data) {
       label: data.comparisonLabel,
       data: previousByPosition,
       borderColor: muted,
-      backgroundColor: areaGradient(muted, 0.3, 0.02),
+      backgroundColor: areaGradient(fillColor(muted), lightMode ? 0.16 : 0.3, lightMode ? 0 : 0.02),
       borderDash: [4, 4],
       borderWidth: 2.5,
       pointRadius: 2,

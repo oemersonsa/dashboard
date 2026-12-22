@@ -30,12 +30,12 @@ html[data-theme="liquid-clean"] body {
     #eaf2f7;
 
   /* Tokens do app */
-  --bg: #eef4f8;
+  --bg: #dde8f1;
   --surface: var(--glass-bg);
   --surface-2: rgba(255, 255, 255, 0.55);
   --surface-3: rgba(255, 255, 255, 0.42);
-  --border: rgba(15, 45, 65, 0.1);
-  --border-2: rgba(15, 45, 65, 0.17);
+  --border: rgba(15, 45, 65, 0.18);
+  --border-2: rgba(15, 45, 65, 0.26);
   --text: var(--text-primary);
   --muted: #5b6b7d;
   --muted-2: var(--text-secondary);
@@ -729,8 +729,8 @@ html[data-theme="liquid-clean"] .hub-month-goal {
 html[data-theme="liquid-clean"] body[data-screen="connections"] {
   --surface: var(--glass-bg);
   --surface-2: rgba(255, 255, 255, 0.38);
-  --border: rgba(15, 45, 65, 0.1);
-  --border-2: rgba(15, 45, 65, 0.17);
+  --border: rgba(15, 45, 65, 0.18);
+  --border-2: rgba(15, 45, 65, 0.26);
   --text: var(--text-primary);
   --muted: #5b6b7d;
   --muted-2: var(--text-secondary);
@@ -764,10 +764,10 @@ html[data-theme="liquid-dark"] body[data-screen="connections"] {
   }
 
   html[data-theme="liquid-clean"] body.workspace-active {
-    --bg: #eef4f8;
+    --bg: #dde8f1;
     --surface-2: rgba(255, 255, 255, 0.55);
-    --border: rgba(15, 45, 65, 0.14);
-    --border-2: rgba(15, 45, 65, 0.22);
+    --border: rgba(15, 45, 65, 0.2);
+    --border-2: rgba(15, 45, 65, 0.3);
     --muted: #5b6b7d;
     --muted-2: #475569;
     --accent: var(--mobile-accent);
