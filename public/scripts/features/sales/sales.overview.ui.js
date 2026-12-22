@@ -38,12 +38,18 @@ export function renderTrackingAlerts() {
         : p.status === GOAL_STATUS.ATENCAO
           ? "Meta em atenção"
           : "Meta em risco";
+    const exceeded = Math.max(0, p.realized - p.target);
+    const rightStat = p.remaining > 0
+      ? `<span>Faltam</span><strong>${R(p.remaining)}</strong>`
+      : exceeded > 0
+        ? `<span>Ultrapassou em</span><strong>${R(exceeded)}</strong>`
+        : `<span>Meta atingida</span><strong>—</strong>`;
     alerts.push(`<div class="goal-progress-alert" role="status">
       <div class="goal-progress-heading"><strong>${appIcon("target")}Meta mensal de vendas</strong><span>${R(p.target)}</span></div>
       <strong class="goal-progress-percent">${p.percent.toFixed(0)}%</strong>
       <div class="goal-progress-track" role="progressbar" aria-label="Progresso da meta de vendas após devoluções" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, Math.max(0, p.percent)).toFixed(1)}"><div class="goal-progress-fill" style="width:${progressWidth}%"></div></div>
       <div class="goal-progress-stat"><span>Realizado</span><strong>${R(p.realized)}</strong></div>
-      <div class="goal-progress-stat"><span>Faltam</span><strong>${R(p.remaining)}</strong></div>
+      <div class="goal-progress-stat">${rightStat}</div>
       <div class="goal-projection" style="--goal-projection-color:${colorVar}">
         <span class="goal-projection-label">${appIcon("trend")}${statusCopy}</span>
         <strong>Projeção: ${R(p.projected)}</strong>
