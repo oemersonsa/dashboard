@@ -160,6 +160,8 @@ function syncTaxField() {
   const key = platformEl.value;
   const enabled = Boolean(key && key !== "all");
   field.disabled = !enabled || busy;
+  const applyBtn = el("orderMarginTaxApply");
+  if (applyBtn) applyBtn.disabled = !enabled || busy;
   if (!enabled) {
     if (!taxDirty) field.value = "";
     field.placeholder = "Escolha a plataforma";
@@ -168,18 +170,19 @@ function syncTaxField() {
   field.placeholder = "0%";
   if (!taxDirty) field.value = formatDecimal(profileFor(key)?.taxRate);
 }
-async function saveToolbarTax(user) {
+async function applyToolbarTax(user) {
   const field = el("orderMarginTaxRate");
   const key = el("orderMarginPlatform")?.value;
-  if (!field || !key || key === "all") return false;
+  if (!field || !key || key === "all") { status("Escolha uma plataforma para aplicar o imposto padrão."); return false; }
   const raw = field.value.trim();
   const parsed = raw ? parseMoney(raw) : null;
-  if (raw && (!Number.isFinite(parsed) || parsed < 0 || parsed > 100)) {
-    const text = "Confira o imposto padrão: use um percentual entre 0 e 100.";
+  if (!raw || !Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
+    const text = "Informe o imposto padrão: percentual entre 0 e 100.";
     status(text); toastError(text);
-    taxDirty = false; syncTaxField();
     return false;
   }
+  const platformName = platformByKey(key)?.name || key;
+  if (!window.confirm(`Aplicar imposto de ${formatDecimal(parsed)}% a todos os pedidos de ${platformName} no período selecionado? Isso substitui o imposto atual de cada pedido.`)) return false;
   const profile = profileFor(key);
   if (!profile) return false;
   profile.taxRate = parsed;
@@ -189,9 +192,44 @@ async function saveToolbarTax(user) {
   saveState();
   taxDirty = false;
   if (el("orderMarginProfilePlatform")?.value === key && el("orderProfileTaxRate")) el("orderProfileTaxRate").value = formatDecimal(parsed);
+  const range = rangeDates();
+  let applied = 0, pageOffset = 0;
+  for (;;) {
+    const data = await apiRequest(`${BASE}?${new URLSearchParams({ from: range.from, to: range.to, q: "", status: "all", margin: "all", sort: "date", platform: key, offset: pageOffset })}`);
+    if (!active(user)) return false;
+    for (const item of data.records) {
+      if (!item.calculation?.eligible) continue;
+      const taxCents = Math.round(item.order.grossCents * parsed / 100);
+      const details = await apiRequest(orderPath(item.order));
+      if (!active(user)) return false;
+      const base = details.settings || {};
+      await apiRequest(`${orderPath(item.order)}/costs`, { method: "POST", body: JSON.stringify({
+        costs: {
+          productCostCents: base.productCostCents ?? null,
+          packagingCents: base.packagingCents ?? null,
+          taxCents,
+          otherCents: base.otherCents ?? null,
+          feeOverrideCents: base.feeOverrideCents ?? null,
+          shippingOverrideCents: base.shippingOverrideCents ?? null,
+          productRefundCents: base.productRefundCents ?? null,
+          adsCents: base.adsCents ?? null,
+          affiliateCents: base.affiliateCents ?? null,
+          reviewed: base.reviewed === true,
+          note: base.note || "",
+          includedChargeIds: [],
+          itemAssociations: base.itemAssociations || {}
+        },
+        expectedUpdatedAt: details.updatedAt
+      }) });
+      applied += 1;
+      status(`Aplicando imposto padrão… ${applied} pedido(s) atualizado(s).`);
+    }
+    if (data.nextOffset === null || data.nextOffset === undefined) break;
+    pageOffset = data.nextOffset;
+  }
   await flushState();
   await load(user);
-  toastSuccess(`Imposto padrão de ${platformByKey(key)?.name || key} salvo${parsed === null ? "" : ": " + formatDecimal(parsed) + "%"}. Pedidos sem imposto na planilha passam a usá-lo.`);
+  toastSuccess(`Imposto de ${formatDecimal(parsed)}% aplicado a ${applied} pedido(s) de ${platformName}.`);
   return true;
 }
 function cell(row, text, className = "") { const td = document.createElement("td"); td.textContent = text; td.className = className; row.append(td); return td; }
@@ -614,7 +652,7 @@ function mount() {
   el("dashboard-panel-orders").innerHTML = `
     <section class="card orders-import-bar"><div class="orders-import-text"><strong>Importar pedidos</strong><span>Planilha de vendas (.xlsx, .xls ou .csv) de qualquer marketplace. A prévia é mostrada antes de gravar; reimportar atualiza pelo número do pedido, sem duplicar.</span></div><div class="orders-import-actions"><label class="fg orders-import-platform"><span class="flabel">Plataforma</span><select class="finput" id="orderMarginImportPlatform" aria-label="Plataforma de destino da importação"></select></label><input type="file" id="orderMarginFile" accept=".xlsx,.xls,.csv" multiple hidden><button class="btn btn-primary" id="orderMarginImport" type="button">Importar planilha</button><button class="btn btn-secondary" id="orderMarginClear" type="button">Excluir pedidos</button></div><details class="orders-import-history"><summary>Histórico de importações</summary><div id="orderMarginImportHistory"><p class="card-sub">Nenhuma importação registrada.</p></div></details></section>
     <section class="card" id="orderMarginImportPreview" hidden><h2>Prévia da importação</h2><p class="card-sub">Confira antes de confirmar. Nada é gravado até a confirmação; reimportar atualiza os pedidos pelo número (plataforma + pedido), sem duplicar vendas nem despesas.</p><div id="orderMarginPreviewList"></div><div class="order-margin-actions"><button class="btn btn-primary" type="button" id="orderMarginPreviewConfirm">Confirmar importação</button><button class="btn btn-secondary" type="button" id="orderMarginPreviewCancel">Cancelar</button></div></section>
-    <section class="card orders-card"><div class="orders-head"><div class="orders-head-title"><h2>Vendas</h2><span id="orderMarginCount" class="orders-count"></span></div></div><form id="orderMarginFilters" class="orders-toolbar"><label class="orders-field orders-range-field"><select class="finput" id="orderMarginRange" aria-label="Período das vendas"><optgroup label="Meses" id="orderMarginRangeMonths"></optgroup><optgroup label="Anos" id="orderMarginRangeYears"></optgroup><optgroup label="Atalhos"><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="180">Últimos 180 dias</option><option value="365">Últimos 12 meses</option><option value="custom">Personalizado</option></optgroup></select></label><span class="orders-custom-dates" id="orderMarginCustomDates" hidden><label class="orders-date-field"><span>De</span><input class="finput" id="orderMarginFrom" type="date" required aria-label="Data inicial"></label><label class="orders-date-field"><span>Até</span><input class="finput" id="orderMarginTo" type="date" required aria-label="Data final"></label></span><label class="orders-tax-field"><span>Imposto padrão</span><input class="finput" id="orderMarginTaxRate" inputmode="decimal" placeholder="0%" aria-label="Custo de imposto padrão em porcentagem"><span>%</span></label><label class="orders-field"><select class="finput" id="orderMarginFilter" aria-label="Filtrar por margem"><option value="all">Margem: todas</option><option value="pending">Aguardando apuração</option><option value="profit">Lucro (≥ 0)</option><option value="loss">Prejuízo</option><option value="below_goal">Margem abaixo da meta</option></select></label><label class="orders-field"><select class="finput" id="orderMarginStatus" aria-label="Status"><option value="all">Status: todos</option><option value="paid">Pagos</option><option value="cancelled">Cancelados</option></select></label><label class="orders-field"><select class="finput" id="orderMarginPlatform" aria-label="Filtrar por plataforma"></select></label><label class="orders-field"><select class="finput" id="orderMarginSort" aria-label="Ordenar por"><option value="date">Mais recentes</option><option value="profit">Maior lucro</option><option value="margin">Maior margem</option><option value="sales">Maior faturamento</option></select></label><button class="btn btn-primary" type="submit">Consultar</button></form><p class="card-sub orders-notice" id="orderMarginNotice" role="status" aria-live="polite">Carregando pedidos…</p><div class="order-summary-strip" id="orderMarginKpis"></div><div class="order-margin-table orders-table"><table aria-label="Resultado por pedido"><thead><tr><th>Data</th><th>Pedido</th><th>Produtos</th><th class="num">Valor</th><th class="num">Tarifa</th><th class="num">Frete</th><th class="num">Custo</th><th class="num">Imp. + Emb.</th><th class="num">Lucro</th><th class="num">Margem</th></tr></thead><tbody id="orderMarginRows"></tbody></table></div><div class="order-margin-actions orders-pagination"><button class="btn btn-secondary" id="orderMarginPrevious" type="button">Anterior</button><span id="orderMarginPage"></span><button class="btn btn-secondary" id="orderMarginNext" type="button">Próxima</button></div></section>
+    <section class="card orders-card"><div class="orders-head"><div class="orders-head-title"><h2>Vendas</h2><span id="orderMarginCount" class="orders-count"></span></div></div><form id="orderMarginFilters" class="orders-toolbar"><label class="orders-field orders-range-field"><select class="finput" id="orderMarginRange" aria-label="Período das vendas"><optgroup label="Meses" id="orderMarginRangeMonths"></optgroup><optgroup label="Anos" id="orderMarginRangeYears"></optgroup><optgroup label="Atalhos"><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="180">Últimos 180 dias</option><option value="365">Últimos 12 meses</option><option value="custom">Personalizado</option></optgroup></select></label><span class="orders-custom-dates" id="orderMarginCustomDates" hidden><label class="orders-date-field"><span>De</span><input class="finput" id="orderMarginFrom" type="date" required aria-label="Data inicial"></label><label class="orders-date-field"><span>Até</span><input class="finput" id="orderMarginTo" type="date" required aria-label="Data final"></label></span><label class="orders-tax-field"><span>Imposto padrão</span><input class="finput" id="orderMarginTaxRate" inputmode="decimal" placeholder="0%" aria-label="Custo de imposto padrão em porcentagem"><span>%</span></label><button class="btn btn-secondary orders-tax-apply" id="orderMarginTaxApply" type="button">Aplicar</button><label class="orders-field"><select class="finput" id="orderMarginFilter" aria-label="Filtrar por margem"><option value="all">Margem: todas</option><option value="pending">Aguardando apuração</option><option value="profit">Lucro (≥ 0)</option><option value="loss">Prejuízo</option><option value="below_goal">Margem abaixo da meta</option></select></label><label class="orders-field"><select class="finput" id="orderMarginStatus" aria-label="Status"><option value="all">Status: todos</option><option value="paid">Pagos</option><option value="cancelled">Cancelados</option></select></label><label class="orders-field"><select class="finput" id="orderMarginPlatform" aria-label="Filtrar por plataforma"></select></label><label class="orders-field"><select class="finput" id="orderMarginSort" aria-label="Ordenar por"><option value="date">Mais recentes</option><option value="profit">Maior lucro</option><option value="margin">Maior margem</option><option value="sales">Maior faturamento</option></select></label><button class="btn btn-primary" type="submit">Consultar</button></form><p class="card-sub orders-notice" id="orderMarginNotice" role="status" aria-live="polite">Carregando pedidos…</p><div class="order-summary-strip" id="orderMarginKpis"></div><div class="order-margin-table orders-table"><table aria-label="Resultado por pedido"><thead><tr><th>Data</th><th>Pedido</th><th>Produtos</th><th class="num">Valor</th><th class="num">Tarifa</th><th class="num">Frete</th><th class="num">Custo</th><th class="num">Imp. + Emb.</th><th class="num">Lucro</th><th class="num">Margem</th></tr></thead><tbody id="orderMarginRows"></tbody></table></div><div class="order-margin-actions orders-pagination"><button class="btn btn-secondary" id="orderMarginPrevious" type="button">Anterior</button><span id="orderMarginPage"></span><button class="btn btn-secondary" id="orderMarginNext" type="button">Próxima</button></div></section>
     <section class="card order-margin-products"><header class="order-margin-section-head"><div><h2>Produtos</h2><p class="card-sub">Cadastro simples por nome, SKU e custo. O custo do produto e a embalagem são por unidade e passam a valer para os pedidos correspondentes — pelo SKU completo ou só pelo modelo (parte antes do primeiro hífen).</p></div><button class="btn btn-secondary order-products-toggle" type="button" id="orderProductsToggle" aria-expanded="true" aria-controls="orderProductList">Encolher lista ▴</button></header>
       <form id="orderProductForm" class="order-margin-costs-grid">
         <input type="hidden" id="orderProductId">
@@ -811,7 +849,7 @@ function bind() {
   el("orderMarginFilters").addEventListener("submit", event => {
     event.preventDefault(); offset = 0;
     void run(async user => {
-      if (taxDirty && el("orderMarginPlatform")?.value !== "all") await saveToolbarTax(user);
+      if (taxDirty && el("orderMarginPlatform")?.value !== "all") await applyToolbarTax(user);
       else await load(user);
     });
   });
@@ -826,7 +864,7 @@ function bind() {
   el("orderMarginFrom")?.addEventListener("change", () => { offset = 0; void run(load); });
   el("orderMarginTo")?.addEventListener("change", () => { offset = 0; void run(load); });
   el("orderMarginTaxRate")?.addEventListener("input", () => { taxDirty = true; });
-  el("orderMarginTaxRate")?.addEventListener("change", () => { if (taxDirty) void run(saveToolbarTax); });
+  el("orderMarginTaxApply")?.addEventListener("click", () => { void run(applyToolbarTax); });
   el("orderMarginPlatform").addEventListener("change", () => { offset = 0; taxDirty = false; updateClearLabel(); syncTaxField(); void run(load); });
   el("orderMarginPrevious").addEventListener("click", () => { offset = Math.max(0, offset - 50); void run(load); });
   el("orderMarginNext").addEventListener("click", () => { offset = next ?? 0; void run(load); });

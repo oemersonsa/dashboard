@@ -25,6 +25,7 @@
 .orders-custom-dates[hidden] { display:none; }
 .orders-tax-field { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:12px; min-width:0; }
 .orders-tax-field input { width:104px; }
+.orders-tax-apply { flex-shrink:0; }
 .orders-field select { width:auto; min-width:150px; }
 .orders-notice { margin:10px 0 0; font-size:12px; }
 
