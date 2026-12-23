@@ -166,9 +166,9 @@ function calculate(order, financial = {}, settings = {}, products = [], profile 
     productCostCents: choose("productCostCents", catalog.productCostCents),
     packagingCents: choose("packagingCents", catalog.packagingCents ?? estimates.packagingCents),
     taxCents: choose("taxCents", known(order.taxCents) ? order.taxCents : taxIncludedInFee ? 0 : estimates.taxCents),
-    otherCents: choose("otherCents", null),
-    // Ads e afiliados só entram quando configurados na plataforma ou
-    // informados no pedido; caso contrário custam zero e não penduram o cálculo.
+    // Outros custos, ads e afiliados: sem valor informado, custam zero e
+    // não penduram o cálculo (ads/afiliados entram quando configurados).
+    otherCents: choose("otherCents", 0),
     adsCents: choose("adsCents", estimates.adsCents ?? 0),
     affiliateCents: choose("affiliateCents", estimates.affiliateCents ?? 0),
     productRefundCents: choose("productRefundCents", order.refundsKnown && order.refundedCents === 0 ? 0 : null)
@@ -178,7 +178,9 @@ function calculate(order, financial = {}, settings = {}, products = [], profile 
   const included = charges.filter(charge => selected.has(charge.id) && charge.selectable);
   const extraCents = included.reduce((sum, charge) => sum + charge.signedCents, 0);
   const missing = Object.entries(costs).filter(([, value]) => value === null).map(([field]) => field);
-  if (!settings.reviewed) missing.push("review");
+  // A conferência manual (settings.reviewed) é apenas uma marcação no
+  // detalhe: com todos os custos monetários conhecidos, o lucro aparece
+  // sem exigir abrir e salvar cada pedido.
   if (included.length !== selected.size) missing.push("charges");
   // Devolução em andamento (a caminho, em preparação, em revisão): o desfecho
   // ainda não é conhecido, então o pedido aguarda apuração mesmo com custos.
@@ -206,7 +208,7 @@ function calculate(order, financial = {}, settings = {}, products = [], profile 
     discount: known(order.sellerDiscountCents) && order.sellerDiscountCents > 0 ? "order" : "none",
     credit: creditCents > 0 ? "order" : "none"
   };
-  return { costs, catalog, extraCents, knownCostsCents, ready, missing, eligible,
+  return { costs, catalog, extraCents, knownCostsCents, ready, missing, eligible, reviewed: settings.reviewed === true,
     profitCents: resultCents, marginPercent, netRevenueCents, sellerDiscountCents,
     creditCents, marketplaceCreditCents, shippingRevenueCents,
     goalPercent: marginGoalPercent, belowGoal: ready && marginPercent !== null && marginGoalPercent !== null && marginPercent < marginGoalPercent,

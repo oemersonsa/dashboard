@@ -1,5 +1,7 @@
 import { apiRequest } from "../../core/api.js";
-import { state, saveState, normalizePricingProfile } from "../../core/state.js";
+import { state, saveState, normalizePricingProfile, getAvailablePeriods, getPeriodLabel, parsePeriodKey, getPeriodYear } from "../../core/state.js";
+import { ALL_MONTHS } from "../../core/constants.js";
+import { enhanceMonthSelect, syncMonthPickers } from "../../ui/month-picker.js";
 import { MARKETPLACE_PRICING_PRESETS } from "../../core/constants.js";
 import { parseMoney } from "../../core/format.js";
 import { platformMatchesMarketplace } from "../sales/sales-sheet.calc.js";
@@ -98,10 +100,99 @@ async function flushState() {
   try { await window.dashboard?.saveNow?.(); } catch { /* o sync em segundo plano continua tentando */ }
 }
 function input() {
-  return { from: el("orderMarginFrom").value, to: el("orderMarginTo").value,
-    q: el("orderMarginQuery").value.trim(), status: el("orderMarginStatus").value, margin: el("orderMarginFilter").value,
+  const range = rangeDates();
+  return { from: range.from, to: range.to,
+    q: "", status: el("orderMarginStatus").value, margin: el("orderMarginFilter").value,
     sort: el("orderMarginSort")?.value || "date",
     platform: el("orderMarginPlatform")?.value || "all" };
+}
+const isoDayOf = date => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+const pad2 = value => String(value).padStart(2, "0");
+function rangeDates() {
+  const value = el("orderMarginRange")?.value || "365";
+  const today = new Date();
+  const todayKey = isoDayOf(today);
+  if (value === "custom") return { from: el("orderMarginFrom")?.value || "", to: el("orderMarginTo")?.value || "" };
+  if (/^year-\d{4}$/.test(value)) {
+    const year = Number(value.slice(5));
+    return { from: `${year}-01-01`, to: year === today.getFullYear() ? todayKey : `${year}-12-31` };
+  }
+  if (/^\d+$/.test(value)) {
+    const days = Math.max(1, Number(value));
+    return { from: isoDayOf(new Date(today.getTime() - (days - 1) * 86400000)), to: todayKey };
+  }
+  const { year, month } = parsePeriodKey(value);
+  const index = ALL_MONTHS.indexOf(month);
+  const from = `${year}-${pad2(index + 1)}-01`;
+  const isCurrentMonth = year === today.getFullYear() && index === today.getMonth();
+  const to = isCurrentMonth ? todayKey : `${year}-${pad2(index + 1)}-${pad2(new Date(year, index + 1, 0).getDate())}`;
+  return { from, to };
+}
+function syncRangeOptions() {
+  const select = el("orderMarginRange");
+  if (!select) return;
+  const currentYear = new Date().getFullYear();
+  const years = [...new Set([currentYear, currentYear - 1, currentYear - 2, ...getAvailablePeriods().map(getPeriodYear).filter(year => Number.isFinite(year) && year > 1900)])].sort((a, b) => b - a);
+  const monthsGroup = el("orderMarginRangeMonths");
+  if (monthsGroup) {
+    const options = years.flatMap(year => ALL_MONTHS.map(month => {
+      const value = `${year}-${month}`;
+      return `<option value="${value}">${getPeriodLabel(value)}</option>`;
+    })).join("");
+    if (monthsGroup.innerHTML !== options) monthsGroup.innerHTML = options;
+  }
+  const yearsGroup = el("orderMarginRangeYears");
+  if (yearsGroup) {
+    const options = years.map(year => `<option value="year-${year}">Ano ${year}</option>`).join("");
+    if (yearsGroup.innerHTML !== options) yearsGroup.innerHTML = options;
+  }
+  if (![...select.options].some(option => option.value === select.value)) select.value = "365";
+}
+function syncCustomVisibility() {
+  const custom = el("orderMarginCustomDates");
+  if (custom) custom.hidden = el("orderMarginRange")?.value !== "custom";
+}
+let taxDirty = false;
+function syncTaxField() {
+  const field = el("orderMarginTaxRate");
+  const platformEl = el("orderMarginPlatform");
+  if (!field || !platformEl) return;
+  const key = platformEl.value;
+  const enabled = Boolean(key && key !== "all");
+  field.disabled = !enabled || busy;
+  if (!enabled) {
+    if (!taxDirty) field.value = "";
+    field.placeholder = "Escolha a plataforma";
+    return;
+  }
+  field.placeholder = "0%";
+  if (!taxDirty) field.value = formatDecimal(profileFor(key)?.taxRate);
+}
+async function saveToolbarTax(user) {
+  const field = el("orderMarginTaxRate");
+  const key = el("orderMarginPlatform")?.value;
+  if (!field || !key || key === "all") return false;
+  const raw = field.value.trim();
+  const parsed = raw ? parseMoney(raw) : null;
+  if (raw && (!Number.isFinite(parsed) || parsed < 0 || parsed > 100)) {
+    const text = "Confira o imposto padrão: use um percentual entre 0 e 100.";
+    status(text); toastError(text);
+    taxDirty = false; syncTaxField();
+    return false;
+  }
+  const profile = profileFor(key);
+  if (!profile) return false;
+  profile.taxRate = parsed;
+  profile.sourceType = "custom";
+  profile.lastReviewedAt = "";
+  state.pricing.profiles[key] = profile;
+  saveState();
+  taxDirty = false;
+  if (el("orderMarginProfilePlatform")?.value === key && el("orderProfileTaxRate")) el("orderProfileTaxRate").value = formatDecimal(parsed);
+  await flushState();
+  await load(user);
+  toastSuccess(`Imposto padrão de ${platformByKey(key)?.name || key} salvo${parsed === null ? "" : ": " + formatDecimal(parsed) + "%"}. Pedidos sem imposto na planilha passam a usá-lo.`);
+  return true;
 }
 function cell(row, text, className = "") { const td = document.createElement("td"); td.textContent = text; td.className = className; row.append(td); return td; }
 function summaryCard(label, value, sub) {
@@ -144,7 +235,7 @@ async function load(user) {
       ? (o.status === "cancelled" ? "Cancelado" : "Fora do cálculo")
       : !c.ready
         ? (o.returnState === "in_progress" ? "Aguardando apuração — devolução em andamento" : "Aguardando apuração")
-        : c.profitCents < 0 ? "Prejuízo" : c.belowGoal ? "Apurado · abaixo da meta" : "Apurado";
+        : c.profitCents < 0 ? "Prejuízo" : c.belowGoal ? "Apurado · abaixo da meta" : c.reviewed === false ? "Apurado · não conferido" : "Apurado";
 
     const orderCell = document.createElement("td"); orderCell.className = "order-ref-cell";
     const head = document.createElement("div"); head.className = "order-ref-head";
@@ -171,6 +262,7 @@ async function load(user) {
     statusLine.className = "order-status-line" + (!c.ready && !cancelled ? " is-pending" : "");
     statusLine.textContent = stateText;
     if (cancelled && o.statusText && o.statusText !== stateText) statusLine.title = o.statusText;
+    else if (!c.ready && c.missing?.length) statusLine.title = "Falta conferir: " + c.missing.map(field => missingLabels[field] || field).join(", ");
     orderCell.append(head, platformLine, statusLine);
     row.append(orderCell);
 
@@ -213,6 +305,7 @@ async function load(user) {
   }
   if (!data.records.length) { const row = document.createElement("tr"); cell(row, "Nenhum pedido encontrado. Importe a planilha ou ajuste os filtros.").colSpan = 10; body.append(row); }
   el("orderMarginPage").textContent = data.total + " pedidos · página " + (offset / 50 + 1);
+  syncTaxField();
   status(data.importedAt ? `Planilha importada em ${new Date(data.importedAt).toLocaleString("pt-BR")}. Os indicadores consideram todos os pedidos do filtro com custos preenchidos e conferidos.`
     : "Importe a planilha de vendas de um marketplace para analisar os pedidos.");
 }
@@ -227,7 +320,8 @@ function fieldHelp(field, data) {
     shippingOverrideCents: [data.order.shippingCents ?? platformFallback("shippingCents", "shipping"), data.order.shippingCents !== null && data.order.shippingCents !== undefined ? "Frete informado na planilha" : "Frete padrão da plataforma"],
     adsCents: [platformFallback("adsCents", "ads"), "Ads padrão da plataforma (% sobre a venda + fixo)"],
     affiliateCents: [platformFallback("affiliateCents", "affiliate"), "Afiliados padrão da plataforma (% sobre a venda + fixo)"],
-    productRefundCents: [data.order.refundsKnown && data.order.refundedCents === 0 ? 0 : null, "Reembolso dos produtos"] };
+    productRefundCents: [data.order.refundsKnown && data.order.refundedCents === 0 ? 0 : null, "Reembolso dos produtos"],
+    otherCents: [0, "Outras despesas não informadas"] };
   if (field === "taxCents" && data.order.taxIncludedInFee) {
     return "A tarifa desta planilha já inclui os impostos (ex.: tarifa de venda e impostos do Mercado Livre): o imposto não é somado de novo. Informe um valor só se houver imposto separado não incluído na tarifa.";
   }
@@ -262,7 +356,9 @@ function renderDetail(data) {
   el("orderMarginDetailSub").textContent = `${platformLabelOf(o)} · ${dateText(o.dateCreated)} · ${o.statusText || statusLabels[o.status] || o.status} · ${o.items.map(item => `${item.quantity} × ${item.title}`).join("; ")}`;
   el("orderMarginResult").textContent = c.ready ? `Lucro de contribuição ${money(c.profitCents)} · margem ${percent(c.marginPercent)} sobre a receita líquida` : "Aguardando apuração";
   el("orderMarginMissing").textContent = !c.eligible ? "Pedido cancelado ou fora do BRL: não entra como venda válida nem no lucro." : c.missing.length
-    ? `Falta conferir: ${c.missing.map(field => missingLabels[field] || field).join(", ")}. Sem esses dados o pedido fica aguardando apuração — nenhum custo é inventado.` : "Apurado com os custos conferidos. Lucro de contribuição não é lucro líquido (não inclui despesas fixas não lançadas aqui).";
+    ? `Falta conferir: ${c.missing.map(field => missingLabels[field] || field).join(", ")}. Sem esses dados o pedido fica aguardando apuração — nenhum custo é inventado.`
+    : s.reviewed ? "Apurado com os custos conferidos. Lucro de contribuição não é lucro líquido (não inclui despesas fixas não lançadas aqui)."
+      : "Apurado automaticamente com os custos da planilha, do cadastro e dos padrões da plataforma. Marque “Conferi os custos” abaixo quando revisar este pedido, principalmente se houver despesas não lançadas aqui. Lucro de contribuição não é lucro líquido.";
   const productSource = `${sourceLabels[c.sources.product] || ""}${c.catalog?.effectiveFrom ? ` · custo vigente desde ${dateText(`${c.catalog.effectiveFrom}T12:00:00-03:00`)}` : ""}`;
   const breakdown = [
     ["Receita bruta da venda", money(o.grossCents)],
@@ -518,7 +614,7 @@ function mount() {
   el("dashboard-panel-orders").innerHTML = `
     <section class="card orders-import-bar"><div class="orders-import-text"><strong>Importar pedidos</strong><span>Planilha de vendas (.xlsx, .xls ou .csv) de qualquer marketplace. A prévia é mostrada antes de gravar; reimportar atualiza pelo número do pedido, sem duplicar.</span></div><div class="orders-import-actions"><label class="fg orders-import-platform"><span class="flabel">Plataforma</span><select class="finput" id="orderMarginImportPlatform" aria-label="Plataforma de destino da importação"></select></label><input type="file" id="orderMarginFile" accept=".xlsx,.xls,.csv" multiple hidden><button class="btn btn-primary" id="orderMarginImport" type="button">Importar planilha</button><button class="btn btn-secondary" id="orderMarginClear" type="button">Excluir pedidos</button></div><details class="orders-import-history"><summary>Histórico de importações</summary><div id="orderMarginImportHistory"><p class="card-sub">Nenhuma importação registrada.</p></div></details></section>
     <section class="card" id="orderMarginImportPreview" hidden><h2>Prévia da importação</h2><p class="card-sub">Confira antes de confirmar. Nada é gravado até a confirmação; reimportar atualiza os pedidos pelo número (plataforma + pedido), sem duplicar vendas nem despesas.</p><div id="orderMarginPreviewList"></div><div class="order-margin-actions"><button class="btn btn-primary" type="button" id="orderMarginPreviewConfirm">Confirmar importação</button><button class="btn btn-secondary" type="button" id="orderMarginPreviewCancel">Cancelar</button></div></section>
-    <section class="card orders-card"><div class="orders-head"><div class="orders-head-title"><h2>Vendas</h2><span id="orderMarginCount" class="orders-count"></span></div></div><form id="orderMarginFilters" class="orders-toolbar"><label class="orders-date-field"><span>De</span><input class="finput" id="orderMarginFrom" type="date" required aria-label="Data inicial"></label><label class="orders-date-field"><span>Até</span><input class="finput" id="orderMarginTo" type="date" required aria-label="Data final"></label><label class="orders-search"><input class="finput" id="orderMarginQuery" maxlength="100" placeholder="Buscar nas vendas" aria-label="Buscar por pedido, produto ou SKU"></label><label class="orders-field"><select class="finput" id="orderMarginFilter" aria-label="Filtrar por margem"><option value="all">Margem: todas</option><option value="pending">Aguardando apuração</option><option value="profit">Lucro (≥ 0)</option><option value="loss">Prejuízo</option><option value="below_goal">Margem abaixo da meta</option></select></label><label class="orders-field"><select class="finput" id="orderMarginStatus" aria-label="Status"><option value="all">Status: todos</option><option value="paid">Pagos</option><option value="cancelled">Cancelados</option></select></label><label class="orders-field"><select class="finput" id="orderMarginPlatform" aria-label="Filtrar por plataforma"></select></label><label class="orders-field"><select class="finput" id="orderMarginSort" aria-label="Ordenar por"><option value="date">Mais recentes</option><option value="profit">Maior lucro</option><option value="margin">Maior margem</option><option value="sales">Maior faturamento</option></select></label><button class="btn btn-primary" type="submit">Consultar</button></form><p class="card-sub orders-notice" id="orderMarginNotice" role="status" aria-live="polite">Carregando pedidos…</p><div class="order-summary-strip" id="orderMarginKpis"></div><div class="order-margin-table orders-table"><table aria-label="Resultado por pedido"><thead><tr><th>Data</th><th>Pedido</th><th>Produtos</th><th class="num">Valor</th><th class="num">Tarifa</th><th class="num">Frete</th><th class="num">Custo</th><th class="num">Imp. + Emb.</th><th class="num">Lucro</th><th class="num">Margem</th></tr></thead><tbody id="orderMarginRows"></tbody></table></div><div class="order-margin-actions orders-pagination"><button class="btn btn-secondary" id="orderMarginPrevious" type="button">Anterior</button><span id="orderMarginPage"></span><button class="btn btn-secondary" id="orderMarginNext" type="button">Próxima</button></div></section>
+    <section class="card orders-card"><div class="orders-head"><div class="orders-head-title"><h2>Vendas</h2><span id="orderMarginCount" class="orders-count"></span></div></div><form id="orderMarginFilters" class="orders-toolbar"><label class="orders-field orders-range-field"><select class="finput" id="orderMarginRange" aria-label="Período das vendas"><optgroup label="Meses" id="orderMarginRangeMonths"></optgroup><optgroup label="Anos" id="orderMarginRangeYears"></optgroup><optgroup label="Atalhos"><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="180">Últimos 180 dias</option><option value="365">Últimos 12 meses</option><option value="custom">Personalizado</option></optgroup></select></label><span class="orders-custom-dates" id="orderMarginCustomDates" hidden><label class="orders-date-field"><span>De</span><input class="finput" id="orderMarginFrom" type="date" required aria-label="Data inicial"></label><label class="orders-date-field"><span>Até</span><input class="finput" id="orderMarginTo" type="date" required aria-label="Data final"></label></span><label class="orders-tax-field"><span>Imposto padrão</span><input class="finput" id="orderMarginTaxRate" inputmode="decimal" placeholder="0%" aria-label="Custo de imposto padrão em porcentagem"><span>%</span></label><label class="orders-field"><select class="finput" id="orderMarginFilter" aria-label="Filtrar por margem"><option value="all">Margem: todas</option><option value="pending">Aguardando apuração</option><option value="profit">Lucro (≥ 0)</option><option value="loss">Prejuízo</option><option value="below_goal">Margem abaixo da meta</option></select></label><label class="orders-field"><select class="finput" id="orderMarginStatus" aria-label="Status"><option value="all">Status: todos</option><option value="paid">Pagos</option><option value="cancelled">Cancelados</option></select></label><label class="orders-field"><select class="finput" id="orderMarginPlatform" aria-label="Filtrar por plataforma"></select></label><label class="orders-field"><select class="finput" id="orderMarginSort" aria-label="Ordenar por"><option value="date">Mais recentes</option><option value="profit">Maior lucro</option><option value="margin">Maior margem</option><option value="sales">Maior faturamento</option></select></label><button class="btn btn-primary" type="submit">Consultar</button></form><p class="card-sub orders-notice" id="orderMarginNotice" role="status" aria-live="polite">Carregando pedidos…</p><div class="order-summary-strip" id="orderMarginKpis"></div><div class="order-margin-table orders-table"><table aria-label="Resultado por pedido"><thead><tr><th>Data</th><th>Pedido</th><th>Produtos</th><th class="num">Valor</th><th class="num">Tarifa</th><th class="num">Frete</th><th class="num">Custo</th><th class="num">Imp. + Emb.</th><th class="num">Lucro</th><th class="num">Margem</th></tr></thead><tbody id="orderMarginRows"></tbody></table></div><div class="order-margin-actions orders-pagination"><button class="btn btn-secondary" id="orderMarginPrevious" type="button">Anterior</button><span id="orderMarginPage"></span><button class="btn btn-secondary" id="orderMarginNext" type="button">Próxima</button></div></section>
     <section class="card order-margin-products"><header class="order-margin-section-head"><div><h2>Produtos</h2><p class="card-sub">Cadastro simples por nome, SKU e custo. O custo do produto e a embalagem são por unidade e passam a valer para os pedidos correspondentes — pelo SKU completo ou só pelo modelo (parte antes do primeiro hífen).</p></div><button class="btn btn-secondary order-products-toggle" type="button" id="orderProductsToggle" aria-expanded="true" aria-controls="orderProductList">Encolher lista ▴</button></header>
       <form id="orderProductForm" class="order-margin-costs-grid">
         <input type="hidden" id="orderProductId">
@@ -691,6 +787,8 @@ function bind() {
       if (platformFilter && [...platformFilter.options].some(option => option.value === destination.key)) platformFilter.value = destination.key;
       const days = parsed.orders.map(order => order.day).sort();
       if (days.length && (Date.parse(days[days.length - 1]) - Date.parse(days[0])) / 86400000 <= 367) {
+        el("orderMarginRange").value = "custom";
+        syncCustomVisibility(); syncMonthPickers();
         el("orderMarginFrom").value = days[0];
         el("orderMarginTo").value = days[days.length - 1];
       }
@@ -710,8 +808,26 @@ function bind() {
     offset = 0; selected = null; dirty = false; next = null; el("orderMarginDetail").hidden = true; el("orderMarginKpis").replaceChildren();
     await load(user); toastSuccess("Pedidos importados excluídos.");
   }));
-  el("orderMarginFilters").addEventListener("submit", event => { event.preventDefault(); offset = 0; void run(load); });
-  el("orderMarginPlatform").addEventListener("change", () => { offset = 0; updateClearLabel(); void run(load); });
+  el("orderMarginFilters").addEventListener("submit", event => {
+    event.preventDefault(); offset = 0;
+    void run(async user => {
+      if (taxDirty && el("orderMarginPlatform")?.value !== "all") await saveToolbarTax(user);
+      else await load(user);
+    });
+  });
+  el("orderMarginRange")?.addEventListener("change", () => {
+    offset = 0;
+    syncCustomVisibility();
+    const range = rangeDates();
+    if (el("orderMarginFrom")) el("orderMarginFrom").value = range.from;
+    if (el("orderMarginTo")) el("orderMarginTo").value = range.to;
+    void run(load);
+  });
+  el("orderMarginFrom")?.addEventListener("change", () => { offset = 0; void run(load); });
+  el("orderMarginTo")?.addEventListener("change", () => { offset = 0; void run(load); });
+  el("orderMarginTaxRate")?.addEventListener("input", () => { taxDirty = true; });
+  el("orderMarginTaxRate")?.addEventListener("change", () => { if (taxDirty) void run(saveToolbarTax); });
+  el("orderMarginPlatform").addEventListener("change", () => { offset = 0; taxDirty = false; updateClearLabel(); syncTaxField(); void run(load); });
   el("orderMarginPrevious").addEventListener("click", () => { offset = Math.max(0, offset - 50); void run(load); });
   el("orderMarginNext").addEventListener("click", () => { offset = next ?? 0; void run(load); });
   el("orderMarginDetail").addEventListener("input", event => {
@@ -832,6 +948,10 @@ function bind() {
 export function init() {
   if (!bound) { mount(); bound = true; bind(); }
   refreshPlatformSelects();
+  syncRangeOptions();
+  enhanceMonthSelect(el("orderMarginRange"));
+  syncCustomVisibility();
+  syncTaxField();
   setProductsExpanded(loadProductsExpanded(), { save: false });
   renderProducts();
   renderProfileForm();
@@ -839,11 +959,13 @@ export function init() {
     owner = state.auth?.username || ""; selected = null; dirty = false; offset = 0; next = null; pendingImports = [];
     el("orderMarginDetail").hidden = true; el("orderMarginRows").replaceChildren(); el("orderMarginKpis").replaceChildren();
     const preview = el("orderMarginImportPreview"); if (preview) preview.hidden = true;
-    const format = date => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
-    const today = new Date(), start = new Date(today.getTime());
-    start.setDate(1); start.setMonth(start.getMonth() - 11);
-    el("orderMarginFrom").value = format(start); el("orderMarginTo").value = format(today);
-    el("orderMarginQuery").value = ""; el("orderMarginStatus").value = "all"; el("orderMarginFilter").value = "all";
+    syncRangeOptions();
+    if (el("orderMarginRange")) el("orderMarginRange").value = "365";
+    const range = rangeDates();
+    el("orderMarginFrom").value = range.from; el("orderMarginTo").value = range.to;
+    syncCustomVisibility(); syncMonthPickers();
+    taxDirty = false;
+    el("orderMarginStatus").value = "all"; el("orderMarginFilter").value = "all";
     const sortSelect = el("orderMarginSort"); if (sortSelect) sortSelect.value = "date";
     if (el("orderMarginPlatform")) el("orderMarginPlatform").value = "all";
     updateClearLabel();

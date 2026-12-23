@@ -39,6 +39,7 @@ test("importa a planilha de vendas e calcula a margem de cada pedido", async ({ 
   await expect(page.locator("#dashboardPageTitle")).toHaveText("Vendas");
   await expect(page.locator("#orderMarginRows > tr")).toHaveCount(1);
   await expect(page.locator("#orderMarginRows")).toContainText("Nenhum pedido encontrado");
+  await page.locator("#orderMarginRange").selectOption("custom");
   await page.locator("#orderMarginFrom").fill("2026-10-01");
   await page.locator("#orderMarginTo").fill("2026-10-31");
   await page.locator("#orderMarginFile").setInputFiles({ name: "vendas.csv", mimeType: "text/csv", buffer: Buffer.from(salesCsv()) });
@@ -141,6 +142,7 @@ test("pedido de outra plataforma usa produto cadastrado e custos padrão da plat
 
   await page.goto("/#/dashboard/orders?month=2026-Outubro");
   await expect(page.locator("#dashboardPageTitle")).toHaveText("Vendas");
+  await page.locator("#orderMarginRange").selectOption("custom");
   await page.locator("#orderMarginFrom").fill("2026-10-01");
   await page.locator("#orderMarginTo").fill("2026-10-31");
   await page.locator("#orderMarginImportPlatform").selectOption("tiktok");
@@ -196,6 +198,7 @@ test("erro ao analisar mostra o motivo no painel do pedido", async ({ page, requ
   const headers = await account(page, request), errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.goto("/#/dashboard/orders?month=2026-Outubro");
+  await page.locator("#orderMarginRange").selectOption("custom");
   await page.locator("#orderMarginFrom").fill("2026-10-01");
   await page.locator("#orderMarginTo").fill("2026-10-31");
   await page.locator("#orderMarginFile").setInputFiles({ name: "vendas.csv", mimeType: "text/csv", buffer: Buffer.from(salesCsv()) });

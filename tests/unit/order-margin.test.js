@@ -14,12 +14,14 @@ describe("Margem por pedido", () => {
     expect(calculate(order, { ...financial, billing: { ...financial.billing, saleFeeCents: 1200 } }, settings).profitCents).toBe(2900);
     expect(calculate(order, financial, { ...settings, feeOverrideCents: 500 }).profitCents).toBe(3600);
   });
-  it("não transforma custos desconhecidos em zero nem libera cálculo sem conferência", () => {
+  it("não transforma custos desconhecidos em zero; conferência não bloqueia o lucro", () => {
     const result = calculate(order, {}, {});
     expect(result.ready).toBe(false);
     expect(result.profitCents).toBeNull();
-    expect(result.missing).toEqual(expect.arrayContaining(["shippingCents", "productCostCents", "taxCents", "review"]));
-    expect(calculate(order, financial, { ...settings, reviewed: false }).ready).toBe(false);
+    expect(result.missing).toEqual(expect.arrayContaining(["shippingCents", "productCostCents", "taxCents"]));
+    expect(result.missing).not.toContain("review");
+    expect(result.costs.otherCents).toBe(0);
+    expect(calculate(order, financial, { ...settings, reviewed: false }).ready).toBe(true);
   });
   it("multiplica custo e embalagem do SKU por unidades e rejeita SKU ambíguo", () => {
     const products = [{ sku: " sku-a ", productCost: 20, packagingCost: 1 }];

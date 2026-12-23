@@ -223,7 +223,11 @@
   .orders-import-actions { width:100%; align-items:end; }
   .orders-import-actions .btn { min-height:40px; font-size:12px; }
   .orders-toolbar { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  .orders-search { grid-column:1/-1; min-width:0; }
+  .orders-range-field { grid-column:1/-1; min-width:0; }
+  .orders-range-field .mp-trigger { width:100%; }
+  .orders-custom-dates { grid-column:1/-1; display:grid; grid-template-columns:1fr 1fr; }
+  .orders-tax-field { grid-column:1/-1; }
+  .orders-tax-field input { flex:1; width:auto; min-width:0; }
   .orders-field { min-width:0; }
   .orders-field select { width:100%; min-width:0; }
   .orders-date-field { min-width:0; }

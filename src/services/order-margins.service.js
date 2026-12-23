@@ -71,13 +71,13 @@ function calculationFromMaterialized(row, order, settings, profile, fallback) {
   const costs = {
     feeCents: row.fee_cents, shippingCents: row.shipping_cents,
     productCostCents: row.product_cents, packagingCents: row.packaging_cents,
-    taxCents: row.tax_cents, otherCents: row.other_cents,
+    taxCents: row.tax_cents, otherCents: known(row.other_cents) ? row.other_cents : 0,
     adsCents: row.ads_cents, affiliateCents: row.affiliate_cents,
     productRefundCents: row.product_refund_cents
   };
   const missing = Object.entries(costs).filter(([, value]) => value === null || value === undefined)
     .map(([field]) => field);
-  if (!settings.reviewed) missing.push("review");
+  // Conferência manual não bloqueia o resultado (ver order-margin.calc).
   if (order.returnState === "in_progress") missing.push("returnInProgress");
   const eligible = order.status === "paid" && order.currency === "BRL" && known(row.gross_cents);
   const sellerDiscountCents = known(row.seller_discount_cents) ? row.seller_discount_cents : 0;
@@ -93,7 +93,7 @@ function calculationFromMaterialized(row, order, settings, profile, fallback) {
     ? Math.min(profile.marginGoalPercent, 100) : null;
   const marginPercent = profitCents !== null && netRevenueCents > 0 ? profitCents / netRevenueCents * 100 : null;
   return {
-    ...fallback, costs, ready, missing, eligible,
+    ...fallback, costs, ready, missing, eligible, reviewed: settings.reviewed === true,
     profitCents, marginPercent, netRevenueCents,
     sellerDiscountCents, creditCents,
     goalPercent: goal,

@@ -20,7 +20,11 @@
 .orders-toolbar .finput { min-height:40px; }
 .orders-date-field { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:12px; min-width:0; }
 .orders-date-field input { width:148px; }
-.orders-search { flex:1 1 220px; min-width:180px; }
+.orders-range-field .mp-trigger { min-width:170px; }
+.orders-custom-dates { display:inline-flex; align-items:center; gap:10px; }
+.orders-custom-dates[hidden] { display:none; }
+.orders-tax-field { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:12px; min-width:0; }
+.orders-tax-field input { width:104px; }
 .orders-field select { width:auto; min-width:150px; }
 .orders-notice { margin:10px 0 0; font-size:12px; }
 
