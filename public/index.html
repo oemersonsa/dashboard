@@ -337,14 +337,12 @@
           </section>
           <section class="dashboard-panel" id="dashboard-panel-entries" data-dashboard-panel="entries" hidden>
             <div class="card entry-form-card">
-              <div class="sec-label">Lançamento de Dados</div>
-              <div class="itabs">
+              <div class="itabs" id="entryModeTabs" role="tablist" aria-label="Tipo de lançamento">
                 <button class="itab active" data-tab="sales" type="button"><span data-app-icon="bars"></span>Vendas</button>
                 <button class="itab" data-tab="returns" type="button">Devoluções</button>
               </div>
               <div class="ipanel active" id="panel-sales">
                 <div class="entry-workspace"><div class="entry-fields">
-                <h2 class="card-title">Registrar vendas</h2><p class="card-sub">Informe o total de vendas e pedidos por plataforma para a data selecionada.</p>
                 <div class="irow">
                   <div class="fg"><label class="flabel" for="inputDate">Data</label><input type="date" class="finput" id="inputDate"></div>
                   <div class="fg"><label class="flabel" for="inputMonth">Mês</label><select class="finput" id="inputMonth"></select></div>

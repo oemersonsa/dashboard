@@ -682,6 +682,7 @@ export function switchDashboardTab(name, { animate = true } = {}) {
   document.getElementById("dashboardPageSubtitle").textContent = pages[nextTarget][1];
   document.querySelector(".dashboard-period-controls").hidden = ["orders", "analytics"].includes(nextTarget);
   document.getElementById("dashboardScreen").dataset.page = nextTarget;
+  syncEntryTabsPlacement();
   refreshMobileWorkspace();
   const k = document.getElementById("kpiRow");
   if (k) k.hidden = nextTarget !== "overview";
@@ -705,11 +706,28 @@ export function switchDashboardTab(name, { animate = true } = {}) {
   }
 }
 
+const entryTabsMobileQuery = matchMedia("(max-width: 860px)");
+function syncEntryTabsPlacement() {
+  const tabs = document.getElementById("entryModeTabs");
+  if (!tabs) return;
+  const headerRight = document.querySelector("#dashboardScreen .topbar .header-right");
+  const entryCard = document.querySelector("#dashboard-panel-entries .entry-form-card");
+  const panelSales = document.getElementById("panel-sales");
+  const inTopbar = !entryTabsMobileQuery.matches && state.activeTab === "entries";
+  tabs.classList.toggle("entry-topbar-tabs", inTopbar);
+  if (inTopbar && headerRight) {
+    if (tabs.parentElement !== headerRight) headerRight.prepend(tabs);
+  } else if (entryCard && panelSales && tabs.parentElement !== entryCard) {
+    entryCard.insertBefore(tabs, panelSales);
+  }
+}
+
 /* ═══ BOOT ═══ */
 async function init() {
   showGlobalLoader();
   initWorkspace();
   initMobileWorkspace({ setActiveScreen, getActiveScreen, renderScreen, switchMonth, openAddMonth, openSetupScreen, openReport, exportBackup, openImportBackupModal, saveNow, handleLogout });
+  entryTabsMobileQuery.addEventListener("change", syncEntryTabsPlacement);
   initMonthPickers();
   hydrateAppIcons();
   bindModalDismiss();

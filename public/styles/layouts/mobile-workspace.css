@@ -199,10 +199,11 @@
   .mobile-day-card .btn { margin-top:10px; width:100%; color:var(--mobile-accent); border-color:var(--mobile-accent); }
   .entry-workspace { display:block; }
   .ipanel.active { animation:none; }
-  .entry-review { border-left:0; border-top:1px solid var(--border); padding:18px; }
-  .entry-fields { padding:18px; }
+  #entryModeTabs { width:100%; max-width:none; margin:0 0 16px; padding:0; }
+  .entry-review { border-left:0; border-top:1px solid var(--border); padding:18px; margin-top:16px; }
+  .entry-fields { padding:18px 18px 0; }
   .entry-fields > .card-title,.entry-fields > .card-sub,.entry-form-card > .sec-label { display:none; }
-  .entry-fields .irow { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:8px; }
+  .entry-fields .irow { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; margin-top:8px; }
   .entry-fields .fg { min-width:0; }
   #saleInputs { gap:14px; margin:18px 0 24px; }
   .sale-platform-row { grid-template-columns:1fr 1fr; gap:14px; padding:16px; border:1px solid var(--border-2); border-radius:10px; margin-bottom:2px; }
@@ -210,11 +211,12 @@
   .sales-column-labels { display:none; }
   #saleInputs .flabel { display:block; position:static; width:auto; height:auto; margin:0 0 7px; padding:0; overflow:visible; clip:auto; white-space:normal; }
   #saleInputs .finput { width:100%; }
-  #panel-sales .actions-row { position:static; padding:0; margin-top:16px; display:flex; }
-  #panel-sales .actions-row .btn-primary { flex:1; }
+  #panel-sales .actions-row,#panel-returns .actions-row { position:sticky; bottom:calc(var(--mobile-nav-height) + env(safe-area-inset-bottom)); z-index:10; width:auto; padding:12px 18px; margin:20px -18px 0; display:flex; flex-wrap:nowrap; background:var(--surface); border-top:1px solid var(--border); border-radius:0 0 12px 12px; }
+  #panel-sales .actions-row .btn,#panel-returns .actions-row .btn { white-space:nowrap; }
+  #panel-sales .actions-row .btn-primary,#panel-returns .actions-row .btn-primary { flex:1; min-width:0; padding-inline:12px; }
+  #panel-sales .actions-row .btn-secondary,#panel-returns .actions-row .btn-secondary { width:auto; flex:0 0 auto; padding-inline:16px; }
   .entry-preview > div { flex-direction:row; flex-wrap:wrap; }
-  .itabs { padding:14px 18px 0; }
-  #panel-returns { padding:18px; }
+  #panel-returns { padding:18px 18px 0; }
 
   /* Orders and financial detail */
   .order-margin-intro { padding:0; border:0; background:none; justify-content:flex-end; }
