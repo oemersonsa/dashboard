@@ -157,41 +157,40 @@ function syncTaxField() {
   const field = el("orderMarginTaxRate");
   const platformEl = el("orderMarginPlatform");
   if (!field || !platformEl) return;
-  const key = platformEl.value;
-  const enabled = Boolean(key && key !== "all");
-  field.disabled = !enabled || busy;
+  // Sem plataforma específica, o Aplicar vale para todas as plataformas.
+  field.disabled = busy;
   const applyBtn = el("orderMarginTaxApply");
-  if (applyBtn) applyBtn.disabled = !enabled || busy;
-  if (!enabled) {
-    if (!taxDirty) field.value = "";
-    field.placeholder = "Escolha a plataforma";
-    return;
-  }
+  if (applyBtn) applyBtn.disabled = busy;
   field.placeholder = "0%";
-  if (!taxDirty) field.value = formatDecimal(profileFor(key)?.taxRate);
+  const key = platformEl.value;
+  if (key && key !== "all" && !taxDirty) field.value = formatDecimal(profileFor(key)?.taxRate);
 }
 async function applyToolbarTax(user) {
   const field = el("orderMarginTaxRate");
-  const key = el("orderMarginPlatform")?.value;
-  if (!field || !key || key === "all") { status("Escolha uma plataforma para aplicar o imposto padrão."); return false; }
-  const raw = field.value.trim();
+  if (!field) return false;
+  const key = el("orderMarginPlatform")?.value || "all";
+  const raw = field.value.trim().replace(/%\s*$/, "").trim();
   const parsed = raw ? parseMoney(raw) : null;
   if (!raw || !Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
     const text = "Informe o imposto padrão: percentual entre 0 e 100.";
     status(text); toastError(text);
     return false;
   }
-  const platformName = platformByKey(key)?.name || key;
-  if (!window.confirm(`Aplicar imposto de ${formatDecimal(parsed)}% a todos os pedidos de ${platformName} no período selecionado? Isso substitui o imposto atual de cada pedido.`)) return false;
-  const profile = profileFor(key);
-  if (!profile) return false;
-  profile.taxRate = parsed;
-  profile.sourceType = "custom";
-  profile.lastReviewedAt = "";
-  state.pricing.profiles[key] = profile;
+  const platformName = key === "all" ? "todas as plataformas" : (platformByKey(key)?.name || key);
+  const targetKeys = key === "all"
+    ? (state.platforms || []).map(platform => platform.key).filter(Boolean)
+    : [key];
+  for (const targetKey of targetKeys) {
+    const profile = profileFor(targetKey);
+    if (!profile) continue;
+    profile.taxRate = parsed;
+    profile.sourceType = "custom";
+    profile.lastReviewedAt = "";
+    state.pricing.profiles[targetKey] = profile;
+  }
   saveState();
   taxDirty = false;
-  if (el("orderMarginProfilePlatform")?.value === key && el("orderProfileTaxRate")) el("orderProfileTaxRate").value = formatDecimal(parsed);
+  if (key !== "all" && el("orderMarginProfilePlatform")?.value === key && el("orderProfileTaxRate")) el("orderProfileTaxRate").value = formatDecimal(parsed);
   const range = rangeDates();
   let applied = 0, pageOffset = 0;
   for (;;) {
@@ -849,7 +848,7 @@ function bind() {
   el("orderMarginFilters").addEventListener("submit", event => {
     event.preventDefault(); offset = 0;
     void run(async user => {
-      if (taxDirty && el("orderMarginPlatform")?.value !== "all") await applyToolbarTax(user);
+      if (taxDirty) await applyToolbarTax(user);
       else await load(user);
     });
   });
