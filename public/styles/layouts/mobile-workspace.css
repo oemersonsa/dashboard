@@ -144,7 +144,7 @@
   .overview-trend-chart-box,.chart-box,.daily-chart-box { height:230px; }
   .overview-trend-summary strong { font-size:25px; }
   .grid2,.platform-analytics-grid,.platform-chart-column,.platform-analytics-kpis,.platform-concept-cards,.platform-analytics .platform-concept-cards,.projection-detail-grid { grid-template-columns:minmax(0,1fr); gap:16px; }
-  .platform-analytics-heading,.calculator-panel-heading,.order-margin-intro > div:first-child { display:none; }
+  .platform-analytics-heading,.calculator-panel-heading,.orders-import-text { display:none; }
   .platform-analytics-filters { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
   .platform-analytics-field { width:auto; min-width:0; }
   .platform-custom-dates { grid-column:1/-1; }
@@ -219,15 +219,18 @@
   #panel-returns { padding:18px 18px 0; }
 
   /* Orders and financial detail */
-  .order-margin-intro { padding:0; border:0; background:none; justify-content:flex-end; }
-  .order-margin-intro .btn { min-height:40px; font-size:12px; }
-  .order-margin-filters { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-  .order-margin-filters .fg:first-child,.order-margin-filters .order-margin-search { grid-column:1/-1; }
-  .order-margin-filters .fg { min-width:0; }
-  .order-margin-filters .btn { padding:10px 8px; font-size:12px; }
-  .order-margin-kpis { grid-template-columns:1fr 1fr; gap:12px; }
-  .order-margin-kpi { padding:14px; }
-  .order-margin-kpi strong { font-size:23px; }
+  .orders-import-bar { padding:16px; }
+  .orders-import-actions { width:100%; align-items:end; }
+  .orders-import-actions .btn { min-height:40px; font-size:12px; }
+  .orders-toolbar { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .orders-search { grid-column:1/-1; min-width:0; }
+  .orders-field { min-width:0; }
+  .orders-field select { width:100%; min-width:0; }
+  .orders-date-field { min-width:0; }
+  .orders-date-field input { width:100%; min-width:0; }
+  .orders-toolbar .btn { grid-column:1/-1; padding:10px 8px; font-size:12px; }
+  .order-summary-strip { gap:10px 18px; }
+  .order-summary-item strong { font-size:15px; }
   .order-margin-detail-header { flex-direction:column; }
   .order-margin-detail-header h2 { font-size:20px; overflow-wrap:anywhere; }
   .order-margin-detail-grid { display:grid; grid-template-columns:1fr; gap:18px; }
@@ -254,10 +257,13 @@
   :is(.screen,.moverlay) .mobile-card-table .order-products::before { display:none; }
   :is(.screen,.moverlay) .mobile-card-table .order-reference { min-width:0; font-size:12px; font-weight:500; color:var(--muted); white-space:pre-line; }
   :is(.screen,.moverlay) .mobile-card-table .order-number { min-width:0; max-width:none; white-space:normal; }
-  :is(.screen,.moverlay) .mobile-card-table[aria-label="Resultado por pedido"] tr > :nth-child(n+4):nth-child(-n+6) { display:none; }
-  :is(.screen,.moverlay) .mobile-card-table[aria-label="Resultado por pedido"] tr > :last-child { display:block; }
-  .mobile-card-table[aria-label="Resultado por pedido"] tr > :last-child::before { display:none; }
-  .mobile-card-table[aria-label="Resultado por pedido"] .btn { width:100%; color:var(--mobile-accent); border-color:var(--mobile-accent); }
+  :is(.screen,.moverlay) .mobile-card-table[aria-label="Resultado por pedido"] tr > :first-child { display:none; }
+  :is(.screen,.moverlay) .mobile-card-table[aria-label="Resultado por pedido"] tr > :nth-child(2) { display:block; text-align:left; padding:0 0 10px; border-bottom:1px solid var(--border); }
+  :is(.screen,.moverlay) .mobile-card-table[aria-label="Resultado por pedido"] tr > :nth-child(2)::before { display:none; }
+  :is(.screen,.moverlay) .mobile-card-table[aria-label="Resultado por pedido"] tr > :nth-child(6),
+  :is(.screen,.moverlay) .mobile-card-table[aria-label="Resultado por pedido"] tr > :nth-child(7),
+  :is(.screen,.moverlay) .mobile-card-table[aria-label="Resultado por pedido"] tr > :nth-child(8) { display:none; }
+  .mobile-card-table[aria-label="Resultado por pedido"] .order-id-btn { color:var(--mobile-accent); font-size:16px; }
   #mlRows tr > td:nth-child(4) { display:block; text-align:left; }
   #mlRows tr > td:nth-child(4)::before { display:block; margin-bottom:6px; }
 

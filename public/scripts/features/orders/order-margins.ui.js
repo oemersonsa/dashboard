@@ -4,6 +4,7 @@ import { MARKETPLACE_PRICING_PRESETS } from "../../core/constants.js";
 import { parseMoney } from "../../core/format.js";
 import { platformMatchesMarketplace } from "../sales/sales-sheet.calc.js";
 import { toastSuccess, toastError } from "../../ui/toast.js";
+import { platformIcon } from "../../ui/icons.js";
 
 const BASE = "/api/order-margins";
 const fields = {
@@ -60,6 +61,13 @@ const el = id => document.getElementById(id);
 const money = value => value === null || value === undefined ? "Pendente" : (value / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const percent = value => value === null ? "—" : `${value.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 const dateText = value => new Date(value).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+function dateLabel(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return { day: "—", time: "" };
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Sao_Paulo" }).formatToParts(date).map(part => [part.type, part.value]));
+  const hour = parts.hour === "24" ? "00" : parts.hour;
+  return { day: `${parts.day || ""} ${(parts.month || "").replace(/\./g, "")}`.trim(), time: parts.minute ? `${hour}:${parts.minute}` : "" };
+}
 const platformByKey = key => (state.platforms || []).find(platform => platform.key === key);
 function platformLabelOf(order) {
   return order?.shopName || platformByKey(order?.platformKey)?.name || marketplaceLabels[order?.platformKey] || order?.platformKey || "Mercado Livre";
@@ -97,7 +105,7 @@ function input() {
 }
 function cell(row, text, className = "") { const td = document.createElement("td"); td.textContent = text; td.className = className; row.append(td); return td; }
 function summaryCard(label, value, sub) {
-  const card = document.createElement("div"); card.className = "card order-margin-kpi";
+  const card = document.createElement("div"); card.className = "order-summary-item";
   const title = document.createElement("span"); title.textContent = label;
   const number = document.createElement("strong"); number.textContent = value;
   const help = document.createElement("small"); help.textContent = sub;
@@ -110,34 +118,42 @@ async function load(user) {
   next = data.nextOffset;
   const s = data.summary;
   el("orderMarginKpis").replaceChildren(
-    summaryCard("Receita líquida apurada", money(s.netSalesCents ?? s.salesCents), `${s.calculated} pedidos com custos conferidos · bruta ${money(s.salesCents)}`),
-    summaryCard("Lucro de contribuição", money(s.profitCents), "Depois de tarifa, frete, produto, embalagem, impostos, ads, afiliados e reembolsos"),
-    summaryCard("Margem média", percent(s.marginPercent), "Lucro ÷ receita líquida dos pedidos apurados"),
-    summaryCard("Pedidos com prejuízo", String(s.lossCount ?? 0), "Apurados com resultado negativo"),
-    summaryCard("Abaixo da meta", String(s.belowGoalCount ?? 0), "Apurados com margem abaixo da meta da plataforma"),
-    summaryCard("Aguardando apuração", String(s.pending), "Pedidos pagos com custos ou devolução pendentes")
+    summaryCard("Receita líquida apurada", money(s.netSalesCents ?? s.salesCents), "bruta " + money(s.salesCents)),
+    summaryCard("Lucro de contribuição", money(s.profitCents), s.calculated + " pedidos apurados"),
+    summaryCard("Margem média", percent(s.marginPercent), "lucro ÷ receita líquida"),
+    summaryCard("Pedidos com prejuízo", String(s.lossCount ?? 0), "resultado negativo"),
+    summaryCard("Abaixo da meta", String(s.belowGoalCount ?? 0), "margem abaixo da meta"),
+    summaryCard("Aguardando apuração", String(s.pending), "custos pendentes")
   );
   const body = el("orderMarginRows"); body.replaceChildren();
+  const countEl = el("orderMarginCount");
+  if (countEl) countEl.textContent = data.total === 1 ? "1 venda" : data.total + " vendas";
   for (const item of data.records) {
     const { order: o, calculation: c } = item;
+    const cancelled = !c.eligible;
     const row = document.createElement("tr");
-    const first = cell(row, `${o.id}\n${platformLabelOf(o)}\n${dateText(o.dateCreated)} · ${o.statusText || statusLabels[o.status] || o.status}`);
-    first.className = "order-reference";
-    cell(row, o.items.map(p => `${p.quantity} × ${p.title}${p.sku ? ` · ${p.sku}` : ""}`).join("\n"), "order-products");
-    cell(row, money(o.grossCents), "order-number");
-    cell(row, money(c.netRevenueCents), "order-number");
-    cell(row, money(c.costs.feeCents), "order-number"); cell(row, money(c.costs.shippingCents), "order-number");
-    cell(row, money(c.costs.productCostCents), "order-number"); cell(row, money(c.costs.packagingCents), "order-number");
-    cell(row, money(c.costs.taxCents), "order-number");
-    cell(row, money(c.profitCents), `order-number${c.profitCents < 0 ? " margin-negative" : ""}`); cell(row, percent(c.marginPercent), "order-number");
-    const stateText = !c.eligible ? "Fora do cálculo" : !c.ready
-      ? (o.returnState === "in_progress" ? "Aguardando apuração — devolução em andamento" : "Aguardando apuração")
-      : c.profitCents < 0 ? "Prejuízo" : c.belowGoal ? "Apurado · abaixo da meta" : "Apurado";
-    const stateCell = cell(row, stateText);
-    stateCell.className = !c.ready ? "margin-pending" : "";
-    const action = document.createElement("button"); action.className = "btn btn-secondary"; action.type = "button"; action.textContent = "Analisar";
-    action.setAttribute("aria-label", `Analisar pedido ${o.id}`);
-    action.addEventListener("click", () => void run(async user => {
+    if (cancelled) row.className = "is-cancelled";
+
+    const { day, time } = dateLabel(o.dateCreated);
+    const dateCell = cell(row, "", "order-date");
+    const dayEl = document.createElement("span"); dayEl.className = "order-date-day"; dayEl.textContent = day;
+    const timeEl = document.createElement("span"); timeEl.className = "order-date-time"; timeEl.textContent = time;
+    dateCell.append(dayEl, timeEl);
+
+    const stateText = cancelled
+      ? (o.status === "cancelled" ? "Cancelado" : "Fora do cálculo")
+      : !c.ready
+        ? (o.returnState === "in_progress" ? "Aguardando apuração — devolução em andamento" : "Aguardando apuração")
+        : c.profitCents < 0 ? "Prejuízo" : c.belowGoal ? "Apurado · abaixo da meta" : "Apurado";
+
+    const orderCell = document.createElement("td"); orderCell.className = "order-ref-cell";
+    const head = document.createElement("div"); head.className = "order-ref-head";
+    const icon = document.createElement("span"); icon.className = "order-platform-icon";
+    icon.innerHTML = platformIcon(platformByKey(o.platformKey) || { key: o.platformKey, name: platformLabelOf(o), color: "#2563eb" });
+    const idBtn = document.createElement("button");
+    idBtn.type = "button"; idBtn.className = "order-id-btn"; idBtn.textContent = "#" + o.id;
+    idBtn.setAttribute("aria-label", "Analisar pedido " + o.id);
+    idBtn.addEventListener("click", () => void run(async user => {
       if (dirty) { status("Salve ou descarte as alterações do pedido aberto antes de analisar outro."); return; }
       let details;
       try { details = await apiRequest(orderPath(o)); }
@@ -149,10 +165,54 @@ async function load(user) {
       renderDetail(details);
       el("orderMarginDetail").scrollIntoView({ behavior: "smooth", block: "start" });
     }));
-    const td = document.createElement("td"); td.append(action); row.append(td); body.append(row);
+    head.append(icon, idBtn);
+    const platformLine = document.createElement("span"); platformLine.className = "order-platform-line"; platformLine.textContent = platformLabelOf(o);
+    const statusLine = document.createElement("span");
+    statusLine.className = "order-status-line" + (!c.ready && !cancelled ? " is-pending" : "");
+    statusLine.textContent = stateText;
+    if (cancelled && o.statusText && o.statusText !== stateText) statusLine.title = o.statusText;
+    orderCell.append(head, platformLine, statusLine);
+    row.append(orderCell);
+
+    const prodCell = cell(row, "", "order-products");
+    const qty = document.createElement("span"); qty.className = "order-qty";
+    qty.textContent = o.items.reduce((sum, p) => sum + (p.quantity || 1), 0) + " unid.";
+    prodCell.append(qty);
+    for (const p of o.items) {
+      const line = document.createElement("span"); line.className = "order-item-line";
+      line.textContent = p.quantity + " × " + p.title + (p.sku ? " · " + p.sku : "");
+      prodCell.append(line);
+    }
+
+    cell(row, money(o.grossCents), "order-number order-gross");
+
+    const feeCell = cell(row, cancelled ? "—" : money(c.costs.feeCents), "order-number");
+    if (!cancelled && c.costs.feeCents !== null && c.costs.feeCents !== undefined && c.sources?.fee === "platform") {
+      const sub = document.createElement("small"); sub.className = "order-cost-sub"; sub.textContent = "estimado";
+      feeCell.append(sub);
+    }
+    cell(row, cancelled ? "—" : money(c.costs.shippingCents), "order-number");
+    cell(row, cancelled ? "—" : money(c.costs.productCostCents), "order-number");
+
+    const tax = c.costs.taxCents, pack = c.costs.packagingCents;
+    const impEmb = cancelled ? "—"
+      : tax === null || tax === undefined || pack === null || pack === undefined ? "Pendente" : money(tax + pack);
+    cell(row, impEmb, "order-number");
+
+    cell(row, cancelled ? "—" : money(c.profitCents),
+      "order-number order-profit" + (!c.ready && !cancelled ? " is-pending" : "") + (c.profitCents < 0 && !cancelled ? " margin-negative" : ""));
+
+    const marginCell = cell(row, "", "order-number");
+    const pill = document.createElement("span");
+    const marginValue = cancelled ? null : c.marginPercent;
+    pill.className = "order-margin-pill" + (marginValue === null || marginValue === undefined ? " is-pending" : marginValue < 0 ? " is-negative" : "");
+    pill.textContent = cancelled ? "—" : percent(c.marginPercent);
+    marginCell.append(pill);
+
+    body.append(row);
   }
-  if (!data.records.length) { const row = document.createElement("tr"); cell(row, "Nenhum pedido encontrado. Importe a planilha ou ajuste os filtros.").colSpan = 13; body.append(row); }
-  el("orderMarginPage").textContent = `${data.total} pedidos · página ${offset / 50 + 1}`;
+  if (!data.records.length) { const row = document.createElement("tr"); cell(row, "Nenhum pedido encontrado. Importe a planilha ou ajuste os filtros.").colSpan = 10; body.append(row); }
+  el("orderMarginPage").textContent = data.total + " pedidos · página " + (offset / 50 + 1);
   status(data.importedAt ? `Planilha importada em ${new Date(data.importedAt).toLocaleString("pt-BR")}. Os indicadores consideram todos os pedidos do filtro com custos preenchidos e conferidos.`
     : "Importe a planilha de vendas de um marketplace para analisar os pedidos.");
 }
@@ -456,19 +516,9 @@ function readProductForm() {
 
 function mount() {
   el("dashboard-panel-orders").innerHTML = `
-    <section class="card order-margin-intro"><div><span class="order-margin-eyebrow">CENTRAL DE IMPORTAÇÃO · LUCRO POR PEDIDO</span><h2>Quanto cada pedido gerou de lucro ou prejuízo</h2><p class="card-sub">Importe a exportação de vendas do Mercado Livre ou o relatório de pedidos/renda do pedido da Shopee (além de Shein, TikTok, Nuvemshop e Magalu). O arquivo é lido e mostrado em prévia antes de gravar: tarifa, frete, impostos, descontos e créditos vêm da planilha do pedido; o custo do produto vem do cadastro (com o custo vigente na data da venda). Pedido sem informação suficiente fica <strong>aguardando apuração</strong> — nenhum custo é inventado. O relatório de estatísticas da loja da Shopee (totais por dia/produto) não traz pedidos linha a linha e é recusado com explicação. Margem = lucro de contribuição ÷ receita líquida.</p></div><div class="order-margin-actions"><label class="fg order-margin-import-platform"><span class="flabel">Plataforma dos pedidos</span><select class="finput" id="orderMarginImportPlatform" aria-label="Plataforma de destino da importação"></select></label><input type="file" id="orderMarginFile" accept=".xlsx,.xls,.csv" multiple hidden><button class="btn btn-primary" id="orderMarginImport" type="button">Importar planilha</button><button class="btn btn-secondary" id="orderMarginClear" type="button">Excluir pedidos</button></div></section>
+    <section class="card orders-import-bar"><div class="orders-import-text"><strong>Importar pedidos</strong><span>Planilha de vendas (.xlsx, .xls ou .csv) de qualquer marketplace. A prévia é mostrada antes de gravar; reimportar atualiza pelo número do pedido, sem duplicar.</span></div><div class="orders-import-actions"><label class="fg orders-import-platform"><span class="flabel">Plataforma</span><select class="finput" id="orderMarginImportPlatform" aria-label="Plataforma de destino da importação"></select></label><input type="file" id="orderMarginFile" accept=".xlsx,.xls,.csv" multiple hidden><button class="btn btn-primary" id="orderMarginImport" type="button">Importar planilha</button><button class="btn btn-secondary" id="orderMarginClear" type="button">Excluir pedidos</button></div><details class="orders-import-history"><summary>Histórico de importações</summary><div id="orderMarginImportHistory"><p class="card-sub">Nenhuma importação registrada.</p></div></details></section>
     <section class="card" id="orderMarginImportPreview" hidden><h2>Prévia da importação</h2><p class="card-sub">Confira antes de confirmar. Nada é gravado até a confirmação; reimportar atualiza os pedidos pelo número (plataforma + pedido), sem duplicar vendas nem despesas.</p><div id="orderMarginPreviewList"></div><div class="order-margin-actions"><button class="btn btn-primary" type="button" id="orderMarginPreviewConfirm">Confirmar importação</button><button class="btn btn-secondary" type="button" id="orderMarginPreviewCancel">Cancelar</button></div></section>
-    <section class="card"><h2 class="order-margin-section-title">Histórico de importações</h2><div id="orderMarginImportHistory"><p class="card-sub">Nenhuma importação registrada.</p></div></section>
-    <section class="card"><form id="orderMarginFilters" class="order-margin-filters">
-      <label class="fg"><span class="flabel">De</span><input class="finput" id="orderMarginFrom" type="date" required></label>
-      <label class="fg"><span class="flabel">Até</span><input class="finput" id="orderMarginTo" type="date" required></label>
-      <label class="fg order-margin-search"><span class="flabel">Pedido, produto ou SKU</span><input class="finput" id="orderMarginQuery" maxlength="100" placeholder="Buscar pedidos"></label>
-      <label class="fg"><span class="flabel">Plataforma</span><select class="finput" id="orderMarginPlatform" aria-label="Filtrar por plataforma"></select></label>
-      <label class="fg"><span class="flabel">Status</span><select class="finput" id="orderMarginStatus"><option value="all">Todos</option><option value="paid">Pagos</option><option value="cancelled">Cancelados</option></select></label>
-      <label class="fg"><span class="flabel">Resultado</span><select class="finput" id="orderMarginFilter"><option value="all">Todos</option><option value="pending">Aguardando apuração</option><option value="profit">Lucro (≥ 0)</option><option value="loss">Prejuízo</option><option value="below_goal">Margem abaixo da meta</option></select></label>
-      <label class="fg"><span class="flabel">Ordenar por</span><select class="finput" id="orderMarginSort"><option value="date">Data</option><option value="profit">Lucro</option><option value="margin">Margem</option><option value="sales">Faturamento</option></select></label>
-      <button class="btn btn-primary" type="submit">Consultar</button>
-    </form><p class="card-sub">Importe a exportação de vendas do marketplace (.xlsx, .xls ou .csv) de qualquer página: os pedidos entram aqui já identificados pela plataforma, sem misturar lojas. Reimportar atualiza os pedidos pelo número, sem duplicar. Os custos de produto e embalagem vêm do cadastro abaixo quando o SKU completo, só o modelo (parte antes do primeiro hífen, ex.: VST no SKU VST-OLV-M) ou o título do anúncio corresponde a um único produto.</p><p id="orderMarginNotice" role="status" aria-live="polite">Carregando pedidos…</p></section>
+    <section class="card orders-card"><div class="orders-head"><div class="orders-head-title"><h2>Vendas</h2><span id="orderMarginCount" class="orders-count"></span></div></div><form id="orderMarginFilters" class="orders-toolbar"><label class="orders-date-field"><span>De</span><input class="finput" id="orderMarginFrom" type="date" required aria-label="Data inicial"></label><label class="orders-date-field"><span>Até</span><input class="finput" id="orderMarginTo" type="date" required aria-label="Data final"></label><label class="orders-search"><input class="finput" id="orderMarginQuery" maxlength="100" placeholder="Buscar nas vendas" aria-label="Buscar por pedido, produto ou SKU"></label><label class="orders-field"><select class="finput" id="orderMarginFilter" aria-label="Filtrar por margem"><option value="all">Margem: todas</option><option value="pending">Aguardando apuração</option><option value="profit">Lucro (≥ 0)</option><option value="loss">Prejuízo</option><option value="below_goal">Margem abaixo da meta</option></select></label><label class="orders-field"><select class="finput" id="orderMarginStatus" aria-label="Status"><option value="all">Status: todos</option><option value="paid">Pagos</option><option value="cancelled">Cancelados</option></select></label><label class="orders-field"><select class="finput" id="orderMarginPlatform" aria-label="Filtrar por plataforma"></select></label><label class="orders-field"><select class="finput" id="orderMarginSort" aria-label="Ordenar por"><option value="date">Mais recentes</option><option value="profit">Maior lucro</option><option value="margin">Maior margem</option><option value="sales">Maior faturamento</option></select></label><button class="btn btn-primary" type="submit">Consultar</button></form><p class="card-sub orders-notice" id="orderMarginNotice" role="status" aria-live="polite">Carregando pedidos…</p><div class="order-summary-strip" id="orderMarginKpis"></div><div class="order-margin-table orders-table"><table aria-label="Resultado por pedido"><thead><tr><th>Data</th><th>Pedido</th><th>Produtos</th><th class="num">Valor</th><th class="num">Tarifa</th><th class="num">Frete</th><th class="num">Custo</th><th class="num">Imp. + Emb.</th><th class="num">Lucro</th><th class="num">Margem</th></tr></thead><tbody id="orderMarginRows"></tbody></table></div><div class="order-margin-actions orders-pagination"><button class="btn btn-secondary" id="orderMarginPrevious" type="button">Anterior</button><span id="orderMarginPage"></span><button class="btn btn-secondary" id="orderMarginNext" type="button">Próxima</button></div></section>
     <section class="card order-margin-products"><header class="order-margin-section-head"><div><h2>Produtos</h2><p class="card-sub">Cadastro simples por nome, SKU e custo. O custo do produto e a embalagem são por unidade e passam a valer para os pedidos correspondentes — pelo SKU completo ou só pelo modelo (parte antes do primeiro hífen).</p></div><button class="btn btn-secondary order-products-toggle" type="button" id="orderProductsToggle" aria-expanded="true" aria-controls="orderProductList">Encolher lista ▴</button></header>
       <form id="orderProductForm" class="order-margin-costs-grid">
         <input type="hidden" id="orderProductId">
@@ -499,8 +549,6 @@ function mount() {
         <div class="order-margin-actions"><button class="btn btn-primary" type="submit" id="orderProfileSave">Salvar custos da plataforma</button></div>
       </form>
     </section>
-    <div class="order-margin-kpis" id="orderMarginKpis"></div>
-    <section class="card"><div class="order-margin-table"><table aria-label="Resultado por pedido"><thead><tr><th>Pedido</th><th>Produtos</th><th>Venda bruta</th><th>Receita líquida</th><th>Tarifa</th><th>Frete</th><th>Custo produto</th><th>Embalagem</th><th>Impostos</th><th>Lucro de contribuição</th><th>Margem</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="orderMarginRows"></tbody></table></div><div class="order-margin-actions"><button class="btn btn-secondary" id="orderMarginPrevious" type="button">Anterior</button><span id="orderMarginPage"></span><button class="btn btn-secondary" id="orderMarginNext" type="button">Próxima</button></div></section>
     <section class="card order-margin-detail" id="orderMarginDetail" aria-labelledby="orderMarginDetailTitle" hidden>
       <header class="order-margin-detail-header"><div><h2 id="orderMarginDetailTitle"></h2><p class="card-sub" id="orderMarginDetailSub"></p></div></header>
       <p id="orderMarginSourceNote" class="card-sub"></p>
