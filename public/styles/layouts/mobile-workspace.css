@@ -21,7 +21,7 @@
   .mobile-avatar { flex-shrink:0; position:relative; display:grid; place-items:center; width:40px; height:40px; border-radius:50%; color:var(--text); background:color-mix(in srgb,var(--mobile-accent) 18%,var(--surface)); border:1px solid color-mix(in srgb,var(--mobile-accent) 30%,var(--border)); font-size:17px; font-weight:600; overflow:hidden; }
   .mobile-avatar img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
   .mobile-finish-setup { border:0; color:var(--mobile-accent); background:none; min-height:44px; padding:8px; font-size:13px; font-weight:600; }
-  .mobile-header-context { display:flex; align-items:center; justify-content:flex-end; gap:12px; margin-top:16px; }
+  .mobile-header-context { display:flex; align-items:center; justify-content:flex-start; gap:12px; margin-top:14px; }
   .mobile-header-context h2 { margin:0 auto 0 0; font-size:19px; font-weight:650; letter-spacing:-.4px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .mobile-period { display:flex; flex:0 0 auto; align-items:center; gap:6px; min-width:0; width:184px; max-width:190px; border:1px solid var(--border-2); border-radius:8px; padding:0 10px; background:var(--surface); }
   .mobile-period .app-icon { width:17px; height:17px; color:var(--muted-2); }
@@ -30,7 +30,7 @@
   .mobile-save-status::before { content:"✓"; margin-right:7px; }
   .mobile-save-status[data-status="saving"] { color:var(--muted); }
   .mobile-save-status[data-status="error"] { color:var(--red); }
-  .mobile-bottom-nav { position:fixed; z-index:55; inset:auto 0 0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-items:center; min-height:var(--mobile-nav-height); padding:7px 8px calc(7px + env(safe-area-inset-bottom)); background:var(--bg); border-top:1px solid var(--border-2); box-shadow:0 -6px 24px #0001; }
+  .mobile-bottom-nav { position:fixed; z-index:55; inset:auto 0 0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:center; min-height:var(--mobile-nav-height); padding:7px 8px calc(7px + env(safe-area-inset-bottom)); background:var(--bg); border-top:1px solid var(--border-2); box-shadow:0 -6px 24px #0001; }
   .mobile-bottom-nav button { border:0; background:transparent; color:var(--muted-2); min-height:60px; min-width:0; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:5px; padding:0 2px; font-size:11px; line-height:1.3; }
   .mobile-bottom-nav button.active { color:var(--mobile-accent); font-weight:600; }
   .mobile-nav-icon { display:grid; place-items:center; height:28px; }
