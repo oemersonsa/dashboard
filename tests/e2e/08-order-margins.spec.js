@@ -110,6 +110,9 @@ test("importa a planilha de vendas e calcula a margem de cada pedido", async ({ 
 
   await page.reload();
   await expect(page.locator("#dashboardPageTitle")).toHaveText("Vendas");
+  await page.locator("#orderMarginRange").selectOption("custom");
+  await page.locator("#orderMarginFrom").fill("2026-10-01");
+  await page.locator("#orderMarginTo").fill("2026-10-31");
   await expect(page.locator("#orderMarginRows > tr")).toHaveCount(3);
   await page.getByRole("button", { name: "Analisar pedido 111", exact: true }).click();
   await expect(page.locator("#orderMarginResult")).toContainText("53%");
@@ -152,13 +155,12 @@ test("pedido de outra plataforma usa produto cadastrado e custos padrão da plat
   await expect(page.locator("#orderMarginRows")).toContainText("TikTok");
   await expect(page.locator("#orderMarginRows")).toContainText("100,00");
 
-  await page.locator("#orderProductName").fill("Camiseta");
   // Pedido traz o SKU "TT1"; o cadastro completo "TT1-PTO-M" casa pelo modelo
   await page.locator("#orderProductSku").fill("TT1-PTO-M");
   await page.locator("#orderProductCost").fill("40,00");
   await page.locator("#orderProductPackaging").fill("2,00");
   await page.locator("#orderProductSave").click();
-  await expect(page.locator("#orderProductList")).toContainText("Camiseta");
+  await expect(page.locator("#orderProductList")).toContainText("TT1-PTO-M");
 
   await page.locator("#orderMarginProfilePlatform").selectOption("tiktok");
   await page.locator("#orderProfileCommission").fill("6");
@@ -178,7 +180,7 @@ test("pedido de outra plataforma usa produto cadastrado e custos padrão da plat
   await expect(page.locator("#orderMarginResult")).toContainText("12,10");
 
   await page.reload();
-  await expect(page.locator("#orderProductList")).toContainText("Camiseta");
+  await expect(page.locator("#orderProductList")).toContainText("TT1-PTO-M");
   await expect(page.locator("#orderProductsToggle")).toContainText("Encolher lista");
   await page.locator("#orderProductsToggle").click();
   await expect(page.locator("#orderProductList")).toBeHidden();
@@ -186,7 +188,7 @@ test("pedido de outra plataforma usa produto cadastrado e custos padrão da plat
   await expect(page.locator("#orderProductsToggle")).toHaveAttribute("aria-expanded", "false");
   await page.locator("#orderProductsToggle").click();
   await expect(page.locator("#orderProductList")).toBeVisible();
-  await expect(page.locator("#orderProductList")).toContainText("Camiseta");
+  await expect(page.locator("#orderProductList")).toContainText("TT1-PTO-M");
   await page.locator("#orderMarginProfilePlatform").selectOption("tiktok");
   await expect(page.locator("#orderProfileAdsRate")).toHaveValue("10,00");
   await expect(page.locator("#orderMarginRows")).toContainText("Apurado");

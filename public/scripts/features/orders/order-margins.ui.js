@@ -19,7 +19,7 @@ const missingLabels = { productCostCents: "produto", packagingCents: "embalagem"
   feeCents: "tarifa", shippingCents: "frete", adsCents: "ads", affiliateCents: "afiliados", productRefundCents: "reembolso dos produtos",
   review: "conferência dos custos", returnInProgress: "devolução em andamento (aguardando o desfecho)", charges: "despesas selecionadas" };
 const sourceLabels = { manual: "Informado por você", billing: "Planilha", order: "Planilha", shipment: "Planilha", allocated: "Planilha",
-  sku: "Cadastro do produto", platform: "Estimativa da plataforma", none: "Sem custo", "included-in-fee": "Inclusos na tarifa da planilha" };
+  sku: "Cadastro do produto", platform: "Estimativa da plataforma", flex: "Flex do Mercado Livre", none: "Sem custo", "included-in-fee": "Inclusos na tarifa da planilha" };
 const statusLabels = { paid: "Pago", cancelled: "Cancelado" };
 const marketplaceLabels = { "mercado livre": "Mercado Livre", shein: "Shein", tiktok: "TikTok", nuvemshop: "Nuvemshop", magalu: "Magalu", shopee: "Shopee" };
 const errors = {
@@ -107,9 +107,13 @@ function input() {
     platform: el("orderMarginPlatform")?.value || "all" };
 }
 const isoDayOf = date => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+function currentPeriodKey() {
+  const [year, month] = isoDayOf(new Date()).split("-");
+  return `${year}-${ALL_MONTHS[Number(month) - 1]}`;
+}
 const pad2 = value => String(value).padStart(2, "0");
 function rangeDates() {
-  const value = el("orderMarginRange")?.value || "365";
+  const value = el("orderMarginRange")?.value || currentPeriodKey();
   const today = new Date();
   const todayKey = isoDayOf(today);
   if (value === "custom") return { from: el("orderMarginFrom")?.value || "", to: el("orderMarginTo")?.value || "" };
@@ -146,7 +150,7 @@ function syncRangeOptions() {
     const options = years.map(year => `<option value="year-${year}">Ano ${year}</option>`).join("");
     if (yearsGroup.innerHTML !== options) yearsGroup.innerHTML = options;
   }
-  if (![...select.options].some(option => option.value === select.value)) select.value = "365";
+  if (![...select.options].some(option => option.value === select.value)) select.value = currentPeriodKey();
 }
 function syncCustomVisibility() {
   const custom = el("orderMarginCustomDates");
@@ -161,7 +165,7 @@ function syncTaxField() {
   field.disabled = busy;
   const applyBtn = el("orderMarginTaxApply");
   if (applyBtn) applyBtn.disabled = busy;
-  field.placeholder = "0%";
+  field.placeholder = "Imposto padrão";
   const key = platformEl.value;
   if (key && key !== "all" && !taxDirty) field.value = formatDecimal(profileFor(key)?.taxRate);
 }
@@ -191,40 +195,47 @@ async function applyToolbarTax(user) {
   saveState();
   taxDirty = false;
   if (key !== "all" && el("orderMarginProfilePlatform")?.value === key && el("orderProfileTaxRate")) el("orderProfileTaxRate").value = formatDecimal(parsed);
-  const range = rangeDates();
-  let applied = 0, pageOffset = 0;
-  for (;;) {
-    const data = await apiRequest(`${BASE}?${new URLSearchParams({ from: range.from, to: range.to, q: "", status: "all", margin: "all", sort: "date", platform: key, offset: pageOffset })}`);
-    if (!active(user)) return false;
-    for (const item of data.records) {
-      if (!item.calculation?.eligible) continue;
-      const taxCents = Math.round(item.order.grossCents * parsed / 100);
-      const details = await apiRequest(orderPath(item.order));
+  // Todos os pedidos (sem limitar ao período do seletor): a API aceita
+  // intervalos de até 367 dias, então percorre ano a ano.
+  let applied = 0;
+  const currentYear = new Date().getFullYear();
+  for (let year = currentYear; year >= currentYear - 9; year -= 1) {
+    const from = `${year}-01-01`;
+    const to = year === currentYear ? isoDayOf(new Date()) : `${year}-12-31`;
+    let pageOffset = 0;
+    for (;;) {
+      const data = await apiRequest(`${BASE}?${new URLSearchParams({ from, to, q: "", status: "all", margin: "all", sort: "date", platform: key, offset: pageOffset })}`);
       if (!active(user)) return false;
-      const base = details.settings || {};
-      await apiRequest(`${orderPath(item.order)}/costs`, { method: "POST", body: JSON.stringify({
-        costs: {
-          productCostCents: base.productCostCents ?? null,
-          packagingCents: base.packagingCents ?? null,
-          taxCents,
-          otherCents: base.otherCents ?? null,
-          feeOverrideCents: base.feeOverrideCents ?? null,
-          shippingOverrideCents: base.shippingOverrideCents ?? null,
-          productRefundCents: base.productRefundCents ?? null,
-          adsCents: base.adsCents ?? null,
-          affiliateCents: base.affiliateCents ?? null,
-          reviewed: base.reviewed === true,
-          note: base.note || "",
-          includedChargeIds: [],
-          itemAssociations: base.itemAssociations || {}
-        },
-        expectedUpdatedAt: details.updatedAt
-      }) });
-      applied += 1;
-      status(`Aplicando imposto padrão… ${applied} pedido(s) atualizado(s).`);
+      for (const item of data.records) {
+        if (!item.calculation?.eligible) continue;
+        const taxCents = Math.round(item.order.grossCents * parsed / 100);
+        const details = await apiRequest(orderPath(item.order));
+        if (!active(user)) return false;
+        const base = details.settings || {};
+        await apiRequest(`${orderPath(item.order)}/costs`, { method: "POST", body: JSON.stringify({
+          costs: {
+            productCostCents: base.productCostCents ?? null,
+            packagingCents: base.packagingCents ?? null,
+            taxCents,
+            otherCents: base.otherCents ?? null,
+            feeOverrideCents: base.feeOverrideCents ?? null,
+            shippingOverrideCents: base.shippingOverrideCents ?? null,
+            productRefundCents: base.productRefundCents ?? null,
+            adsCents: base.adsCents ?? null,
+            affiliateCents: base.affiliateCents ?? null,
+            reviewed: base.reviewed === true,
+            note: base.note || "",
+            includedChargeIds: [],
+            itemAssociations: base.itemAssociations || {}
+          },
+          expectedUpdatedAt: details.updatedAt
+        }) });
+        applied += 1;
+        status(`Aplicando imposto padrão… ${applied} pedido(s) atualizado(s).`);
+      }
+      if (data.nextOffset === null || data.nextOffset === undefined) break;
+      pageOffset = data.nextOffset;
     }
-    if (data.nextOffset === null || data.nextOffset === undefined) break;
-    pageOffset = data.nextOffset;
   }
   await flushState();
   await load(user);
@@ -324,9 +335,17 @@ async function load(user) {
     cell(row, cancelled ? "—" : money(c.costs.productCostCents), "order-number");
 
     const tax = c.costs.taxCents, pack = c.costs.packagingCents;
-    const impEmb = cancelled ? "—"
-      : tax === null || tax === undefined || pack === null || pack === undefined ? "Pendente" : money(tax + pack);
-    cell(row, impEmb, "order-number");
+    const taxKnown = tax !== null && tax !== undefined, packKnown = pack !== null && pack !== undefined;
+    const impCell = cell(row, "", "order-number");
+    if (cancelled) impCell.textContent = "—";
+    else if (!taxKnown && !packKnown) impCell.textContent = "Pendente";
+    else if (taxKnown && packKnown) impCell.textContent = money(tax + pack);
+    else {
+      impCell.textContent = money(taxKnown ? tax : pack);
+      const sub = document.createElement("small"); sub.className = "order-cost-sub";
+      sub.textContent = taxKnown ? "sem embalagem" : "sem imposto";
+      impCell.append(sub);
+    }
 
     cell(row, cancelled ? "—" : money(c.profitCents),
       "order-number order-profit" + (!c.ready && !cancelled ? " is-pending" : "") + (c.profitCents < 0 && !cancelled ? " margin-negative" : ""));
@@ -578,7 +597,6 @@ function mirrorActiveProduct() {
 }
 function resetProductForm() {
   el("orderProductId").value = "";
-  el("orderProductName").value = "";
   el("orderProductSku").value = "";
   el("orderProductCost").value = "";
   el("orderProductPackaging").value = "";
@@ -619,11 +637,11 @@ function renderProducts() {
   for (const product of products) {
     const row = document.createElement("div"); row.className = "order-product-row";
     const info = document.createElement("div");
-    const name = document.createElement("strong"); name.textContent = product.name;
+    const name = document.createElement("strong"); name.textContent = product.sku || product.name;
     const detail = document.createElement("small");
     const history = Array.isArray(product.costHistory) ? product.costHistory : [];
     const latest = history.length ? history[history.length - 1] : null;
-    detail.textContent = `${product.sku ? `SKU ${product.sku} · ` : ""}Produto ${money(Math.round((product.productCost || 0) * 100))}/un · Embalagem ${money(Math.round((product.packagingCost || 0) * 100))}/un${latest && latest.effectiveFrom > "1970-01-01" ? ` · custo atual desde ${dateText(`${latest.effectiveFrom}T12:00:00-03:00`)} (pedidos antigos mantêm o custo da época)` : ""}`;
+    detail.textContent = `${product.sku && product.sku !== product.name ? `SKU ${product.sku} · ` : ""}Produto ${money(Math.round((product.productCost || 0) * 100))}/un · Embalagem ${money(Math.round((product.packagingCost || 0) * 100))}/un${latest && latest.effectiveFrom > "1970-01-01" ? ` · custo atual desde ${dateText(`${latest.effectiveFrom}T12:00:00-03:00`)} (pedidos antigos mantêm o custo da época)` : ""}`;
     info.append(name, detail);
     const actions = document.createElement("div"); actions.className = "order-margin-actions order-product-actions";
     const edit = document.createElement("button");
@@ -638,8 +656,10 @@ function renderProducts() {
   }
 }
 function readProductForm() {
-  const name = el("orderProductName").value.trim().slice(0, 80);
   const sku = el("orderProductSku").value.trim().slice(0, 40);
+  const id = el("orderProductId").value;
+  const existing = id ? (state.pricing.products || []).find(product => product.id === id) : null;
+  const name = existing?.name || sku;
   const costRaw = el("orderProductCost").value.trim();
   const packagingRaw = el("orderProductPackaging").value.trim();
   const productCost = costRaw ? parseMoney(costRaw) : 0;
@@ -651,12 +671,11 @@ function mount() {
   el("dashboard-panel-orders").innerHTML = `
     <section class="card orders-import-bar"><div class="orders-import-text"><strong>Importar pedidos</strong><span>Planilha de vendas (.xlsx, .xls ou .csv) de qualquer marketplace. A prévia é mostrada antes de gravar; reimportar atualiza pelo número do pedido, sem duplicar.</span></div><div class="orders-import-actions"><label class="fg orders-import-platform"><span class="flabel">Plataforma</span><select class="finput" id="orderMarginImportPlatform" aria-label="Plataforma de destino da importação"></select></label><input type="file" id="orderMarginFile" accept=".xlsx,.xls,.csv" multiple hidden><button class="btn btn-primary" id="orderMarginImport" type="button">Importar planilha</button><button class="btn btn-secondary" id="orderMarginClear" type="button">Excluir pedidos</button></div><details class="orders-import-history"><summary>Histórico de importações</summary><div id="orderMarginImportHistory"><p class="card-sub">Nenhuma importação registrada.</p></div></details></section>
     <section class="card" id="orderMarginImportPreview" hidden><h2>Prévia da importação</h2><p class="card-sub">Confira antes de confirmar. Nada é gravado até a confirmação; reimportar atualiza os pedidos pelo número (plataforma + pedido), sem duplicar vendas nem despesas.</p><div id="orderMarginPreviewList"></div><div class="order-margin-actions"><button class="btn btn-primary" type="button" id="orderMarginPreviewConfirm">Confirmar importação</button><button class="btn btn-secondary" type="button" id="orderMarginPreviewCancel">Cancelar</button></div></section>
-    <section class="card orders-card"><div class="orders-head"><div class="orders-head-title"><h2>Vendas</h2><span id="orderMarginCount" class="orders-count"></span></div></div><form id="orderMarginFilters" class="orders-toolbar"><label class="orders-field orders-range-field"><select class="finput" id="orderMarginRange" aria-label="Período das vendas"><optgroup label="Meses" id="orderMarginRangeMonths"></optgroup><optgroup label="Anos" id="orderMarginRangeYears"></optgroup><optgroup label="Atalhos"><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="180">Últimos 180 dias</option><option value="365">Últimos 12 meses</option><option value="custom">Personalizado</option></optgroup></select></label><span class="orders-custom-dates" id="orderMarginCustomDates" hidden><label class="orders-date-field"><span>De</span><input class="finput" id="orderMarginFrom" type="date" required aria-label="Data inicial"></label><label class="orders-date-field"><span>Até</span><input class="finput" id="orderMarginTo" type="date" required aria-label="Data final"></label></span><label class="orders-tax-field"><span>Imposto padrão</span><input class="finput" id="orderMarginTaxRate" inputmode="decimal" placeholder="0%" aria-label="Custo de imposto padrão em porcentagem"><span>%</span></label><button class="btn btn-secondary orders-tax-apply" id="orderMarginTaxApply" type="button">Aplicar</button><label class="orders-field"><select class="finput" id="orderMarginFilter" aria-label="Filtrar por margem"><option value="all">Margem: todas</option><option value="pending">Aguardando apuração</option><option value="profit">Lucro (≥ 0)</option><option value="loss">Prejuízo</option><option value="below_goal">Margem abaixo da meta</option></select></label><label class="orders-field"><select class="finput" id="orderMarginStatus" aria-label="Status"><option value="all">Status: todos</option><option value="paid">Pagos</option><option value="cancelled">Cancelados</option></select></label><label class="orders-field"><select class="finput" id="orderMarginPlatform" aria-label="Filtrar por plataforma"></select></label><label class="orders-field"><select class="finput" id="orderMarginSort" aria-label="Ordenar por"><option value="date">Mais recentes</option><option value="profit">Maior lucro</option><option value="margin">Maior margem</option><option value="sales">Maior faturamento</option></select></label><button class="btn btn-primary" type="submit">Consultar</button></form><p class="card-sub orders-notice" id="orderMarginNotice" role="status" aria-live="polite">Carregando pedidos…</p><div class="order-summary-strip" id="orderMarginKpis"></div><div class="order-margin-table orders-table"><table aria-label="Resultado por pedido"><thead><tr><th>Data</th><th>Pedido</th><th>Produtos</th><th class="num">Valor</th><th class="num">Tarifa</th><th class="num">Frete</th><th class="num">Custo</th><th class="num">Imp. + Emb.</th><th class="num">Lucro</th><th class="num">Margem</th></tr></thead><tbody id="orderMarginRows"></tbody></table></div><div class="order-margin-actions orders-pagination"><button class="btn btn-secondary" id="orderMarginPrevious" type="button">Anterior</button><span id="orderMarginPage"></span><button class="btn btn-secondary" id="orderMarginNext" type="button">Próxima</button></div></section>
-    <section class="card order-margin-products"><header class="order-margin-section-head"><div><h2>Produtos</h2><p class="card-sub">Cadastro simples por nome, SKU e custo. O custo do produto e a embalagem são por unidade e passam a valer para os pedidos correspondentes — pelo SKU completo ou só pelo modelo (parte antes do primeiro hífen).</p></div><button class="btn btn-secondary order-products-toggle" type="button" id="orderProductsToggle" aria-expanded="true" aria-controls="orderProductList">Encolher lista ▴</button></header>
-      <form id="orderProductForm" class="order-margin-costs-grid">
+    <section class="card orders-card"><div class="orders-head"><div class="orders-head-title"><h2>Vendas</h2><span id="orderMarginCount" class="orders-count"></span></div></div><form id="orderMarginFilters" class="orders-toolbar"><label class="orders-field orders-range-field"><select class="finput" id="orderMarginRange" aria-label="Período das vendas"><optgroup label="Meses" id="orderMarginRangeMonths"></optgroup><optgroup label="Anos" id="orderMarginRangeYears"></optgroup><optgroup label="Atalhos"><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="180">Últimos 180 dias</option><option value="365">Últimos 12 meses</option><option value="custom">Personalizado</option></optgroup></select></label><span class="orders-custom-dates" id="orderMarginCustomDates" hidden><label class="orders-date-field"><span>De</span><input class="finput" id="orderMarginFrom" type="date" required aria-label="Data inicial"></label><label class="orders-date-field"><span>Até</span><input class="finput" id="orderMarginTo" type="date" required aria-label="Data final"></label></span><label class="orders-tax-field"><input class="finput" id="orderMarginTaxRate" inputmode="decimal" placeholder="Imposto padrão" aria-label="Imposto padrão em porcentagem"></label><button class="btn btn-secondary orders-tax-apply" id="orderMarginTaxApply" type="button">Aplicar</button><label class="orders-field"><select class="finput" id="orderMarginFilter" aria-label="Filtrar por margem"><option value="all">Margem: todas</option><option value="pending">Aguardando apuração</option><option value="profit">Lucro (≥ 0)</option><option value="loss">Prejuízo</option><option value="below_goal">Margem abaixo da meta</option></select></label><label class="orders-field"><select class="finput" id="orderMarginStatus" aria-label="Status"><option value="all">Status: todos</option><option value="paid">Pagos</option><option value="cancelled">Cancelados</option></select></label><label class="orders-field"><select class="finput" id="orderMarginPlatform" aria-label="Filtrar por plataforma"></select></label><label class="orders-field"><select class="finput" id="orderMarginSort" aria-label="Ordenar por"><option value="date">Mais recentes</option><option value="profit">Maior lucro</option><option value="margin">Maior margem</option><option value="sales">Maior faturamento</option></select></label><button class="btn btn-primary" type="submit">Consultar</button></form><p class="card-sub orders-notice" id="orderMarginNotice" role="status" aria-live="polite">Carregando pedidos…</p><div class="order-summary-strip" id="orderMarginKpis"></div><div class="order-margin-table orders-table"><table aria-label="Resultado por pedido"><thead><tr><th>Data</th><th>Pedido</th><th>Produtos</th><th class="num">Valor</th><th class="num">Tarifa</th><th class="num">Frete</th><th class="num">Custo</th><th class="num">Imp. + Emb.</th><th class="num">Lucro</th><th class="num">Margem</th></tr></thead><tbody id="orderMarginRows"></tbody></table></div><div class="order-margin-actions orders-pagination"><button class="btn btn-secondary" id="orderMarginPrevious" type="button">Anterior</button><span id="orderMarginPage"></span><button class="btn btn-secondary" id="orderMarginNext" type="button">Próxima</button></div></section>
+    <section class="card order-margin-products"><header class="order-margin-section-head"><div><h2>Produtos</h2><p class="card-sub">Cadastro simples por SKU e custo. O custo do produto e a embalagem são por unidade e passam a valer para os pedidos correspondentes — pelo SKU completo ou só pelo modelo (parte antes do primeiro hífen).</p></div><button class="btn btn-secondary order-products-toggle" type="button" id="orderProductsToggle" aria-expanded="true" aria-controls="orderProductList">Encolher lista ▴</button></header>
+      <form id="orderProductForm" class="order-product-form">
         <input type="hidden" id="orderProductId">
-        <label class="fg"><span class="flabel">Nome do produto</span><input class="finput" id="orderProductName" maxlength="80" placeholder="Ex.: Vestido longo" required></label>
-        <label class="fg"><span class="flabel">SKU (opcional)</span><input class="finput" id="orderProductSku" maxlength="40" placeholder="Ex.: VEST-AZUL-M"></label>
+        <label class="fg"><span class="flabel">SKU</span><input class="finput" id="orderProductSku" maxlength="40" placeholder="Ex.: VEST-AZUL-M" required></label>
         <label class="fg"><span class="flabel">Custo do produto (R$/un)</span><input class="finput" id="orderProductCost" type="text" inputmode="decimal" placeholder="0,00"></label>
         <label class="fg"><span class="flabel">Custo de embalagem (R$/un)</span><input class="finput" id="orderProductPackaging" type="text" inputmode="decimal" placeholder="0,00"></label>
         <div class="order-margin-actions"><button class="btn btn-primary" type="submit" id="orderProductSave">Salvar produto</button><button class="btn btn-secondary" type="button" id="orderProductNew">Novo produto</button></div>
@@ -900,7 +919,7 @@ function bind() {
       toastSuccess(`Custos padrão de ${platform.name} salvos. Pedidos sem valor na planilha passam a usar esses padrões.`);
     });
   });
-  el("orderProductNew").addEventListener("click", () => { resetProductForm(); el("orderProductName").focus(); });
+  el("orderProductNew").addEventListener("click", () => { resetProductForm(); el("orderProductSku").focus(); });
   el("orderProductsToggle").addEventListener("click", () => setProductsExpanded(!productsExpanded));
   el("orderProductList").addEventListener("click", event => {
     const button = event.target.closest("[data-product-action]");
@@ -909,11 +928,10 @@ function bind() {
     if (!product) return;
     if (button.dataset.productAction === "edit") {
       el("orderProductId").value = product.id;
-      el("orderProductName").value = product.name || "";
       el("orderProductSku").value = product.sku || "";
       el("orderProductCost").value = formatDecimal(product.productCost);
       el("orderProductPackaging").value = formatDecimal(product.packagingCost);
-      el("orderProductName").focus();
+      el("orderProductSku").focus();
       return;
     }
     if (button.dataset.productAction === "remove") {
@@ -934,7 +952,7 @@ function bind() {
   el("orderProductForm").addEventListener("submit", event => {
     event.preventDefault(); void run(async user => {
       const values = readProductForm();
-      if (!values.name) { status("Informe o nome do produto."); return; }
+      if (!values.sku) { status("Informe o SKU do produto."); return; }
       if (!Number.isFinite(values.productCost) || values.productCost < 0 || !Number.isFinite(values.packagingCost) || values.packagingCost < 0) {
         status("Confira os custos do produto: use valores positivos ou zero."); return;
       }
@@ -997,7 +1015,7 @@ export function init() {
     el("orderMarginDetail").hidden = true; el("orderMarginRows").replaceChildren(); el("orderMarginKpis").replaceChildren();
     const preview = el("orderMarginImportPreview"); if (preview) preview.hidden = true;
     syncRangeOptions();
-    if (el("orderMarginRange")) el("orderMarginRange").value = "365";
+    if (el("orderMarginRange")) el("orderMarginRange").value = currentPeriodKey();
     const range = rangeDates();
     el("orderMarginFrom").value = range.from; el("orderMarginTo").value = range.to;
     syncCustomVisibility(); syncMonthPickers();

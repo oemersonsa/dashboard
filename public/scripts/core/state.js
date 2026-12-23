@@ -173,6 +173,7 @@ export function normalizePricingProfile(platform, profile = {}, presetMap) {
     transactionRate: safeNonNegative(source.transactionRate),
     fixedFee: safeNonNegative(source.fixedFee),
     extraShippingCost: safeNonNegative(source.extraShippingCost),
+    flexShippingCost: safeNullableNonNegative(source.flexShippingCost),
     sellerDiscountRate: Math.min(99.9, safeNonNegative(source.sellerDiscountRate)),
     feeTiers: normalizeFeeTiers(source.feeTiers),
     packagingDefaultCost: safeNullableNonNegative(source.packagingDefaultCost),

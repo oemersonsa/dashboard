@@ -2,6 +2,7 @@ const known = value => Number.isSafeInteger(value) && value >= 0;
 const cents = value => typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : null;
 const COST_FIELDS = ["productCostCents", "packagingCents", "taxCents", "otherCents",
   "feeOverrideCents", "shippingOverrideCents", "productRefundCents", "adsCents", "affiliateCents"];
+const isMercadoLivre = order => /^mercado-livre/i.test(String(order?.platformKey || ""));
 
 const num = (value, max = Infinity) => typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.min(value, max) : null;
 const pctOfCents = (grossCents, rate) => known(grossCents) && rate ? Math.round(grossCents * rate / 100) : 0;
@@ -160,9 +161,15 @@ function calculate(order, financial = {}, settings = {}, products = [], profile 
   const sheetFee = billingFee !== null ? billingFee : known(order.saleFeeCents) ? order.saleFeeCents : null;
   const sheetShipping = known(financial.shipping?.costCents) ? financial.shipping.costCents : null;
   const taxIncludedInFee = order.taxIncludedInFee === true;
+  // Flex do Mercado Livre: se a planilha traz frete zerado, vale o valor do
+  // Flex configurado (apenas para pedidos do Mercado Livre).
+  const flexShippingCents = isMercadoLivre(order) ? cents(num(profile?.flexShippingCost)) : null;
   const costs = {
     feeCents: choose("feeOverrideCents", sheetFee ?? estimates.feeCents),
-    shippingCents: choose("shippingOverrideCents", sheetShipping ?? estimates.shippingCents),
+    shippingCents: choose("shippingOverrideCents",
+      sheetShipping !== null && sheetShipping !== 0 ? sheetShipping
+        : sheetShipping === 0 && flexShippingCents > 0 ? flexShippingCents
+          : sheetShipping ?? estimates.shippingCents),
     productCostCents: choose("productCostCents", catalog.productCostCents),
     packagingCents: choose("packagingCents", catalog.packagingCents ?? estimates.packagingCents),
     taxCents: choose("taxCents", known(order.taxCents) ? order.taxCents : taxIncludedInFee ? 0 : estimates.taxCents),
@@ -199,7 +206,7 @@ function calculate(order, financial = {}, settings = {}, products = [], profile 
   const marginPercent = resultCents !== null && netRevenueCents > 0 ? resultCents / netRevenueCents * 100 : null;
   const sources = {
     fee: known(settings.feeOverrideCents) ? "manual" : billingFee !== null ? "billing" : known(order.saleFeeCents) ? "order" : estimates.feeCents !== null ? "platform" : "none",
-    shipping: known(settings.shippingOverrideCents) ? "manual" : sheetShipping !== null ? (financial.shipping?.allocated ? "allocated" : "shipment") : estimates.shippingCents !== null ? "platform" : "none",
+    shipping: known(settings.shippingOverrideCents) ? "manual" : sheetShipping === 0 && flexShippingCents > 0 ? "flex" : sheetShipping !== null ? (financial.shipping?.allocated ? "allocated" : "shipment") : estimates.shippingCents !== null ? "platform" : "none",
     product: known(settings.productCostCents) ? "manual" : catalog.productCostCents !== null ? "sku" : "none",
     packaging: known(settings.packagingCents) ? "manual" : catalog.packagingCents !== null ? "sku" : estimates.packagingCents !== null ? "platform" : "none",
     tax: known(settings.taxCents) ? "manual" : known(order.taxCents) ? "order" : taxIncludedInFee ? "included-in-fee" : estimates.taxCents !== null ? "platform" : "none",

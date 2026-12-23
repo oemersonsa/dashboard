@@ -1,4 +1,6 @@
-import { state } from "../../core/state.js";
+import { state, saveState, normalizePricingProfile } from "../../core/state.js";
+import { MARKETPLACE_PRICING_PRESETS } from "../../core/constants.js";
+import { parseMoney } from "../../core/format.js";
 import { apiRequest, clearSession } from "../../core/api.js";
 import { toastSuccess, toastError } from "../../ui/toast.js";
 import { mountPlatformBuilder } from "../platforms/platforms.ui.js";
@@ -91,6 +93,49 @@ function renderRecoveryStatus(profile) {
   if (button) button.textContent = hasCode ? "Gerar novo código" : "Gerar código";
 }
 
+function mercadoLivreProfileKey() {
+  const platform = (state.platforms || []).find((item) => String(item.key || "").toLowerCase().startsWith("mercado-livre"));
+  return platform?.key || "mercado-livre";
+}
+
+function flexCostProfile() {
+  const key = mercadoLivreProfileKey();
+  const platform = (state.platforms || []).find((item) => item.key === key) || { key, name: "Mercado Livre" };
+  state.pricing.profiles ||= {};
+  return state.pricing.profiles[key] ||= normalizePricingProfile(platform, {}, MARKETPLACE_PRICING_PRESETS);
+}
+
+function renderFlexCost() {
+  const input = document.getElementById("accountFlexCostInput");
+  if (!input) return;
+  const value = flexCostProfile()?.flexShippingCost;
+  input.value = value === null || value === undefined ? "" : Number(value).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+async function saveFlexCost(event) {
+  event.preventDefault();
+  const input = document.getElementById("accountFlexCostInput");
+  const button = document.getElementById("accountSaveFlexCostButton");
+  const raw = input?.value.trim().replace(/R\$\s*/g, "").trim() || "";
+  const parsed = raw ? parseMoney(raw) : null;
+  if (raw && (!Number.isFinite(parsed) || parsed < 0)) return toastError("Informe um valor válido para o Flex (R$) ou deixe o campo vazio para remover.");
+  const profile = flexCostProfile();
+  profile.flexShippingCost = parsed;
+  profile.sourceType = "custom";
+  profile.lastReviewedAt = "";
+  saveState();
+  if (button) button.disabled = true;
+  try {
+    await window.dashboard?.saveNow?.();
+    renderFlexCost();
+    toastSuccess(parsed === null ? "Valor do Flex removido." : `Valor do Flex salvo: ${Number(parsed).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}. Pedidos do Mercado Livre com frete zerado passam a usá-lo.`);
+  } catch {
+    toastError("Valor salvo neste aparelho, mas não foi possível sincronizar agora.");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
 function renderForm(profile) {
   document.getElementById("accountUsernameInput").value = currentUsername();
   const displayName = document.getElementById("accountDisplayNameInput");
@@ -100,6 +145,7 @@ function renderForm(profile) {
   draftAvatar = profile.avatarData;
   renderPhoto(profile);
   renderRecoveryStatus(profile);
+  renderFlexCost();
 }
 
 function readOptimizedAvatar(file) {
@@ -332,6 +378,7 @@ function bindEvents() {
     renderPhoto({ displayName: document.getElementById("accountDisplayNameInput")?.value || "", avatarData: draftAvatar });
   });
   document.getElementById("accountSaveProfileButton")?.addEventListener("click", saveProfile);
+  document.getElementById("accountFlexForm")?.addEventListener("submit", saveFlexCost);
   document.getElementById("accountSavePasswordButton")?.addEventListener("click", changePassword);
   document.getElementById("accountGenerateRecoveryButton")?.addEventListener("click", openRecoveryForm);
   document.getElementById("accountConfirmRecoveryButton")?.addEventListener("click", generateRecoveryCode);

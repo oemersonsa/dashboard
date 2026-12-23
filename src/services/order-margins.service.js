@@ -68,8 +68,10 @@ const divergencesLogged = new Set();
 // já foi materializada (F2). Devolve null quando não há colunas.
 function calculationFromMaterialized(row, order, settings, profile, fallback) {
   if (row.gross_cents === null || row.gross_cents === undefined) return null;
+  const flexCents = /^mercado-livre/i.test(String(order?.platformKey || "")) && Number(profile?.flexShippingCost) > 0
+    ? Math.round(Number(profile.flexShippingCost) * 100) : null;
   const costs = {
-    feeCents: row.fee_cents, shippingCents: row.shipping_cents,
+    feeCents: row.fee_cents, shippingCents: row.shipping_cents === 0 && flexCents ? flexCents : row.shipping_cents,
     productCostCents: row.product_cents, packagingCents: row.packaging_cents,
     taxCents: row.tax_cents, otherCents: known(row.other_cents) ? row.other_cents : 0,
     adsCents: row.ads_cents, affiliateCents: row.affiliate_cents,
@@ -112,7 +114,12 @@ function analysis(row, pricing) {
     billing: { status: "manual", saleFeeCents: known(order.saleFeeCents) ? order.saleFeeCents : null, charges: [] }
   };
   const profile = pricing?.profiles?.[platformKey] || null;
-  const calculation = calculate(order, financial, settings, pricing?.products || [], profile);
+  // O Flex é configurado no perfil principal do Mercado Livre; lojas com
+  // chave derivada (ex.: mercado-livre-2) herdam esse valor.
+  const flexFallback = /^mercado-livre/i.test(platformKey) && !(Number(profile?.flexShippingCost) > 0)
+    ? Number(pricing?.profiles?.["mercado-livre"]?.flexShippingCost) : null;
+  const effectiveProfile = flexFallback > 0 ? { ...profile, flexShippingCost: flexFallback } : profile;
+  const calculation = calculate(order, financial, settings, pricing?.products || [], effectiveProfile);
   // Na análise por planilha não há estimativa da API: tarifa, frete e custos
   // são valores informados/importados e conferidos pelo usuário.
   if (calculation.ready) calculation.estimated = false;
@@ -121,7 +128,7 @@ function analysis(row, pricing) {
   // mantém o calc na resposta e loga divergências (uma vez por pedido).
   const source = marginSource();
   if (source !== "calc") {
-    const fromView = calculationFromMaterialized(row, order, settings, profile, calculation);
+    const fromView = calculationFromMaterialized(row, order, settings, effectiveProfile, calculation);
     if (fromView) {
       if (source === "compare") {
         const key = `${platformKey}|${order.id}`;
