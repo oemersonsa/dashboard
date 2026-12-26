@@ -473,7 +473,7 @@ function renderChart(data) {
           display: datasets.length > 1,
           position: "bottom",
           labels: { color: muted, usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: 36,
-            generateLabels: chart => window.Chart.defaults.plugins.legend.labels.generateLabels(chart).map(item => ({ ...item, text: `    ${item.text}` })) }
+            generateLabels: chart => window.Chart.defaults.plugins.legend.labels.generateLabels(chart).map(item => ({ ...item, text: `  ${item.text}` })) }
         },
         tooltip: {
           callbacks: {
