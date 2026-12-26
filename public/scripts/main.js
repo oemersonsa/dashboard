@@ -720,6 +720,13 @@ function syncEntryTabsPlacement() {
   } else if (entryCard && panelSales && tabs.parentElement !== entryCard) {
     entryCard.insertBefore(tabs, panelSales);
   }
+  const importButton = document.getElementById("entriesImportSalesSheetButton");
+  if (importButton) {
+    const isEntries = state.activeTab === "entries";
+    importButton.hidden = !isEntries;
+    if (isEntries && tabs.parentElement) tabs.parentElement.insertBefore(importButton, tabs);
+    else if (!isEntries && headerRight && importButton.parentElement !== headerRight) headerRight.prepend(importButton);
+  }
 }
 
 /* ═══ BOOT ═══ */
