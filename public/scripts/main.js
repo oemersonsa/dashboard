@@ -198,6 +198,7 @@ export function renderScreen() {
   if (activeScreen === "account") {
     revealScreen(screens.account, "account");
     initAccount();
+    void ensureBackupFeature();
     return;
   }
 
@@ -395,9 +396,13 @@ export async function saveNow() {
   return saved;
 }
 
+export async function ensureBackupFeature() {
+  try { await ensureHistory(); const feature = await import("./features/backup/backup.export.js"); feature.init(); return true; }
+  catch (error) { toastError(error.message); return false; }
+}
+
 export async function openImportBackupModal() {
-  try { await ensureHistory(); const feature = await import("./features/backup/backup.export.js"); feature.init(); openModal("importBackupModal"); }
-  catch (error) { toastError(error.message); }
+  if (await ensureBackupFeature()) openModal("importBackupModal");
 }
 
 export function openSetupScreen() {
@@ -516,8 +521,7 @@ function bindSidebarActions() {
     const screen = event.target.closest("[data-screen-nav]");
     if (screen) { event.preventDefault(); setActiveScreen(screen.dataset.screenNav); renderScreen(); }
     if (event.target.closest("[data-open-sales-import]")) void openSalesSheetImport();
-    if (event.target.closest("#accountManagePlatformsButton")) { closeMobileSidebar(); openSetupScreen(); }
-    if (event.target.closest("#accountBackupsButton")) { closeMobileSidebar(); openImportBackupModal(); }
+    if (event.target.closest("#accountExportBackupButton")) { closeMobileSidebar(); void exportBackup(); }
   });
   // 2. Tabs do dashboard
   document.addEventListener("click", (event) => {

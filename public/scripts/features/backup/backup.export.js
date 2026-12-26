@@ -131,13 +131,15 @@ function bindEvents() {
     try { await importBackupFile(pendingImport.file, pendingImport.mode, true); }
     finally { button.disabled = false; }
   });
-  document.getElementById("exportRecoveryBackupButton")?.addEventListener("click", () => {
+  const exportRecovery = () => {
     const raw = localStorage.getItem(`dashboard-recovery-v1:${loadSession()?.username || "local"}`);
     if (!raw) return toastError("Não há cópia de recuperação neste dispositivo.");
     const payload = JSON.parse(raw);
     const url = URL.createObjectURL(new Blob([JSON.stringify({ version: 3, state: payload.state })], { type: "application/json" }));
     const link = document.createElement("a"); link.href = url; link.download = "backup-recuperacao.json"; link.click(); URL.revokeObjectURL(url);
-  });
+  };
+  document.getElementById("exportRecoveryBackupButton")?.addEventListener("click", exportRecovery);
+  document.getElementById("accountExportRecoveryBackupButton")?.addEventListener("click", exportRecovery);
   document.querySelectorAll("[data-import-mode]").forEach((b) => {
     b.addEventListener("click", () => {
       pendingMode = b.dataset.importMode;
@@ -149,9 +151,14 @@ function bindEvents() {
   document.getElementById("confirmImportBackupButton")?.addEventListener("click", () => {
     document.getElementById("backupFileInputModal")?.click();
   });
+  document.getElementById("accountImportBackupButton")?.addEventListener("click", () => {
+    document.getElementById("backupFileInputAccount")?.click();
+  });
 
-  document.getElementById("backupFileInputModal")?.addEventListener("change", (e) => {
+  const onBackupFile = (e) => {
     importBackupFile(e.target.files?.[0], pendingMode);
     e.target.value = "";
-  });
+  };
+  document.getElementById("backupFileInputModal")?.addEventListener("change", onBackupFile);
+  document.getElementById("backupFileInputAccount")?.addEventListener("change", onBackupFile);
 }

@@ -163,10 +163,9 @@ test.describe("Layout Kanri", () => {
     await page.reload();
     await expect(page.locator("body")).toHaveClass(/light-theme/);
     await page.click('[data-theme-choice="dark"]');
-    await page.click("#accountManagePlatformsButton");
-    await expect(page.locator("#setupScreen")).toBeVisible();
-    await expect(page.locator("#accountScreen")).not.toBeVisible();
-    await expect(page.locator("#dashboardSidebar")).toBeVisible();
+    await page.click('[data-account-section="platforms"]');
+    await expect(page.locator(".account-platforms")).toBeVisible();
+    await expect(page.locator("#accountScreen")).toBeVisible();
     await page.evaluate(() => {
       window.managementOriginalPlatforms = window.dashboard.state.platforms;
       const names = ["Magalu", "Nuvem Shop", "TikTok", "Mercado Livre (Paraíso)", "Shopee (Paraíso)"];

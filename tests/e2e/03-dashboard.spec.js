@@ -5,7 +5,8 @@ const USER = { username: "dash_user", password: "senha-segura-1234" };
 
 async function openBackups(page) {
   await page.locator('[data-screen-nav="account"]').click();
-  await page.click("#accountBackupsButton");
+  await page.click('[data-account-section="settings"]');
+  await expect(page.locator("#accountBackupPanel")).toBeVisible();
 }
 
 test.describe("Dashboard", () => {
@@ -551,7 +552,7 @@ test.describe("Dashboard", () => {
     await expect(page.locator("#dashboardScreen")).toBeVisible();
     await openBackups(page);
     const downloadPromise = page.waitForEvent("download");
-    await page.click("#sidebarExportBackupButton");
+    await page.click("#accountExportBackupButton");
     const download = await downloadPromise;
     await expect(download.suggestedFilename()).toMatch(/dashboard-vendas-backup-.*\.json/);
     const payload = JSON.parse(await readFile(await download.path(), "utf8"));
@@ -633,8 +634,7 @@ test.describe("Dashboard", () => {
     await page.click('[data-nav="dashboard"]');
     const before = await page.evaluate(() => JSON.stringify(window.dashboard.state.db));
     await openBackups(page);
-    await page.click("#sidebarImportBackupButton");
-    await page.locator("#backupFileInputModal").setInputFiles({ name: "invalido.json", mimeType: "application/json", buffer: Buffer.from('{"state":{"platforms":[],"db":{}}}') });
+    await page.locator("#backupFileInputAccount").setInputFiles({ name: "invalido.json", mimeType: "application/json", buffer: Buffer.from('{"state":{"platforms":[],"db":{}}}') });
     await expect(page.locator("#backupPreviewModal")).not.toHaveClass(/open/);
     expect(await page.evaluate(() => JSON.stringify(window.dashboard.state.db))).toBe(before);
   });
@@ -644,9 +644,8 @@ test.describe("Dashboard", () => {
       await page.click('[data-nav="dashboard"]');
       const username = await page.evaluate(() => window.dashboard.state.auth.username);
       await openBackups(page);
-      await page.click("#sidebarImportBackupButton");
-      await page.locator(`[data-import-mode="${mode}"]`).click();
-      await page.locator("#backupFileInputModal").setInputFiles({
+      await page.locator(`#accountBackupPanel [data-import-mode="${mode}"]`).click();
+      await page.locator("#backupFileInputAccount").setInputFiles({
         name: "backup.json", mimeType: "application/json",
         buffer: Buffer.from(JSON.stringify({ state: {
           platforms: [{ key: "importada", name: "Importada", icon: "IM", color: "#123456" }],
@@ -836,7 +835,7 @@ test.describe("Dashboard", () => {
     await expect.poll(() => page.evaluate(() => window.dashboard.state.currentMonth)).toBe("2026-Janeiro");
     await expect(page.locator("#kpiRow .kpi-card--net")).toContainText("100");
     await openBackups(page);
-    const download = page.waitForEvent("download"); await page.click("#sidebarExportBackupButton");
+    const download = page.waitForEvent("download"); await page.click("#accountExportBackupButton");
     const file = await download; const payload = JSON.parse(await readFile(await file.path(), "utf8"));
     expect(Object.keys(payload.state.db)).toHaveLength(12);
     expect(payload.state.db["2026-Dezembro"].days[0]["mercado-livre"]).toBe(111);

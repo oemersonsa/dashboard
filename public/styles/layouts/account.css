@@ -65,6 +65,7 @@ body.dark-theme .account-photo-preview { color: #111318; }
 .account-flex-copy { flex:1 1 280px; min-width:0; }
 .account-flex-copy h3 { margin:0 0 var(--space-1); font-size:var(--text-base); }
 .account-flex-form .fg { flex:0 1 200px; margin:0; }
+.account-backup-panel .modal-stack { margin-bottom: var(--space-4); }
 .account-settings-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
 .account-setting-card {
   display: flex;

@@ -482,16 +482,18 @@
         <div id="accountPlatformsSlot"></div>
       </section>
       <section class="card account-card account-settings" aria-labelledby="accountSettingsHeading">
-        <div class="card-header"><div><h2 class="card-title" id="accountSettingsHeading">Dados</h2><div class="card-sub">Acesse as áreas de plataformas e backups.</div></div></div>
-        <div class="account-settings-grid">
-          <button class="account-setting-card" id="accountManagePlatformsButton" type="button">
-            <span class="account-setting-icon" data-app-icon="settings"></span>
-            <span class="account-setting-text"><strong>Gerenciar plataformas</strong><span>Adicione, edite e arquive canais de venda.</span></span>
-          </button>
-          <button class="account-setting-card" id="accountBackupsButton" type="button">
-            <span class="account-setting-icon" data-app-icon="backup"></span>
-            <span class="account-setting-text"><strong>Backups</strong><span>Importe, exporte e restaure seus dados.</span></span>
-          </button>
+        <div class="card-header"><div><h2 class="card-title" id="accountSettingsHeading">Dados</h2><div class="card-sub">Importe, exporte e restaure seus dados.</div></div></div>
+        <div class="account-backup-panel" id="accountBackupPanel">
+          <div class="modal-stack">
+            <button class="mode-card active" id="accountImportModeMergeButton" data-import-mode="merge" type="button"><span class="mode-card-title">Mesclar</span><span class="mode-card-sub">Mantém o que já existe e adiciona dados do backup.</span></button>
+            <button class="mode-card" id="accountImportModeReplaceButton" data-import-mode="replace" type="button"><span class="mode-card-title">Substituir</span><span class="mode-card-sub">Usa o backup como base principal.</span></button>
+          </div>
+          <div class="actions-row">
+            <button class="btn btn-primary" id="accountImportBackupButton" type="button">Escolher arquivo</button>
+            <button class="btn btn-secondary" id="accountExportBackupButton" type="button">Exportar backup</button>
+            <button class="btn btn-secondary" id="accountExportRecoveryBackupButton" type="button">Exportar cópia de recuperação</button>
+            <input id="backupFileInputAccount" type="file" accept=".json,application/json" hidden>
+          </div>
         </div>
         <form class="account-flex-form" id="accountFlexForm">
           <div class="account-flex-copy"><h3>Frete Flex — Mercado Livre</h3><p class="card-sub">Valor aplicado ao frete dos pedidos do Mercado Livre quando ele vem zerado na planilha importada.</p></div>
