@@ -371,7 +371,14 @@ function renderPreview() {
   const values = pendingRows.flatMap(row => Object.values(row.values));
   const returnKeys = [...new Set(pendingRows.flatMap(row => Object.entries(row.values).filter(([,value]) => value.hasReturns).map(([key]) => key)))];
   const returnConflicts = returnKeys.filter(key => Number(state.db[pendingPeriod]?.returns?.[key] || 0) > 0).length;
-  el.innerHTML = `<div class="sales-import-summary" role="status"><strong>${pendingRows.length} dias encontrados</strong><span>${cells} combinações de plataforma/dia${conflicts ? ` · ${conflicts} já têm dados` : " · nenhum conflito encontrado"}</span><span>Vendas: ${R(values.reduce((sum, value) => sum + value.amount, 0))} · Pedidos: ${values.reduce((sum, value) => sum + value.orders, 0)} · Devoluções totais: ${values.some(value => value.hasReturns) ? R(values.reduce((sum, value) => sum + value.returns, 0)) : "Não importar"}</span>${values.some(value => value.hasReturns) ? `<span>Cancelamentos: ${R(values.reduce((sum, value) => sum + value.cancelled, 0))} · Devolvidos/reembolsados: ${R(values.reduce((sum, value) => sum + value.returns - value.cancelled, 0))}</span>` : ""}${returnConflicts ? `<span>${returnConflicts} plataforma(s) já têm devoluções no mês; escolha substituir se quiser atualizar esses totais.</span>` : ""}<span>Aba: ${escapeHtml(sourceSheet)} · Destino: ${escapeHtml(getPeriodLabel(pendingPeriod))}</span><span>Devoluções do mês = vendas canceladas + vendas devolvidas/reembolsadas. A soma não altera as vendas brutas nem a quantidade de pedidos. Valores existentes são preservados no modo “Ignorar”.</span></div>
+  let clearedNote = "";
+  if (sourceMarketplace && document.querySelector('[data-sales-import-mode="replace"].active')) {
+    const importedKeys = [...new Set(pendingRows.flatMap(row => Object.keys(row.values)))];
+    const present = new Set(pendingRows.map(row => row.d));
+    const fora = (state.db[pendingPeriod]?.days || []).filter(day => !present.has(day.d) && importedKeys.some(key => Number(day[key] || 0) > 0 || Number(day[`orders_${key}`] || 0) > 0)).length;
+    if (fora) clearedNote = `<span>${fora} dia(s) fora da planilha serão zerados para esta plataforma.</span>`;
+  }
+  el.innerHTML = `<div class="sales-import-summary" role="status"><strong>${pendingRows.length} dias encontrados</strong><span>${cells} combinações de plataforma/dia${conflicts ? ` · ${conflicts} já têm dados` : " · nenhum conflito encontrado"}</span><span>Vendas: ${R(values.reduce((sum, value) => sum + value.amount, 0))} · Pedidos: ${values.reduce((sum, value) => sum + value.orders, 0)} · Devoluções totais: ${values.some(value => value.hasReturns) ? R(values.reduce((sum, value) => sum + value.returns, 0)) : "Não importar"}</span>${values.some(value => value.hasReturns) ? `<span>Cancelamentos: ${R(values.reduce((sum, value) => sum + value.cancelled, 0))} · Devolvidos/reembolsados: ${R(values.reduce((sum, value) => sum + value.returns - value.cancelled, 0))}</span>` : ""}${returnConflicts ? `<span>${returnConflicts} plataforma(s) já têm devoluções no mês; escolha substituir se quiser atualizar esses totais.</span>` : ""}${clearedNote}<span>Aba: ${escapeHtml(sourceSheet)} · Destino: ${escapeHtml(getPeriodLabel(pendingPeriod))}</span><span>Devoluções do mês = vendas canceladas + vendas devolvidas/reembolsadas. A soma não altera as vendas brutas nem a quantidade de pedidos. Valores existentes são preservados no modo “Ignorar”.</span></div>
     <div class="sales-import-table-wrap"><table class="sales-import-table"><thead><tr><th>Data</th><th>Plataformas com dados</th><th>Conflitos</th></tr></thead><tbody>${pendingRows.slice(0, 8).map((row) => {
       const keys = Object.keys(row.values);
       const conflictsHere = keys.filter((key) => {
@@ -442,6 +449,23 @@ async function applyImport() {
         added++;
       });
     });
+    // Exportações de marketplace são o mês inteiro: no modo substituir, dias
+    // do mês que não vêm na planilha são zerados para a plataforma importada
+    // (um lançamento manual/dia antigo não pode sobreviver à reimportação).
+    let clearedDays = 0;
+    if (replace && sourceMarketplace) {
+      const importedKeys = [...new Set(pendingRows.flatMap(row => Object.keys(row.values)))];
+      const byDate = new Map(pendingRows.map(row => [row.d, row]));
+      month.days.forEach(day => {
+        const values = byDate.get(day.d)?.values || {};
+        importedKeys.forEach(key => {
+          if (values[key]) return;
+          if (Number(day[key] || 0) > 0 || Number(day[`orders_${key}`] || 0) > 0) clearedDays++;
+          day[key] = 0;
+          day[`orders_${key}`] = 0;
+        });
+      });
+    }
     let returnsUpdated = 0;
     Object.entries(monthlyReturns).forEach(([key, amount]) => {
       if (Number(month.returns[key] || 0) > 0 && !replace) { skipped++; return; }
@@ -459,7 +483,7 @@ async function applyImport() {
 
     closeModal("salesSheetImportModal");
     const related = extra ? ` ${extra.orders} pedido(s) em Vendas.` : "";
-    toastSuccess(`Importação concluída: ${added} combinações atualizadas; ${returnsUpdated} total(is) de devoluções registrado(s)${skipped ? `; ${skipped} duplicadas ignoradas` : ""}.${related}`);
+    toastSuccess(`Importação concluída: ${added} combinações atualizadas; ${returnsUpdated} total(is) de devoluções registrado(s)${skipped ? `; ${skipped} duplicadas ignoradas` : ""}${clearedDays ? `; ${clearedDays} dia(s) fora da planilha foram zerados` : ""}.${related}`);
     if (extraError) toastError(`Os totais de vendas foram salvos, mas os pedidos da planilha não foram totalmente atualizados: ${extraError}`);
     pendingRows = [];
   } finally {
