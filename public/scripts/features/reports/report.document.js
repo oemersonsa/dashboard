@@ -189,6 +189,9 @@ export function buildReportDocument({ monthLabel, comparison, platforms = [], br
   /* ═══ C. Desempenho por plataforma ═══ */
   const platformCards = active.map((p) => {
     const value = netOf(current, p.key);
+    const grossValue = salesOf(current, p.key);
+    const returnsValue = returnsOf(current, p.key);
+    const returnsPct = grossValue > 0 ? (returnsValue / grossValue) * 100 : 0;
     const previousNet = previous ? netOf(previous, p.key) : null;
     return `
       <article class="rd-platform-card">
@@ -197,6 +200,7 @@ export function buildReportDocument({ monthLabel, comparison, platforms = [], br
           <span class="rd-platform-name">${escapeHtml(p.name)}</span>
         </div>
         <strong class="rd-platform-value">${R(value)}</strong>
+        <span class="rd-platform-returns">Devoluções: <strong>${R(returnsValue)}</strong> · ${pct(returnsPct)}</span>
         ${delta(previousNet === null ? null : variation(value, previousNet))}
       </article>`;
   }).join("");

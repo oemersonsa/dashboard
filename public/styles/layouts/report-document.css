@@ -505,6 +505,18 @@
   font-size: 13px;
 }
 
+.report-doc .rd-platform-returns {
+  color: #8fa3b8;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.report-doc .rd-platform-returns strong {
+  color: var(--rd-red);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ─── D. Comparativo mensal ─── */
 .report-doc .rd-legend {
   display: flex;
