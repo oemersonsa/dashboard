@@ -4,6 +4,12 @@
 .sales-analytics-heading h1 { color: var(--text); font-size: clamp(23px, 2vw, 28px); line-height: 1.2; margin: 0; }
 .sales-analytics-heading p { color: var(--muted); font-size: var(--text-base); margin: var(--space-2) 0 0; }
 
+/* Análise de vendas: topo enxuto — sem subtítulo nem indicador "Pronto", filtros mais acima */
+.dashboard-screen[data-page="analytics"] #dashboardPageSubtitle,
+.dashboard-screen[data-page="analytics"] .save-indicator { display: none; }
+.dashboard-screen[data-page="analytics"] .topbar { min-height: 0; padding-top: 14px; padding-bottom: 10px; }
+.dashboard-screen[data-page="analytics"] .dashboard-main { padding-top: 4px; }
+
 .sales-analytics-controls { align-items: end; display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .sales-analytics-controls .platform-analytics-field { min-width: 150px; }
 .sales-analytics-custom { align-items: end; display: flex; gap: var(--space-3); }
