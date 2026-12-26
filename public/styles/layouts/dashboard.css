@@ -1909,7 +1909,7 @@ body.dark-theme .sidebar-kanri-icon,body.dark-theme .kanri-app-icon { filter:hue
 .kpi-row .kpi-card--net .kpi-label > span:first-child { min-width:0; }
 .kpi-net-info { display:inline-flex; flex-shrink:0; margin-top:1px; color:var(--muted-2); }
 .kpi-net-info .app-icon { width:15px; height:15px; }
-.kpi-row .kpi-card--net .kpi-value { margin-top:14px; color:var(--text); font-size:clamp(32px,3vw,44px); font-weight:700; line-height:1.02; letter-spacing:-1.6px; }
+.kpi-row .kpi-card--net .kpi-value { margin-top:14px; color:var(--text); font-size:clamp(38px,4vw,60px); font-weight:700; line-height:1.02; letter-spacing:-2px; }
 .kpi-row .kpi-card--net .kpi-net-meta { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-top:12px; }
 .kpi-row .kpi-card--net .kpi-change { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0; font-size:13px; }
 .kpi-row .kpi-card--net .kpi-change .up,
