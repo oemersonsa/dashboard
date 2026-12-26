@@ -93,7 +93,7 @@ function renderGoalCard() {
   if (!p.hasGoal) {
     area.innerHTML = `
       <div class="empty-state">
-        Sem meta definida para ${escapeHtml(getPeriodLabel(state.currentMonth))}. Digite um valor acima e pressione Enter para acompanhar o progresso.
+        Sem meta para ${escapeHtml(getPeriodLabel(state.currentMonth))}. Defina um valor ao lado para acompanhar o progresso.
       </div>
     `;
     return;
@@ -104,27 +104,15 @@ function renderGoalCard() {
 
   area.innerHTML = `
     <div class="goal-progress">
-      <div class="goal-progress-head">
-        <div>
-          <div class="goal-progress-realized">${R(p.realized)}</div>
-          <div class="goal-progress-label">Após devoluções · meta de ${R(p.target)}</div>
-        </div>
-        <div class="goal-badge" style="background:${colorVar}1A;color:${colorVar};border-color:${colorVar}44">
-          ${escapeHtml(statusLabel)}
-        </div>
+      <div class="goal-progress-labelrow">
+        <span>Progresso da meta</span>
+        <strong>${percentBR(p.percent)}%</strong>
+        <span class="goal-badge" style="background:${colorVar}1A;color:${colorVar};border-color:${colorVar}44">${escapeHtml(statusLabel)}</span>
       </div>
-
       <div class="goal-progress-bar">
         <div class="goal-progress-fill" style="width:${Math.max(0, Math.min(p.percent, 100)).toFixed(1)}%;background:${colorVar}"></div>
       </div>
-
-      <div class="goal-progress-stats">
-        <div><span>% atingido</span><strong>${percentBR(p.percent)}%</strong></div>
-        <div><span>Projeção</span><strong>${R(p.projected)}</strong></div>
-        <div><span>Falta</span><strong>${R(p.remaining)}</strong></div>
-        <div><span>Dias restantes</span><strong>${p.daysLeft}</strong></div>
-        <div><span>Média diária necessária</span><strong>${p.daysLeft > 0 ? R(p.dailyNeeded) : "—"}</strong></div>
-      </div>
+      <div class="goal-progress-sub">Meta de ${R(p.target)} em vendas líquidas (sem custos, impostos ou tarifas)</div>
     </div>
   `;
 }
@@ -151,30 +139,41 @@ function renderProjection(p) {
     if (!p2) return "";
     const bw = mp > 0 ? Math.max(4, (i.projectedGross / mp) * 100) : 0;
     return `<div class="projection-platform-row" data-projection-platform="${escapeAttribute(i.key)}">
-      <div class="projection-platform-main">${platformBadge(p2)}<div class="projection-platform-track"><div class="projection-platform-fill" style="width:${bw.toFixed(1)}%;background:${escapeAttribute(getPlatformVisualColor(p2))}"></div></div><div class="projection-sub">Devoluções até ${formatDate(i.closingDate)} · ${i.returnsClosed ? "Fechado" : "Em aberto"}</div></div>
+      <div class="projection-platform-main">${platformBadge(p2)}<div class="projection-platform-track"><div class="projection-platform-fill" style="width:${bw.toFixed(1)}%;background:${escapeAttribute(getPlatformVisualColor(p2))}"></div></div></div>
       <div class="projection-platform-stats">
-        <div><span>Vendas projetadas</span><strong>${RS(i.projectedGross)}</strong></div>
-        <div><span>Devoluções projetadas</span><strong class="neg">${RS(i.projectedReturns)}</strong></div>
-        <div><span>Ainda a prever</span><strong>${RS(i.pendingReturns)}</strong></div>
         <div><span>Após devoluções</span><strong>${RS(i.projectedNet)}</strong></div>
+        <div><span>Devoluções projetadas</span><strong class="neg">${RS(i.projectedReturns)}</strong></div>
+        <div><span>Registrado</span><strong>${RS(i.realizedGross)}</strong></div>
       </div>
-      <div class="projection-platform-note">Registrado: ${RS(i.realizedGross)} em vendas e ${RS(i.realizedReturns)} em devoluções. Histórico: ${i.salesHistoryMonths.length} mês(es) de vendas e ${i.returnHistoryMonths.length} de devoluções${i.historicalReturnRate !== null ? ` · taxa histórica ${percentBR(i.historicalReturnRate * 100)}%` : " · sem taxa histórica disponível"}.</div>
+      <div class="projection-platform-note">Devoluções até ${formatDate(i.closingDate)} · ${i.returnsClosed ? "Fechado" : "Em aberto"}</div>
     </div>`;
   }).join("") : `<div class="projection-platform-empty">Cadastre vendas por plataforma para ver a projeção detalhada.</div>`;
 
   el.innerHTML = `
     <div class="projection-summary-value">${R(p.projectedNet)}</div>
-    <div class="projection-sub">Vendas estimadas após devoluções</div>
-    <div class="projection-summary-stats">
-      <div><span>Devoluções ainda previstas</span><strong>${R(p.pendingReturns)}</strong></div>
-      <div><span>Corte das vendas</span><strong>${p.salesClosed ? "Mês encerrado" : p.lastLoggedDay ? `Dia ${p.lastLoggedDay} de ${p.monthDays}` : "Sem lançamentos"}</strong></div>
-      <div><span>Realizado até agora</span><strong>${R(t.net)}</strong></div>
-    </div>
+    <div class="projection-sub">Realizado: ${R(t.net)} · Devoluções previstas: <strong class="neg">${R(p.pendingReturns)}</strong></div>
   `;
+  const heroStats = document.getElementById("projectionHeroStats");
+  if (heroStats) {
+    const gp = computeGoalProgress(state.currentMonth, getGoal(state.currentMonth), state);
+    const corte = p.salesClosed ? "Mês encerrado" : p.lastLoggedDay ? `Dia ${p.lastLoggedDay} de ${p.monthDays}` : "Sem lançamentos";
+    const daysLeft = gp.hasGoal ? gp.daysLeft : Math.max(0, p.monthDays - (p.lastLoggedDay || 0));
+    heroStats.innerHTML = gp.hasGoal ? `
+      <div><span>Falta para a meta</span><strong>${R(gp.remaining)}</strong></div>
+      <div><span>Dias restantes</span><strong>${daysLeft}</strong></div>
+      <div><span>Média diária necessária</span><strong>${daysLeft > 0 ? R(gp.dailyNeeded) : "—"}</strong></div>
+      <div><span>Corte das vendas</span><strong>${corte}</strong></div>
+    ` : `
+      <div><span>Realizado até agora</span><strong>${R(t.net)}</strong></div>
+      <div><span>Dias restantes</span><strong>${daysLeft}</strong></div>
+      <div><span>Devoluções previstas</span><strong>${R(p.pendingReturns)}</strong></div>
+      <div><span>Corte das vendas</span><strong>${corte}</strong></div>
+    `;
+  }
   const method = document.getElementById("projectionMethod");
   if (method) method.innerHTML = `
-    <p>${p.historyMonths.length ? `Histórico usado: ${p.historyMonths.map(month => escapeHtml(getPeriodLabel(month))).join(", ")}. Meses recentes têm maior peso; cada plataforma usa seu próprio histórico.` : "Sem meses anteriores com vendas disponíveis. A estimativa usa somente o ritmo do mês e a janela de fechamento."}</p>
-    <details><summary>Como a estimativa funciona</summary><p>As vendas e os pedidos combinam a média diária atual com a histórica. O peso do mês atual aumenta com o avanço dos lançamentos. O corte usa dias corridos até o último registro, incluindo dias sem vendas. Meses de vendas já encerrados usam os valores registrados.</p><p>Devoluções previstas = valor registrado + reserva histórica proporcional ao restante da janela. A taxa histórica usa somente meses cujo prazo de devoluções já terminou. Sem histórico, o ritmo atual é extrapolado até o fechamento.</p><p>Mercado Livre e Shopee permanecem abertos até o dia 9 do mês seguinte, inclusive; outras plataformas fecham no fim do mês. Sem datas de recebimento, a reserva é uma aproximação uniforme na janela, não um atraso aprendido. Mantenha as devoluções atualizadas no mês da venda e confira se os meses históricos estão completos. A projeção não altera nem transfere lançamentos.</p></details>
+    <p>${p.historyMonths.length ? `Estimativa pela média atual + histórico (${p.historyMonths.map(month => escapeHtml(getPeriodLabel(month))).join(", ")}); a reserva de devoluções usa a taxa histórica de cada plataforma.` : "Sem meses anteriores com vendas disponíveis. A estimativa usa somente o ritmo do mês e a janela de fechamento."}</p>
+    <details><summary>Como funciona</summary><p>As vendas e os pedidos combinam a média diária atual com a histórica. O peso do mês atual aumenta com o avanço dos lançamentos. O corte usa dias corridos até o último registro, incluindo dias sem vendas. Meses de vendas já encerrados usam os valores registrados.</p><p>Devoluções previstas = valor registrado + reserva histórica proporcional ao restante da janela. A taxa histórica usa somente meses cujo prazo de devoluções já terminou. Sem histórico, o ritmo atual é extrapolado até o fechamento.</p><p>Mercado Livre e Shopee permanecem abertos até o dia 9 do mês seguinte, inclusive; outras plataformas fecham no fim do mês. Sem datas de recebimento, a reserva é uma aproximação uniforme na janela, não um atraso aprendido. Mantenha as devoluções atualizadas no mês da venda e confira se os meses históricos estão completos. A projeção não altera nem transfere lançamentos.</p></details>
   `;
   const details = document.getElementById("projectionDetailGrid");
   if (!details) return;

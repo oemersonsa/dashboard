@@ -374,26 +374,23 @@
             </div>
           </section>
           <section class="dashboard-panel" id="dashboard-panel-projection" data-dashboard-panel="projection" hidden>
-            <div class="card goal-card" id="goalCard">
-              <div class="card-header">
-                <div>
-                  <div class="card-title">Meta do Mês</div>
-              <div class="card-sub">Meta de vendas após devoluções. Este valor não desconta custos, impostos ou tarifas e não representa lucro.</div>
+            <div class="card projection-hero-card" id="goalCard">
+              <div class="projection-hero-grid">
+                <div class="projection-hero-main">
+                  <div class="projection-kicker">Projeção após devoluções</div>
+                  <div class="projection-grid" id="projectionGrid"></div>
                 </div>
+                <div id="goalProgressArea"></div>
                 <div class="goal-input-wrap">
-                  <label class="flabel" for="goalInput">Meta R$</label>
+                  <label class="flabel" for="goalInput">Meta do mês (R$)</label>
                   <input class="finput" id="goalInput" type="text" inputmode="decimal" placeholder="Ex.: 50000,00">
-                  <button class="btn btn-primary" id="saveGoalButton" type="button">Salvar meta</button>
+                  <button class="btn btn-primary" id="saveGoalButton" type="button">Salvar</button>
                 </div>
               </div>
-              <div id="goalProgressArea"></div>
-            </div>
-            <div class="card">
-              <div class="card-header"><div><div class="card-title">Projeção do Mês</div><div class="card-sub">Ritmo atual, histórico de até 6 meses e prazo de fechamento das devoluções</div></div></div>
-              <div class="projection-grid" id="projectionGrid"></div>
+              <div class="projection-hero-stats" id="projectionHeroStats"></div>
               <div class="projection-method" id="projectionMethod"></div>
             </div>
-            <section class="card projection-chart-card"><div class="card-header"><div><h2 class="card-title">Evolução acumulada das vendas</h2><p class="card-sub">Projeção com histórico e reserva até o fechamento. Mercado Livre e Shopee vão até o dia 9 seguinte, sem novas vendas após a virada. Devoluções manuais mensais são distribuídas proporcionalmente às vendas; não são datas reais de recebimento.</p></div></div><div class="chart-box"><canvas id="goalProjectionChart" aria-label="Vendas acumuladas comparadas à meta e à projeção até o fechamento das devoluções"></canvas></div></section>
+            <section class="card projection-chart-card"><div class="card-header"><div><h2 class="card-title">Evolução acumulada das vendas</h2><p class="card-sub">Mercado Livre e Shopee projetam até o dia 9 do mês seguinte.</p></div></div><div class="chart-box"><canvas id="goalProjectionChart" aria-label="Vendas acumuladas comparadas à meta e à projeção até o fechamento das devoluções"></canvas></div></section>
             <section class="projection-detail-grid" id="projectionDetailGrid" aria-label="Projeção detalhada do mês"></section>
           </section>
         </div>

@@ -413,7 +413,7 @@ test.describe("Dashboard", () => {
       return { net: R(p.projectedNet), returns: RS(p.projectedReturns), chartNet: chart.data.datasets.find(item => item.label === "Projeção até o fechamento").data.at(-1), projectedNet: p.projectedNet, labels: chart.data.labels };
     });
     await expect(panel.locator(".projection-summary-value")).toHaveText(expected.net);
-    await expect(panel.locator("#goalProgressArea .goal-progress-stats > div").nth(1)).toContainText(expected.net);
+    await expect(panel.locator("#projectionHeroStats")).toContainText("Falta para a meta");
     await expect(panel.locator("#projectionDetailGrid > .projection-card").nth(2)).toContainText(expected.returns);
     expect(expected.chartNet).toBeCloseTo(expected.projectedNet);
     expect(expected.labels).toHaveLength(40);
