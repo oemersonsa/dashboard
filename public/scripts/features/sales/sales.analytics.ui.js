@@ -472,7 +472,7 @@ function renderChart(data) {
         legend: {
           display: datasets.length > 1,
           position: "bottom",
-          labels: { color: muted, usePointStyle: true, boxWidth: 8, boxHeight: 8 }
+          labels: { color: muted, usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: 24 }
         },
         tooltip: {
           callbacks: {
