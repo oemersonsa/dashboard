@@ -52,7 +52,7 @@ export function groupSheinOrders(headers, rows) {
     // O status do item permite identificar devoluções parciais de um pedido.
     const status = normalize(row[statusColumn] || row[orderStatusColumn]);
     if (/cancel/.test(status)) day.cancelled += amount;
-    else if (/reembols|devolv|refund|returned/.test(status)) day.returns += amount;
+    else if (/devolu|devolv|reembols|estorn|return|refund/.test(status)) day.returns += amount;
   });
   return [...days].sort(([a], [b]) => a.localeCompare(b)).map(([date, day]) =>
     [date, day.gross / 100, day.orders.size, day.returns / 100, day.cancelled / 100]
